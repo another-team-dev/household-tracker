@@ -70,9 +70,11 @@ let toastTimer;
 function toast(message, undo) {
   clearTimeout(toastTimer);
   S.undo = undo || null;
-  $('#toast').innerHTML = `<div class="toast" role="status"><span>${esc(message)}</span>${undo ? `<button data-act="undo">${t('undo')}</button>` : ''}</div>`;
-  toastTimer = setTimeout(() => { $('#toast').innerHTML = ''; S.undo = null; }, undo ? 9000 : 4000);
+  S.toastRoute = location.hash; S.toastMoves = 0;
+  $('#toast').innerHTML = `<div class="toast" role="status"><span>${esc(message)}</span>${undo ? `<button data-act="undo">${t('undo')}</button>` : ''}<button class="toast-x" data-act="closeToast" aria-label="${t('close')}">${icon('close')}</button></div>`;
+  toastTimer = setTimeout(closeToast, undo ? 9000 : 4000);
 }
+function closeToast() { clearTimeout(toastTimer); $('#toast').innerHTML = ''; S.undo = null; }
 function busy(on) { $('#busy').hidden = !on; }
 async function run(fn) {
   busy(true);
@@ -103,6 +105,7 @@ function ask({ title, body = '', input = null, ok = t('ok'), cancel = t('cancel'
       done(val);
     });
     $('#modal').querySelector('[data-ask]').addEventListener('click', () => done(null));
+    dismissable(() => done(null));
     (input === null ? $('#ask-form button[type=submit]') : $('#ask-input')).focus();
   });
 }
@@ -111,7 +114,34 @@ function choose({ title, body = '', options, remember = '' }) {
   return new Promise((resolve) => {
     $('#modal').innerHTML = `<div class="backdrop"><div class="sheet" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${body ? `<p class="muted">${esc(body)}</p>` : ''}${options.map((o, n) => `<button class="btn ${o.on ? 'pri' : 'line'}" data-choice="${n}">${esc(o.label)}</button>`).join('')}${remember ? `<label class="check"><input type="checkbox" id="choose-remember">${esc(remember)}</label>` : ''}<button class="btn soft" data-choice="-1">${t('cancel')}</button></div></div>`;
     $('#modal').querySelectorAll('[data-choice]').forEach((b) => b.addEventListener('click', () => { choose.remembered = !!$('#choose-remember')?.checked; $('#modal').innerHTML = ''; resolve(options[b.dataset.choice]?.value ?? null); }));
+    dismissable(() => { $('#modal').innerHTML = ''; resolve(null); });
     $('#modal').querySelector('[data-choice]').focus();
+  });
+}
+
+// Escape, or a tap on the dimmed area outside the dialog, cancels it.
+function dismissable(cancel) {
+  const bd = $('#modal .backdrop');
+  bd.addEventListener('click', (e) => { if (e.target === bd) cancel(); });
+  bd.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } });
+}
+// "Remind me later" with your own number of minutes, hours or days. Resolves to a Date or null.
+function askLater(name) {
+  return new Promise((resolve) => {
+    const units = ['minutes', 'hours', 'days'];
+    $('#modal').innerHTML = `<div class="backdrop"><form class="sheet" id="later-form" novalidate><h2>${esc(t('remindLaterQ', { name }))}</h2>
+      <div class="field"><div class="inline"><input id="later-n" data-v="later" inputmode="numeric" value="30" maxlength="4" class="tiny" aria-label="${t('amount')}"><select id="later-u" aria-label="${t('unit')}">${units.map((u) => `<option value="${u}" ${u === 'minutes' ? 'selected' : ''}>${t('u_' + u, { n: 2 })}</option>`).join('')}</select></div><p class="msg" role="alert"></p></div>
+      <p class="hint" id="later-preview"></p>
+      <div class="row-btns"><button type="button" class="btn soft" data-ask="cancel">${t('cancel')}</button><button type="submit" class="btn pri">${t('remindLater')}</button></div></form></div>`;
+    const n = $('#later-n'), u = $('#later-u'), ms = { minutes: 6e4, hours: 36e5, days: 864e5 };
+    const when = () => new Date(Date.now() + Number(n.value) * ms[u.value]);
+    const preview = () => { $('#later-preview').textContent = check(n, false) || !n.value ? '' : t('comesBackAt', { d: fmtDateTime(when()) }); };
+    const done = (v) => { $('#modal').innerHTML = ''; resolve(v); };
+    n.addEventListener('input', preview); u.addEventListener('change', () => { check(n, false); preview(); });
+    $('#later-form').addEventListener('submit', (e) => { e.preventDefault(); if (check(n, true)) return n.focus(); done(when()); });
+    $('#modal').querySelector('[data-ask]').addEventListener('click', () => done(null));
+    dismissable(() => done(null));
+    preview(); n.focus(); n.select();
   });
 }
 
@@ -129,6 +159,10 @@ function check(el, final = false) {
   } else if (kind === 'days') {
     if (/\D/.test(val) || Number(val) > 3650) m = t('errDays');
     else if (final && val !== '' && Number(val) < 1) m = t('errDays');
+  } else if (kind === 'later') {
+    const unit = $('#later-u')?.value, max = { minutes: 9999, hours: 999, days: 365 }[unit] || 9999;
+    if (/\D/.test(val) || Number(val) > max) m = t('errLater', { max, u: t('u_' + unit, { n: 2 }) });
+    else if (final && !(Number(val) >= 1)) m = t('errLater', { max, u: t('u_' + unit, { n: 2 }) });
   } else if (kind === 'code') {
     if (/[^0-9a-f]/i.test(val) || val.length > 18) m = t('errCodeFormat');
     else if (final && val.length !== 18) m = t('errCodeFormat');
@@ -194,11 +228,18 @@ const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" ari
 const ICONS = {
   back: 'm14 5-7 7 7 7', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M6 18 18 6', search: 'M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
   more: 'M5 12h.01M12 12h.01M19 12h.01', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4', spark: 'm12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z', camera: 'M4 6h4l2-3h4l2 3h4v14H4ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z', mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3', send: 'm5 12 7-7 7 7M12 5v15',
-  home: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z', cal: 'M4 6h16v15H4ZM4 10h16M8 3v5M16 3v5', down: 'm6 9 6 6 6-6', up: 'm6 15 6-6 6 6',
+  home: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z', cal: 'M4 6h16v15H4ZM4 10h16M8 3v5M16 3v5', down: 'm6 9 6 6 6-6', up: 'm6 15 6-6 6 6', chev: 'm9 6 6 6-6 6', bin: 'M4 7h16M10 11v6M14 11v6M9 7V4h6v3M6 7l1 13h10l1-13',
 };
-const top = (label, right = '') => `<div class="top"><button class="link backlink" data-act="back">${icon('back')}${esc(label)}</button>${right}</div>`;
+// The back button always says "Back" and goes to the screen you came from.
+const top = (_label, right = '') => `<div class="top"><button class="link backlink" data-act="back">${icon('back')}${t('back')}</button>${right}</div>`;
 const h1 = (title, sub = '') => `<div><h1>${esc(title)}</h1>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}</div>`;
 const rowLink = (href, title, sub, end = '') => `<a class="row" href="${href}"><span class="grow"><span class="row-t">${esc(title)}</span>${sub ? `<span class="row-m">${sub}</span>` : ''}</span>${end}</a>`;
+// A settings row: name, optional description, current value in grey, and › to show it can be tapped.
+const setRow = ({ href = '', act = '', title, sub = '', value = '' }) => { const inner = `<span class="grow"><span class="row-t">${esc(title)}</span>${sub ? `<span class="row-m">${esc(sub)}</span>` : ''}</span>${value !== '' ? `<span class="val">${esc(value)}</span>` : ''}${icon('chev', 'chev')}`; return href ? `<a class="row" href="${href}">${inner}</a>` : `<button class="row" data-act="${act}">${inner}</button>`; };
+// A switch between a few options, all visible; the active one is highlighted.
+const seg = (label, act, options, current) => `<div class="seg" role="radiogroup" aria-label="${esc(label)}">${options.map(([v, text, lang]) => `<button role="radio" aria-checked="${v === current}" class="${v === current ? 'on' : ''}" data-act="${act}" data-v="${v}" ${lang ? `lang="${lang}"` : ''}>${esc(text)}</button>`).join('')}</div>`;
+const langSwitch = () => seg(t('language'), 'setLang', [['en', 'English', 'en'], ['ko', '한국어', 'ko']], getLang());
+const binBtn = (act, id, label) => `<button type="button" class="round flat" data-act="${act}" data-id="${id}" aria-label="${esc(label)}">${icon('bin')}</button>`;
 const itemRow = (i, withCat = true) => rowLink(`#/item/${i.id}`, i.name, meta(i, withCat), pill(i));
 const card = (inner) => `<div class="card">${inner}</div>`;
 const empty = (text) => `<p class="empty">${esc(text)}</p>`;
@@ -210,12 +251,12 @@ function nav(active) {
 }
 
 function vWelcome() {
-  return `<main class="page welcome"><h1 class="brand">${t('appName')}</h1><p class="sub center">${t('tagline')}</p>
+  return `<main class="page welcome"><div class="lang-top">${langSwitch()}</div><h1 class="brand">${t('appName')}</h1><p class="sub center">${t('tagline')}</p>
     <button class="btn pri big" data-act="guest">${t('startGuest')}</button>
     <p class="small muted center">${t('guestNote')}</p>
     <form id="join-form" class="join field" novalidate><div class="lab-row"><span>${t('haveCode')}</span>${infoBtn()}</div><p class="tip" hidden>${t('tip_code')}</p>
       <div class="inline start"><div class="fl-wrap grow">${floating('code', t('codePlaceholder'), 'data-v="code" maxlength="24" autocapitalize="off" spellcheck="false"')}<p class="msg" role="alert"></p></div><button class="btn line">${t('join')}</button></div></form>
-    <button class="link center" data-act="lang">${getLang() === 'en' ? '한국어' : 'English'}</button></main>`;
+    </main>`;
 }
 // Input whose label starts inside the box and moves up onto its top edge once you type, so it never disappears.
 const floating = (name, label, attrs = '') => `<label class="fl"><input name="${name}" placeholder=" " autocomplete="off" ${attrs}><span>${esc(label)}</span></label>`;
@@ -236,11 +277,11 @@ const SECTION_VIEW = {
   },
   recent() {
     const list = [...S.items].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
-    return `<section><div class="h2"><h2>${t('recentlyAdded')}</h2><a class="link" href="#/edit/new">${t('addManually')}</a></div>${list.length ? card(list.map((i) => itemRow(i)).join('')) : empty(t('noItemsYet'))}</section>`;
+    return `<section><div class="h2"><h2>${t('recentlyAdded')}</h2></div>${list.length ? card(list.map((i) => itemRow(i)).join('')) : empty(t('noItemsYet'))}</section>`;
   },
   shopping() {
     const list = S.shop.filter((x) => !x.checked);
-    return `<section><div class="h2"><h2>${t('shoppingList')}</h2><a class="link" href="#/shopping">${t('open')}</a></div>${list.length ? card(list.slice(0, 3).map((x) => `<div class="row"><span class="row-t">${esc(x.name)}</span><span class="muted small">${num(x.quantity)} ${esc(x.unit)}</span></div>`).join('')) : empty(t('nothingToBuy'))}</section>`;
+    return `<section><div class="h2"><h2>${t('shoppingList')}</h2><a class="link" href="#/shopping">${t('seeAllPlain')}</a></div>${list.length ? card(list.slice(0, 3).map((x) => `<div class="row"><span class="row-t">${esc(x.name)}</span><span class="muted small">${num(x.quantity)} ${esc(x.unit)}</span></div>`).join('')) : empty(t('nothingToBuy'))}</section>`;
   },
   low() {
     const list = S.items.filter((i) => i.running_out);
@@ -296,7 +337,7 @@ function vItem(r) {
   const kv = (k, v) => `<div class="kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
   const openBlock = i.after_opening_days
     ? (i.opened_on
-      ? `${kv(t('opened'), fmtDate(i.opened_on))}<p class="small muted">${t('useBy', { d: fmtDate(i.due_date) })}</p><button class="btn soft" data-act="unopen" data-id="${i.id}">${t('clearOpened')}</button>`
+      ? `${kv(t('opened'), fmtDate(i.opened_on))}<p class="small muted">${t('useBy', { d: fmtDate(i.due_date) })}</p><button class="btn line" data-act="unopen" data-id="${i.id}">${t('clearOpened')}</button>`
       : `${kv(t('opened'), t('notYet'))}<p class="q">${t('haveYouOpened')}</p><div class="row-btns"><button class="btn pri" data-act="openToday" data-id="${i.id}">${t('openedToday')}</button><button class="btn line" data-act="openOther" data-id="${i.id}">${t('anotherDate')}</button></div><p class="small muted">${t('ifOpenedToday', { d: fmtDate(addDays(today(), i.after_opening_days)) })}</p>`)
     : `<button class="link" data-act="setPao" data-id="${i.id}">${t('addAfterOpening')}</button>`;
   const own = ownRules(i), effective = rulesFor(i);
@@ -306,10 +347,10 @@ function vItem(r) {
     ${quickBtns(i)}
     ${i.interval_days ? `<button class="btn line" data-act="replaced" data-id="${i.id}">${t('replacedToday', { n: i.interval_days })}</button>` : ''}
     <div class="card pad"><div class="kv"><span>${t('remindersN', { n: effective.length })}</span><b>${own.length ? t('ownReminders') : t('usingDefaults')}</b></div><p class="small muted">${esc(effective.map(ruleSummary).join(' · ') || t('noReminders'))}</p><a class="btn line" href="#/reminders/${i.id}">${icon('bell')}${t('changeReminders')}</a></div>
-    <button class="btn soft" data-act="toShop" data-id="${i.id}">${t('addToShopping')}</button>
+    <button class="btn line" data-act="toShop" data-id="${i.id}">${t('addToShopping')}</button>
     ${i.notes ? `<p class="notes">${esc(i.notes)}</p>` : ''}
-    <button class="btn soft" data-act="toArchive" data-id="${i.id}">${t('moveToArchive')}</button>
-    <button class="link danger center" data-act="delForever" data-id="${i.id}">${t('deleteForever')}</button></main>`;
+    <button class="btn line" data-act="toArchive" data-id="${i.id}">${t('moveToArchive')}</button>
+    <button class="btn line danger-t" data-act="delForever" data-id="${i.id}">${icon('bin')}${t('deleteForever')}</button></main>`;
 }
 
 function blankDraft(r) {
@@ -331,6 +372,7 @@ function vEdit(r) {
     S.draft = { ...src, _for: r.id, quantity: String(num(src.quantity)) };
     DATE_FIELDS.forEach((k) => { S.draft[k] = src[k] ? fmtDate(src[k]) : ''; });
     S.more = !!(src.after_opening_days || src.opened_on);
+    S.draftStart = JSON.stringify(S.draft);
   }
   const d = S.draft;
   return `<main class="page with-save"><div class="top"><button class="link" data-act="back">${t('cancel')}</button><h1 class="h-small">${r.id === 'new' ? t('newItem') : t('editItem')}</h1><span class="spacer"></span></div>
@@ -355,6 +397,7 @@ function vEdit(r) {
     <p id="form-error" class="error" role="alert"></p>
     <div class="savebar"><button class="btn pri big" type="submit">${t('save')}</button></div></form></main>`;
 }
+const draftChanged = () => !!S.draft && JSON.stringify(S.draft) !== S.draftStart;
 function readForm() {
   const f = $('#item-form');
   if (!f || !S.draft) return;
@@ -390,20 +433,20 @@ function vReminders(r) {
   const unitSel = (name, cur) => `<select name="${name}" aria-label="${t('unit')}">${UNITS.map((u) => `<option value="${u}" ${cur === u ? 'selected' : ''}>${t('u_' + u, { n: 2 })}</option>`).join('')}</select>`;
   const box = (x, n) => {
     if (S.openRule !== x.id) return `<div class="card"><button class="row" data-act="openRule" data-id="${x.id}" aria-expanded="false"><span class="grow"><span class="row-t">${esc(ruleSummary(x))}</span><span class="row-m">${esc(x.applies_from ? t('onlyNewSince', { d: fmtDate(iso(new Date(x.applies_from))) }) : fireText(x, i))}</span></span>${icon('down')}</button></div>`;
-    return `<form class="card pad rule" data-rule="${x.id}"><div class="inline between"><b>${t('reminderN', { n })}</b><span class="inline"><button type="button" class="round flat" data-act="delRule" data-id="${x.id}" aria-label="${t('deleteReminder')}">${icon('close')}</button><button type="button" class="round flat" data-act="openRule" data-id="" aria-label="${t('closeReminder')}" aria-expanded="true">${icon('up')}</button></span></div>
+    return `<form class="card pad rule" data-rule="${x.id}"><div class="inline between"><b>${t('reminderN', { n })}</b><span class="inline">${binBtn('delRule', x.id, t('deleteReminder'))}<button type="button" class="round flat" data-act="openRule" data-id="" aria-label="${t('closeReminder')}" aria-expanded="true">${icon('up')}</button></span></div>
       <div class="field"><span>${t('when')}</span><div class="inline"><input name="offset_amount" type="number" inputmode="numeric" min="0" max="10000" class="tiny" value="${x.offset_amount}" aria-label="${t('amount')}" ${x.anchor === 'fixed' ? 'disabled' : ''}>${unitSel('offset_unit', x.offset_unit)}<select name="anchor" aria-label="${t('relativeTo')}">${['due', 'opened', 'fixed'].map((a) => `<option value="${a}" ${x.anchor === a ? 'selected' : ''}>${t('a_' + a)}</option>`).join('')}</select></div></div>
       ${x.anchor === 'fixed' ? `<label class="field"><span>${t('exactMoment')}</span><input name="fixed_at" type="datetime-local" value="${x.fixed_at ? localInput(x.fixed_at) : ''}"></label>` : `<label class="inline between"><span class="lab">${t('atTime')}</span><input name="at_time" type="time" value="${x.at_time.slice(0, 5)}"></label>`}
       <label class="inline between"><span class="lab">${t('repeat')}</span><input type="checkbox" name="rep" class="sw" ${x.repeat_every_amount ? 'checked' : ''}></label>
       ${x.repeat_every_amount ? `<div class="inline"><span>${t('every')}</span><input name="repeat_every_amount" type="number" inputmode="numeric" min="1" max="10000" class="tiny" value="${x.repeat_every_amount}" aria-label="${t('amount')}">${unitSel('repeat_every_unit', x.repeat_every_unit)}</div>
         <label class="inline"><input type="radio" name="stop" value="count" ${x.repeat_count ? 'checked' : ''}>${t('stopAfter')}<input name="repeat_count" type="number" inputmode="numeric" min="1" max="100" class="tiny" value="${x.repeat_count || 3}" aria-label="${t('times')}">${t('moreTimes')}</label>
         <label class="inline"><input type="radio" name="stop" value="done" ${x.repeat_count ? '' : 'checked'}>${t('keepUntilDone')}</label>` : ''}
-      <p class="hint">${esc(fireText(x, i))}</p><p class="error" role="alert"></p>${!x.item_id ? '' : S.rules.some((y) => y.id === x.template_id) ? `<p class="small muted">${t('isLinked')}</p>` : `<button type="button" class="btn soft" data-act="makeDefault" data-id="${x.id}">${t('makeDefault')}</button>`}</form>`;
+      <p class="hint">${esc(fireText(x, i))}</p><p class="error" role="alert"></p>${!x.item_id ? '' : S.rules.some((y) => y.id === x.template_id) ? `<p class="small muted">${t('isLinked')}</p>` : `<button type="button" class="btn line" data-act="makeDefault" data-id="${x.id}">${t('makeDefault')}</button>`}</form>`;
   };
   const inherited = !isDefault && !own.length;
   const shownRules = inherited ? defaults : own;
   const body = `${inherited ? `<p class="hint">${t('usingDefaultsLong')}</p>` : ''}${shownRules.map((x, n) => box(x, n + 1)).join('') || empty(t('noReminders'))}<button class="btn dashed" data-act="addRule" data-id="${r.id}">${t('addReminder')}</button>${!isDefault && own.length ? `<button class="link center" data-act="useDefaults" data-id="${r.id}">${t('backToDefaults')}</button>` : ''}`;
-  return `<main class="page">${top(t('back'), `<button class="link" data-act="back">${t('done')}</button>`)}${h1(isDefault ? t('defaultReminders') : t('reminders'), isDefault ? t('defaultRemindersSub') : `${i.name}${i.due_date ? ' · ' + t('dueOn', { d: fmtDate(i.due_date) }) : ''}`)}
-    <p class="notice">${t('pushLater')}</p>${body}</main>`;
+  return `<main class="page">${top(t('back'))}${h1(isDefault ? t('defaultReminders') : t('reminderSettings'), isDefault ? t('defaultRemindersSub') : `${i.name}${i.due_date ? ' · ' + t('dueOn', { d: fmtDate(i.due_date) }) : ''}`)}
+    <p class="small muted">${t('autoSaved')}</p><p class="notice">${t('pushLater')}</p>${body}</main>`;
 }
 const localInput = (isoStr) => { const d = new Date(isoStr); return `${iso(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function fireText(x, i) {
@@ -415,7 +458,7 @@ function fireText(x, i) {
 function vAlerts() {
   const list = S.items.filter(needsAttention).sort(urgency), later = S.items.filter((i) => dueSoon(i) && snoozed(i)).sort(urgency);
   return `<main class="page with-nav">${h1(t('reminders'), list.length ? t('toDealWith', { n: list.length }) : t('allClear'))}<p class="notice">${t('pushLater')}</p>
-    ${list.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i)}</span></span>${pill(i)}</a>${quickBtns(i)}<button class="btn soft" data-act="snooze" data-id="${i.id}">${t('remindLater')}</button></div>`).join('') || empty(t('nothingDue'))}
+    ${list.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i)}</span></span>${pill(i)}</a>${quickBtns(i)}<button class="btn line" data-act="snooze" data-id="${i.id}">${t('remindLater')}</button></div>`).join('') || empty(t('nothingDue'))}
     ${later.length ? `<p class="sec">${t('snoozedSection')}</p>${later.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${esc(t('snoozedUntil', { d: fmtDateTime(i.snoozed_until) }))}</span></span>${pill(i)}</a><button class="btn line" data-act="wake" data-id="${i.id}">${t('remindNow')}</button></div>`).join('')}` : ''}</main>${nav('alerts')}`;
 }
 
@@ -448,7 +491,7 @@ function vAssistant() {
   };
   return `<main class="page chat">${top(t('home'), S.chat.length ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
     <p class="notice">${t('demoNote')}</p>
-    ${S.chat.length ? '' : `<div class="card pad"><p>${t('demoIntro')}</p><button class="btn pri" data-act="demoPhoto">${icon('camera')}${t('demoPlayPhoto')}</button><button class="btn pri" data-act="demoVoice">${icon('mic')}${t('demoPlayVoice')}</button><a class="btn line" href="#/edit/new">${t('addManuallyBtn')}</a></div>`}
+    ${S.chat.length ? '' : `<div class="card pad"><p>${t('demoIntro')}</p><button class="btn line" data-act="demoPhoto">${icon('camera')}${t('demoPlayPhoto')}</button><button class="btn line" data-act="demoVoice">${icon('mic')}${t('demoPlayVoice')}</button><a class="btn line" href="#/edit/new">${icon('plus')}${t('addManuallyBtn')}</a></div>`}
     ${S.chat.map(bubble).join('')}${S.typing ? `<div class="bub bot typing" aria-label="${t('typing')}">…</div>` : ''}<div id="chat-end"></div></main>
     <div class="composer"><button class="round" data-act="demoPhoto" aria-label="${t('demoPlayPhoto')}">${icon('camera')}</button><button class="round" data-act="demoVoice" aria-label="${t('demoPlayVoice')}">${icon('mic')}</button><input disabled placeholder="${t('typingLater')}" aria-label="${t('typingLater')}"><button class="round send" disabled aria-label="${t('send')}">${icon('send')}</button></div>`;
 }
@@ -477,16 +520,18 @@ const DEMO = {
 };
 
 function vMore() {
-  const guest = S.user?.is_anonymous;
-  return `<main class="page">${top(t('home'))}${h1(t('more'), `${S.hh.name} · ${guest ? t('guestMode') : t('signedIn')}`)}
-    ${card(rowLink('#/shopping', t('shoppingList'), '', `<span class="muted small">${t('nToBuy', { n: S.shop.filter((x) => !x.checked).length })}</span>`) + rowLink('#/archive', t('archive'), esc(t('archiveSub')), `<span class="muted small">${S.archive.length}</span>`))}
-    ${card(rowLink('#/reminders/default', t('defaultReminders'), esc(S.rules.filter((x) => !x.item_id).map(ruleSummary).join(' · ') || t('noReminders'))) + `<button class="row" data-act="scopeSetting"><span class="grow"><span class="row-t">${t('scopeSetting')}</span><span class="row-m">${t('scope_' + (S.scope || 'ask'))}</span></span></button>` + rowLink('#/categories', t('categories'), '', `<span class="muted small">${S.cats.length}</span>`) + rowLink('#/customize', t('homeScreen'), ''))}
-    ${card(`<button class="row" data-act="rename"><span class="row-t">${t('homeName')}</span><span class="muted small">${esc(S.hh.name)}</span></button><button class="row" data-act="copyCode"><span class="grow"><span class="row-t">${t('familyCode')}</span><span class="row-m">${t('familyCodeSub')}</span></span><span class="link">${t('copy')}</span></button><button class="row" data-act="lang"><span class="row-t">${t('language')}</span><span class="muted small">${getLang() === 'en' ? 'English' : '한국어'}</span></button><button class="row" data-act="dateFmt"><span class="row-t">${t('dateFormat')}</span><span class="muted small">${fmtDate(today())}</span></button><button class="row" data-act="signOut"><span class="row-t danger">${t('signOut')}</span></button>`)}
+  const guest = S.user?.is_anonymous, sec = (title) => `<p class="sec">${esc(title)}</p>`;
+  return `<main class="page">${top(t('back'))}${h1(t('more'), `${S.hh.name} · ${guest ? t('guestMode') : t('signedIn')}`)}
+    ${sec(t('secLists'))}${card(setRow({ href: '#/shopping', title: t('shoppingList'), value: t('nToBuy', { n: S.shop.filter((x) => !x.checked).length }) }) + setRow({ href: '#/archive', title: t('archive'), sub: t('archiveSub'), value: String(S.archive.length) }))}
+    ${sec(t('secReminders'))}${card(setRow({ href: '#/reminders/default', title: t('defaultReminders'), sub: S.rules.filter((x) => !x.item_id).map(ruleSummary).join(' · ') || t('noReminders') }) + setRow({ act: 'scopeSetting', title: t('scopeSetting'), sub: t('scope_' + (S.scope || 'ask')) }))}
+    ${sec(t('secHome'))}${card(setRow({ href: '#/customize', title: t('homeScreen') }) + setRow({ href: '#/categories', title: t('categories'), value: String(S.cats.length) }) + setRow({ act: 'rename', title: t('homeName'), value: S.hh.name }) + `<div class="row"><span class="grow"><span class="row-t">${t('familyCode')}</span><span class="row-m">${t('familyCodeSub')}</span></span><button class="btn line small-btn" data-act="copyCode">${t('copy')}</button></div>`)}
+    ${sec(t('secApp'))}${card(`<div class="row"><span class="row-t">${t('language')}</span>${langSwitch()}</div>` + setRow({ act: 'dateFmt', title: t('dateFormat'), value: fmtDate(today()) }))}
+    ${card(`<button class="row" data-act="signOut"><span class="row-t danger">${t('signOut')}</span></button>`)}
     <p class="small muted center">${t('version')}</p></main>`;
 }
 
 function vShopping() {
-  const row = (x) => `<label class="row"><input type="checkbox" class="sw" data-shop="${x.id}" ${x.checked ? 'checked' : ''}><span class="grow ${x.checked ? 'done' : ''}"><span class="row-t">${esc(x.name)}</span><span class="row-m">${num(x.quantity)} ${esc(x.unit)}</span></span><button type="button" class="round flat" data-act="delShop" data-id="${x.id}" aria-label="${t('delete')}">${icon('close')}</button></label>`;
+  const row = (x) => `<label class="row"><input type="checkbox" class="sw" data-shop="${x.id}" ${x.checked ? 'checked' : ''}><span class="grow ${x.checked ? 'done' : ''}"><span class="row-t">${esc(x.name)}</span><span class="row-m">${num(x.quantity)} ${esc(x.unit)}</span></span>${binBtn('delShop', x.id, t('delete') + ' ' + x.name)}</label>`;
   const open = S.shop.filter((x) => !x.checked), done = S.shop.filter((x) => x.checked);
   return `<main class="page">${top(t('back'))}${h1(t('shoppingList'), t('shoppingSub'))}
     <form id="shop-form" class="inline" novalidate><div class="fl-wrap grow">${floating('name', t('addToBuy'), 'maxlength="120"')}</div><button class="btn pri">${t('add')}</button></form>
@@ -496,13 +541,13 @@ function vShopping() {
 function vArchive() {
   const why = (i) => t('arch_' + (i.archive_reason || 'used')) + (i.archived_at ? ' · ' + fmtDate(iso(new Date(i.archived_at))) : '');
   return `<main class="page">${top(t('back'))}${h1(t('archive'), t('archiveSub'))}
-    ${S.archive.length ? S.archive.map((i) => `<div class="card pad"><div class="row bare"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${esc(catName(i.category_id))} · ${esc(why(i))}</span></span></div><div class="row-btns"><button class="btn line" data-act="restore" data-id="${i.id}">${t('restore')}</button><button class="btn soft danger-t" data-act="delForever" data-id="${i.id}">${t('deleteForever')}</button></div></div>`).join('') + `<button class="link danger center" data-act="emptyArchive">${t('emptyArchive')}</button>` : empty(t('archiveEmpty'))}</main>`;
+    ${S.archive.length ? S.archive.map((i) => `<div class="card pad"><div class="row bare"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${esc(catName(i.category_id))} · ${esc(why(i))}</span></span></div><div class="row-btns"><button class="btn line" data-act="restore" data-id="${i.id}">${t('restore')}</button><button class="btn line danger-t" data-act="delForever" data-id="${i.id}">${icon('bin')}${t('deleteForever')}</button></div></div>`).join('') + `<button class="link danger center" data-act="emptyArchive">${t('emptyArchive')}</button>` : empty(t('archiveEmpty'))}</main>`;
 }
 
 function vCustomize() {
   const shown = S.layout.order.filter((x) => !S.layout.hidden.includes(x)), hidden = S.layout.order.filter((x) => S.layout.hidden.includes(x));
-  const row = (x, n, list) => `<div class="row"><span class="grow"><span class="row-t">${t('sec_' + x)}</span><span class="row-m">${t('secd_' + x)}</span></span><button class="round flat" data-act="move" data-id="${x}" data-d="-1" aria-label="${t('moveUp')}" ${n === 0 ? 'disabled' : ''}>${icon('up')}</button><button class="round flat" data-act="move" data-id="${x}" data-d="1" aria-label="${t('moveDown')}" ${n === list.length - 1 ? 'disabled' : ''}>${icon('down')}</button><input type="checkbox" class="sw" data-sec="${x}" ${S.layout.hidden.includes(x) ? '' : 'checked'} aria-label="${t('show')} ${t('sec_' + x)}"></div>`;
-  return `<main class="page">${top(t('back'), `<button class="link" data-act="back">${t('done')}</button>`)}${h1(t('customizeTitle'), t('customizeSub'))}
+  const row = (x, n, list) => `<div class="row"><span class="grow"><span class="row-t">${t('sec_' + x)}</span><span class="row-m">${t('secd_' + x)}</span></span><button class="round flat" data-act="move" data-id="${x}" data-d="-1" aria-label="${t('moveUp')}" ${n === 0 ? 'disabled' : ''}>${icon('up')}</button><button class="round flat" data-act="move" data-id="${x}" data-d="1" aria-label="${t('moveDown')}" ${n === list.length - 1 ? 'disabled' : ''}>${icon('down')}</button><button class="btn line small-btn" data-act="toggleSec" data-id="${x}">${S.layout.hidden.includes(x) ? t('show') : t('hide')}</button></div>`;
+  return `<main class="page">${top(t('back'))}${h1(t('customizeTitle'), t('customizeSub'))}<p class="small muted">${t('autoSaved')}</p>
     <p class="sec">${t('shown')}</p>${card(`<div class="row"><span class="grow"><span class="row-t">${t('assistant')}</span><span class="row-m">${t('secd_assistant')}</span></span><span class="muted small">${t('alwaysShown')}</span></div>` + shown.map(row).join(''))}
     ${hidden.length ? `<p class="sec">${t('hidden')}</p>${card(hidden.map(row).join(''))}` : ''}
     <button class="link center" data-act="resetLayout">${t('resetDefault')}</button></main>`;
@@ -510,7 +555,7 @@ function vCustomize() {
 
 function vCategories() {
   return `<main class="page">${top(t('back'))}${h1(t('categories'), t('categoriesSub'))}
-    ${S.cats.length ? card(S.cats.map((c) => `<div class="row"><span class="grow"><span class="row-t">${esc(c.name)}</span><span class="row-m">${t('nItems', { n: S.items.filter((i) => i.category_id === c.id).length })}</span></span><button class="link" data-act="renameCat" data-id="${c.id}">${t('rename')}</button><button class="round flat" data-act="delCat" data-id="${c.id}" aria-label="${t('delete')} ${esc(c.name)}">${icon('close')}</button></div>`).join('')) : empty(t('noCategories'))}
+    ${S.cats.length ? card(S.cats.map((c) => `<div class="row"><span class="grow"><span class="row-t">${esc(c.name)}</span><span class="row-m">${t('nItems', { n: S.items.filter((i) => i.category_id === c.id).length })}</span></span><button class="btn line small-btn" data-act="renameCat" data-id="${c.id}">${t('rename')}</button>${binBtn('delCat', c.id, t('delete') + ' ' + c.name)}</div>`).join('')) : empty(t('noCategories'))}
     <button class="btn dashed" data-act="newCat">${t('newCategory')}</button></main>`;
 }
 
@@ -532,6 +577,8 @@ function render() {
     if (r.name !== 'reminders') S.openRule = null;
     lastRoute = key;
     window.scrollTo(0, 0);
+    // The Undo bar belongs to the screen where it appeared and the one you land on right after; then it goes.
+    if ($('#toast').innerHTML && key !== S.toastRoute && ++S.toastMoves > 1) closeToast();
   }
   $('#app').innerHTML = (VIEWS[r.name] || vHome)(r);
   if (r.name === 'items' && r.q.get('focus') && !S.q) $('#search')?.focus();
@@ -541,9 +588,15 @@ function render() {
 
 // ---------- actions ----------
 const A = {
-  back: () => { if (route().name !== 'reminders') return back(); run(async () => { await saveOpenRule(); await settleTemplate(); back(); }); },
-  undo: () => { const u = S.undo; $('#toast').innerHTML = ''; S.undo = null; if (u) run(u); },
-  lang: () => run(async () => { setLang(getLang() === 'en' ? 'ko' : 'en'); if (S.user) await api.saveSettings(S.user.id, { language: getLang() }).catch(() => {}); render(); }),
+  back: () => {
+    const r = route();
+    if (r.name === 'reminders') return run(async () => { await saveOpenRule(); await settleTemplate(); back(); });
+    if (r.name === 'edit') return run(async () => { readForm(); if (draftChanged() && !(await ask({ title: t('discardQ'), body: t('discardBody'), ok: t('discard'), cancel: t('keepEditing'), danger: true }))) return; S.draft = null; back(); });
+    back();
+  },
+  undo: () => { const u = S.undo; closeToast(); if (u) run(u); },
+  closeToast,
+  setLang: (d) => run(async () => { if (d.v === getLang()) return; setLang(d.v); render(); if (S.user) await api.saveSettings(S.user.id, { language: getLang() }).catch(() => {}); }),
   guest: () => run(async () => { S.user = await api.signInGuest(); await start(); }),
   signOut: () => run(async () => {
     const guest = S.user?.is_anonymous;
@@ -555,9 +608,11 @@ const A = {
   pick: (d) => { const n = $(`[data-native="${d.for}"]`), cur = toIso($(`#f-${d.for}`).value); if (cur) n.value = cur; try { n.showPicker(); } catch { n.focus(); } },
   dateFmt: () => run(async () => { const v = await choose({ title: t('dateFormat'), body: t('dateFormatQ'), options: Object.keys(DATE_FORMATS).map((k) => ({ value: k, on: k === getDateFormat(), label: fmtDate(today(), k) + '  ·  ' + datePlaceholder(k) })) }); if (!v) return; setDateFormat(v); render(); await api.saveSettings(S.user.id, { date_format: v }).catch(() => {}); }),
   snooze: (d) => run(async () => {
-    const i = item(d.id), now = new Date(), at = (days, h) => { const x = new Date(); x.setDate(x.getDate() + days); x.setHours(h, 0, 0, 0); return x; };
-    const options = [{ label: t('in1h'), value: new Date(now.getTime() + 36e5) }, ...(now.getHours() < 20 ? [{ label: t('tonight'), value: at(0, 21) }] : []), { label: t('tomorrowMorning'), value: at(1, 9) }, { label: t('in3days'), value: at(3, 9) }];
-    const when = await choose({ title: t('remindLaterQ', { name: i.name }), body: t('snoozeNote'), options });
+    const i = item(d.id), now = Date.now(), at = (days, h) => { const x = new Date(); x.setDate(x.getDate() + days); x.setHours(h, 0, 0, 0); return x; };
+    const options = [{ label: t('inNmin', { n: 5 }), value: new Date(now + 5 * 6e4) }, { label: t('inNmin', { n: 15 }), value: new Date(now + 15 * 6e4) }, { label: t('in1h'), value: new Date(now + 36e5) },
+      ...(new Date().getHours() < 20 ? [{ label: t('tonight'), value: at(0, 21) }] : []), { label: t('tomorrowMorning'), value: at(1, 9) }, { label: t('in3days'), value: at(3, 9) }, { label: t('otherTime'), value: 'other' }];
+    let when = await choose({ title: t('remindLaterQ', { name: i.name }), body: t('snoozeNote'), options });
+    if (when === 'other') when = await askLater(i.name);
     if (when) await patchItem(i, { snoozed_until: when.toISOString() }, t('snoozeDone', { d: fmtDateTime(when) }));
   }),
   wake: (d) => run(async () => { await patchItem(item(d.id), { snoozed_until: null }, t('saved')); }),
@@ -577,7 +632,7 @@ const A = {
     toast(t('addedToShopping', { name: i.name }), async () => { await api.remove('shopping_entries', row.id); await load('shop'); render(); toast(t('undone')); });
   }),
   toArchive: (d) => run(async () => { const i = item(d.id); await archiveItem(i, t('archivedDone', { name: i.name }), 'removed'); }),
-  restore: (d) => run(async () => { const i = S.archive.find((x) => x.id === d.id); await api.update('items', i.id, { archived_at: null, archive_reason: null, quantity: num(i.quantity) > 0 ? num(i.quantity) : 1 }); await load('items'); render(); toast(t('restoredDone', { name: i.name })); }),
+  restore: (d) => run(async () => { const i = S.archive.find((x) => x.id === d.id), before = { archived_at: i.archived_at, archive_reason: i.archive_reason, quantity: i.quantity }; await api.update('items', i.id, { archived_at: null, archive_reason: null, quantity: num(i.quantity) > 0 ? num(i.quantity) : 1 }); await load('items'); render(); toast(t('restoredDone', { name: i.name }), async () => { await api.update('items', i.id, before); await load('items'); render(); toast(t('undone')); }); }),
   delForever: (d) => run(async () => {
     const i = item(d.id) || S.archive.find((x) => x.id === d.id);
     if (!(await ask({ title: t('deleteForeverQ', { name: i.name }), body: t('deleteForeverBody'), ok: t('deleteForever'), danger: true }))) return;
@@ -595,13 +650,14 @@ const A = {
   step: (d) => { readForm(); S.draft.quantity = String(Math.max(1, (Number(String(S.draft.quantity).replace(',', '.')) || 0) + Number(d.d))); render(); },
   newCat: () => run(async () => { const c = await createCategory(); if (c) { await load('cats'); render(); } }),
   newCatInForm: () => run(async () => { readForm(); const c = await createCategory(); if (c) { await load('cats'); S.draft.category_id = c.id; render(); } }),
-  renameCat: (d) => run(async () => { const c = cat(d.id); const v = await ask({ title: t('renameCategory'), input: c.name, ok: t('save') }); if (!v || v === c.name) return; await api.update('categories', c.id, { name: v }); await load('cats'); render(); }),
+  renameCat: (d) => run(async () => { const c = cat(d.id), old = c.name; const v = await ask({ title: t('renameCategory'), input: c.name, ok: t('save') }); if (!v || v === old) return; await api.update('categories', c.id, { name: v }); await load('cats'); render(); toast(t('renamedDone', { name: v }), async () => { await api.update('categories', c.id, { name: old }); await load('cats'); render(); toast(t('undone')); }); }),
   delCat: (d) => run(async () => {
-    const c = cat(d.id), n = S.items.filter((i) => i.category_id === c.id).length;
-    if (!(await ask({ title: t('deleteQ', { name: c.name }), body: n ? t('deleteCatKeeps', { n }) : '', ok: t('delete'), danger: true }))) return;
-    await api.remove('categories', c.id); await load('cats', 'items'); render(); toast(t('deletedDone', { name: c.name }));
+    const c = cat(d.id), inside = [...S.items, ...S.archive].filter((i) => i.category_id === c.id).map((i) => i.id);
+    const { created_at, updated_at, ...row } = c;
+    await api.remove('categories', c.id); await load('cats', 'items'); render();
+    toast(inside.length ? t('deletedCatKept', { name: c.name, n: inside.length }) : t('deletedDone', { name: c.name }), async () => { await api.insert('categories', row); for (const id of inside) await api.update('items', id, { category_id: c.id }); await load('cats', 'items'); render(); toast(t('undone')); });
   }),
-  rename: () => run(async () => { const v = await ask({ title: t('homeName'), input: S.hh.name, ok: t('save') }); if (!v) return; await api.update('households', S.hh.id, { name: v.slice(0, 40) }); S.hh.name = v.slice(0, 40); render(); }),
+  rename: () => run(async () => { const old = S.hh.name, v = await ask({ title: t('homeName'), input: old, ok: t('save') }); if (!v || v === old) return; const name = v.slice(0, 40); await api.update('households', S.hh.id, { name }); S.hh.name = name; render(); toast(t('renamedDone', { name }), async () => { await api.update('households', S.hh.id, { name: old }); S.hh.name = old; render(); toast(t('undone')); }); }),
   makeDefault: (d) => run(async () => {
     await saveOpenRule();
     const src = S.rules.find((x) => x.id === d.id);
@@ -632,15 +688,16 @@ const A = {
   demoVoice: () => run(async () => { if (S.typing) return; say('user', t('demoVoiceUser', { e: fmtDate(addDays(today(), 7)) }), { voice: true }); await DEMO.voice(); }),
   chatUndo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)); await chatOps[m.id].undo(); m.undone = true; await botSay(t('demoUndone'), { redoOf: m.id }); }),
   chatRedo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)), orig = S.chat.find((x) => x.id === m.redoOf), op = chatOps[orig.id]; m.redone = true; await op.do(); const again = await botSay(t('demoRedone'), { items: op.shown || op.ids }); chatOps[again.id] = op; drawChat(); }),
-  clearChat: () => { S.chat = []; render(); },
+  clearChat: () => { const before = S.chat; S.chat = []; render(); toast(t('chatCleared'), async () => { S.chat = before; render(); toast(t('undone')); }); },
   copyCode: () => run(async () => { try { await navigator.clipboard.writeText(S.hh.join_code); toast(t('codeCopied')); } catch { await ask({ title: t('familyCode'), body: S.hh.join_code, ok: t('ok') }); } }),
   openRule: (d) => run(async () => { await saveOpenRule(); await settleTemplate(); S.openRule = d.id ? await ownRule(d.id) : null; render(); }),
   addRule: (d) => run(async () => { await saveOpenRule(); await settleTemplate(); await ownRule(null); const row = await api.insert('reminder_rules', { household_id: S.hh.id, item_id: d.id === 'default' ? null : d.id, anchor: 'due', offset_amount: 1, offset_unit: 'days', at_time: '09:00' }); await load('rules'); S.openRule = row.id; render(); }),
   delRule: (d) => run(async () => { d = { id: await ownRule(d.id) }; const { created_at, updated_at, ...row } = S.rules.find((x) => x.id === d.id); await api.remove('reminder_rules', d.id); S.openRule = null; await load('rules'); render(); toast(t('reminderDeleted'), async () => { await api.insert('reminder_rules', row); await load('rules'); render(); toast(t('undone')); }); }),
-  useDefaults: (d) => run(async () => { if (!(await ask({ title: t('backToDefaultsQ'), ok: t('ok') }))) return; for (const x of S.rules.filter((r) => r.item_id === d.id)) await api.remove('reminder_rules', x.id); S.openRule = null; await load('rules'); render(); }),
-  delShop: (d) => run(async () => { await api.remove('shopping_entries', d.id); await load('shop'); render(); }),
+  useDefaults: (d) => run(async () => { const mine = S.rules.filter((r) => r.item_id === d.id).map(({ created_at, updated_at, ...x }) => x); for (const x of mine) await api.remove('reminder_rules', x.id); S.openRule = null; await load('rules'); render(); toast(t('backToDefaultsDone'), async () => { for (const x of mine) await api.insert('reminder_rules', x); await load('rules'); render(); toast(t('undone')); }); }),
+  delShop: (d) => run(async () => { const { created_at, updated_at, ...row } = S.shop.find((x) => x.id === d.id); await api.remove('shopping_entries', d.id); await load('shop'); render(); toast(t('deletedDone', { name: row.name }), async () => { await api.insert('shopping_entries', row); await load('shop'); render(); toast(t('undone')); }); }),
   move: (d) => run(async () => { const o = [...S.layout.order], group = o.filter((x) => S.layout.hidden.includes(x) === S.layout.hidden.includes(d.id)), n = group.indexOf(d.id), other = group[n + Number(d.d)]; if (!other) return; const a = o.indexOf(d.id), b = o.indexOf(other); [o[a], o[b]] = [o[b], o[a]]; await saveLayout({ ...S.layout, order: o }); }),
-  resetLayout: () => run(() => saveLayout(DEFAULT_LAYOUT)),
+  resetLayout: () => run(async () => { const before = S.layout; await saveLayout(DEFAULT_LAYOUT); toast(t('layoutReset'), async () => { await saveLayout(before); toast(t('undone')); }); }),
+  toggleSec: (d) => run(() => saveLayout({ ...S.layout, hidden: S.layout.hidden.includes(d.id) ? S.layout.hidden.filter((x) => x !== d.id) : [...S.layout.hidden, d.id] })),
 };
 // On an item that still uses the home defaults, the first change gives the item its own copy of them,
 // so the change never touches other items. Returns the id of the item's copy of the given rule.
@@ -749,7 +806,6 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target;
-  if (el.dataset.sec) run(() => saveLayout({ ...S.layout, hidden: el.checked ? S.layout.hidden.filter((x) => x !== el.dataset.sec) : [...S.layout.hidden, el.dataset.sec] }));
   if (el.dataset.shop) run(() => toggleShop(el.dataset.shop, el.checked));
   if (el.closest('form.rule')) run(async () => { try { await saveOpenRule(); render(); } catch (err) { el.closest('form.rule').querySelector('.error').textContent = err.message; } });
 });

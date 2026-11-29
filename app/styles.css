@@ -47,7 +47,7 @@ input[type=checkbox].sw, .check input, input[type=radio] { width: 22px; height: 
 .stepper { display: flex; align-items: center; border: 1px solid #C9CDC6; border-radius: 12px; background: #fff; } .stepper button { width: 44px; height: 46px; text-align: center; font-size: 20px; flex: none; } .stepper input { border: 0; text-align: center; padding: 0; min-height: 46px; -moz-appearance: textfield; } .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; }
 .search { display: flex; align-items: center; gap: 10px; padding: 0 14px; background: #fff; border: 1px solid var(--line); border-radius: 12px; color: var(--grey); } .search input { border: 0; padding: 0; min-height: 44px; outline: 0; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; } .chips.wrap { flex-wrap: wrap; overflow: visible; }
-.chip { min-height: 36px; padding: 0 12px; border-radius: 18px; background: #fff; border: 1px solid var(--line); font-size: 13px; font-weight: 500; white-space: nowrap; } .chip.big { min-height: 40px; font-size: 14px; padding: 0 14px; } .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 600; } .chip.big.on { background: var(--acc); border-color: var(--acc); } .chip.dashed { border-style: dashed; border-color: #9AA09A; color: var(--acc-t); font-weight: 600; }
+.chip { min-height: 36px; padding: 0 12px; border-radius: 18px; background: #fff; border: 1px solid var(--line); font-size: 13px; font-weight: 500; white-space: nowrap; } .chip.big { min-height: 40px; font-size: 14px; padding: 0 14px; } .chip.on { background: var(--acc); border-color: var(--acc); color: #fff; font-weight: 600; } .chip.big.on { background: var(--acc); border-color: var(--acc); } .chip.dashed { border-style: dashed; border-color: #9AA09A; color: var(--acc-t); font-weight: 600; }
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tile { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; min-height: 76px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; color: var(--ink); } .tile.all { background: var(--tint); border-color: var(--tint); } .tile.add { border-style: dashed; border-color: #9AA09A; color: var(--acc-t); font-size: 13px; font-weight: 600; justify-content: center; text-align: center; }
 .tile-n { font-weight: 600; overflow-wrap: anywhere; } .tile-m { font-size: 12px; color: var(--grey); }
@@ -94,3 +94,14 @@ input[type=checkbox].sw, .check input, input[type=radio] { width: 22px; height: 
 .bub-acts { display: flex; flex-wrap: wrap; gap: 4px 16px; } .bub-acts .link { min-height: 32px; font-size: 13px; }
 .composer { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; z-index: 5; } .composer .round { color: var(--acc-t); } .composer input { border-radius: 22px; min-height: 44px; font-size: 14px; background: #F3F4F1; } .composer .send { background: var(--acc); border-color: var(--acc); color: #fff; }
 #chat-end { height: 1px; scroll-margin-bottom: 120px; }
+
+/* 3C round: one look per meaning */
+.val { color: var(--grey); font-size: 13px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ic.chev { width: 18px; height: 18px; color: #9AA09A; margin-right: -4px; }
+.btn.line.danger-t, .btn.danger-t { color: var(--red); border-color: #E8B7B1; }
+.small-btn { min-height: 36px; padding: 0 12px; font-size: 13px; }
+.seg { display: inline-flex; background: #ECEEE9; border-radius: 12px; padding: 3px; gap: 2px; flex: none; }
+.seg button { min-height: 38px; padding: 0 14px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--grey); }
+.seg button.on { background: #fff; color: var(--acc-t); box-shadow: 0 1px 3px rgba(27, 31, 29, .15); }
+.lang-top { position: absolute; top: 16px; right: 16px; } .welcome { position: relative; }
+.toast-x { color: #fff !important; padding: 0 6px !important; display: inline-flex; align-items: center; } .toast-x .ic { width: 18px; height: 18px; }
