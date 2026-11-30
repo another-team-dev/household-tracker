@@ -149,7 +149,7 @@ with sync_playwright() as p:
     # Undo bar does not follow you around
     pg.click('[data-act=wake]'); pg.wait_for_selector('.toast'); go(pg, '#/home', '.assist-card'); go(pg, '#/more', 'text=Language'); ok(pg.locator('.toast').count() == 0, 'the Undo bar disappears after you move on')
     # guest can sign out and come back with the home ID
-    go(pg, '#/more', 'text=Language'); pg.click('[data-act=signOut]'); pg.wait_for_selector('.sheet')
+    go(pg, '#/more', 'text=Language'); ok(pg.inner_text('[data-testid=home-id]') == 'a1b2c3d4e5f6a7b8c9', 'the home ID is visible in More without signing out'); pg.click('[data-act=signOut]'); pg.wait_for_selector('.sheet')
     ok('a1b2c3d4e5f6a7b8c9' in pg.inner_text('.sheet') and pg.locator('.sheet button:has-text("Copy home ID")').count() == 1, 'guest sign-out shows the home ID with a Copy button')
     pg.click('.sheet button.danger-t'); pg.wait_for_selector('button:has-text("Start without an account")'); pg.wait_for_timeout(300)
     pg.fill('[name=code]', 'a1b2c3d4e5f6a7b8c9'); pg.click('#join-form button.btn'); pg.wait_for_selector('.nav')
