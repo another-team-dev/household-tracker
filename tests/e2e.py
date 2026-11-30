@@ -21,10 +21,16 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
     pg.goto(URL); pg.wait_for_selector('text=Start without an account')
     # family code: checked while typing, wrong text stays and turns red
-    pg.fill('[name=code]', 'hello!'); ok(pg.get_attribute('[name=code]', 'aria-invalid') == 'true' and '18 characters' in pg.inner_text('#join-form .msg') and pg.input_value('[name=code]') == 'hello!', 'family code: wrong characters are flagged while typing and not erased')
-    pg.fill('[name=code]', 'abc123'); ok(pg.get_attribute('[name=code]', 'aria-invalid') == 'false', 'family code: valid characters so far are not flagged')
-    pg.click('#join-form button.btn'); ok('18 characters' in pg.inner_text('#join-form .msg'), 'family code: too short is refused on submit')
+    pg.fill('[name=code]', 'hello!'); ok(pg.get_attribute('[name=code]', 'aria-invalid') == 'true' and '18 characters' in pg.inner_text('#join-form .msg') and pg.input_value('[name=code]') == 'hello!', 'home ID: wrong characters are flagged while typing and not erased')
+    pg.fill('[name=code]', 'abc123'); ok(pg.get_attribute('[name=code]', 'aria-invalid') == 'false', 'home ID: valid characters so far are not flagged')
+    pg.click('#join-form button.btn'); ok('18 characters' in pg.inner_text('#join-form .msg'), 'home ID: too short is refused on submit')
     pg.fill('[name=code]', '')
+    # sign-in options that are not built yet: marked, tinted, explain themselves, change nothing
+    soon = pg.locator('.signin-soon .btn.off')
+    ok(soon.count() == 3 and all(soon.nth(i).get_attribute('aria-disabled') == 'true' for i in range(3)) and 'Coming soon' in pg.inner_text('.signin-soon'), 'Google, Kakao and e-mail sign-in are shown as not available yet')
+    pg.click('text=Continue with Kakao', force=True); pg.wait_for_selector('.toast:has-text("not available")')
+    ok(pg.locator('button:has-text("Start without an account")').count() == 1, 'tapping a sign-in that is not ready says so and stays on the first screen')
+    pg.click('.toast-x')
     pg.click('text=Start without an account'); pg.wait_for_selector('text=My home')
     ok('0 items in total' in pg.inner_text('body'), 'home shows total count on empty start')
     ok(pg.locator('a.btn:has-text("Add item by hand")').count() == 1, 'Home has a visible "add by hand" button')
@@ -142,6 +148,12 @@ with sync_playwright() as p:
     pg.click('#later-form button[type=submit]'); pg.wait_for_selector('text=COMING BACK LATER'); ok(True, 'own time: snoozes the item')
     # Undo bar does not follow you around
     pg.click('[data-act=wake]'); pg.wait_for_selector('.toast'); go(pg, '#/home', '.assist-card'); go(pg, '#/more', 'text=Language'); ok(pg.locator('.toast').count() == 0, 'the Undo bar disappears after you move on')
+    # guest can sign out and come back with the home ID
+    go(pg, '#/more', 'text=Language'); pg.click('[data-act=signOut]'); pg.wait_for_selector('.sheet')
+    ok('a1b2c3d4e5f6a7b8c9' in pg.inner_text('.sheet') and pg.locator('.sheet button:has-text("Copy home ID")').count() == 1, 'guest sign-out shows the home ID with a Copy button')
+    pg.click('.sheet button.danger-t'); pg.wait_for_selector('button:has-text("Start without an account")')
+    pg.fill('[name=code]', 'a1b2c3d4e5f6a7b8c9'); pg.click('#join-form button.btn'); pg.wait_for_selector('.nav')
+    go(pg, '#/items/all', '.page'); ok('Soy sauce' in pg.inner_text('#app'), 'entering the home ID after signing out opens the same items again')
     b.close()
 print('console errors:', errs)
 sys.exit(1 if fails or errs else 0)

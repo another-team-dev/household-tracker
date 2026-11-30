@@ -50,15 +50,15 @@ function mockApi() {
     async user() { return user; },
     async signInGuest() { user = { id: uid(), is_anonymous: true }; return user; },
     async signOut() { user = null; },
-    async households() { return household ? [household] : []; },
+    async households() { return household && user && household.members.includes(user.id) ? [household] : []; },
     async rpc(name, args) {
       if (name === 'create_household') {
-        household = { id: uid(), name: args.household_name, join_code: 'mock1234mock5678ab', timezone: 'Asia/Seoul' };
+        household = { id: uid(), name: args.household_name, join_code: 'a1b2c3d4e5f6a7b8c9', timezone: 'Asia/Seoul', members: [user.id] };
         db.reminder_rules.push({ ...defaults.reminder_rules, id: uid(), household_id: household.id, item_id: null, offset_amount: 7 });
         db.reminder_rules.push({ ...defaults.reminder_rules, id: uid(), household_id: household.id, item_id: null, repeat_every_amount: 1, repeat_every_unit: 'days' });
         return household.id;
       }
-      if (name === 'join_household') throw new Error('No household has this code');
+      if (name === 'join_household') { if (!household || args.code !== household.join_code) throw new Error('No household has this code'); household.members.push(user.id); return household.id; }
       throw new Error('Unknown function ' + name);
     },
     async select(table) { return db[table].map((r) => ({ ...r })); },

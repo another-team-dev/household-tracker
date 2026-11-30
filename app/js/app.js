@@ -112,7 +112,7 @@ function ask({ title, body = '', input = null, ok = t('ok'), cancel = t('cancel'
 // A short list of choices; resolves to the chosen value or null.
 function choose({ title, body = '', options, remember = '' }) {
   return new Promise((resolve) => {
-    $('#modal').innerHTML = `<div class="backdrop"><div class="sheet" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${body ? `<p class="muted">${esc(body)}</p>` : ''}${options.map((o, n) => `<button class="btn ${o.on ? 'pri' : 'line'}" data-choice="${n}">${esc(o.label)}</button>`).join('')}${remember ? `<label class="check"><input type="checkbox" id="choose-remember">${esc(remember)}</label>` : ''}<button class="btn soft" data-choice="-1">${t('cancel')}</button></div></div>`;
+    $('#modal').innerHTML = `<div class="backdrop"><div class="sheet" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${body ? `<p class="muted">${esc(body)}</p>` : ''}${options.map((o, n) => `<button class="btn ${o.on ? 'pri' : o.danger ? 'line danger-t' : 'line'}" data-choice="${n}">${esc(o.label)}</button>`).join('')}${remember ? `<label class="check"><input type="checkbox" id="choose-remember">${esc(remember)}</label>` : ''}<button class="btn soft" data-choice="-1">${t('cancel')}</button></div></div>`;
     $('#modal').querySelectorAll('[data-choice]').forEach((b) => b.addEventListener('click', () => { choose.remembered = !!$('#choose-remember')?.checked; $('#modal').innerHTML = ''; resolve(options[b.dataset.choice]?.value ?? null); }));
     dismissable(() => { $('#modal').innerHTML = ''; resolve(null); });
     $('#modal').querySelector('[data-choice]').focus();
@@ -254,6 +254,9 @@ function vWelcome() {
   return `<main class="page welcome"><div class="lang-top">${langSwitch()}</div><h1 class="brand">${t('appName')}</h1><p class="sub center">${t('tagline')}</p>
     <button class="btn pri big" data-act="guest">${t('startGuest')}</button>
     <p class="small muted center">${t('guestNote')}</p>
+    <section class="signin-soon" aria-labelledby="soon-h"><p id="soon-h" class="soon-h"><span>${t('otherSignIn')}</span><span class="soon-tag">${t('comingSoon')}</span></p>
+      ${[['google', t('withGoogle')], ['kakao', t('withKakao')], ['mail', t('withEmail')]].map(([k, label]) => `<button type="button" class="btn big off ${k}" aria-disabled="true" data-act="notYet">${esc(label)}</button>`).join('')}
+    </section>
     <form id="join-form" class="join field" novalidate><div class="lab-row"><span>${t('haveCode')}</span>${infoBtn()}</div><p class="tip" hidden>${t('tip_code')}</p>
       <div class="inline start"><div class="fl-wrap grow">${floating('code', t('codePlaceholder'), 'data-v="code" maxlength="24" autocapitalize="off" spellcheck="false"')}<p class="msg" role="alert"></p></div><button class="btn line">${t('join')}</button></div></form>
     </main>`;
@@ -597,10 +600,15 @@ const A = {
   undo: () => { const u = S.undo; closeToast(); if (u) run(u); },
   closeToast,
   setLang: (d) => run(async () => { if (d.v === getLang()) return; setLang(d.v); render(); if (S.user) await api.saveSettings(S.user.id, { language: getLang() }).catch(() => {}); }),
+  notYet: () => toast(t('notAvailable')),
   guest: () => run(async () => { S.user = await api.signInGuest(); await start(); }),
   signOut: () => run(async () => {
     const guest = S.user?.is_anonymous;
-    if (!(await ask({ title: t('signOutQ'), body: guest ? t('signOutGuestWarn') : '', ok: t('signOut'), danger: guest }))) return;
+    if (guest) {
+      const c = await choose({ title: t('signOutQ'), body: t('signOutGuestWarn', { code: S.hh?.join_code || '' }), options: [{ label: t('copyId'), value: 'copy', on: true }, { label: t('signOut'), value: 'out', danger: true }] });
+      if (c === 'copy') { try { await navigator.clipboard.writeText(S.hh.join_code); toast(t('codeCopied')); } catch { toast(S.hh.join_code); } return; }
+      if (c !== 'out') return;
+    } else if (!(await ask({ title: t('signOutQ'), body: '', ok: t('signOut') }))) return;
     await api.signOut(); Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, scope: null }); go('#/home'); render();
   }),
   filter: (d) => { S.filter = d.f; render(); },

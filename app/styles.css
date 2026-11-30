@@ -105,3 +105,11 @@ input[type=checkbox].sw, .check input, input[type=radio] { width: 22px; height: 
 .seg button.on { background: #fff; color: var(--acc-t); box-shadow: 0 1px 3px rgba(27, 31, 29, .15); }
 .lang-top { position: absolute; top: 16px; right: 16px; } .welcome { position: relative; }
 .toast-x { color: #fff !important; padding: 0 6px !important; display: inline-flex; align-items: center; } .toast-x .ic { width: 18px; height: 18px; }
+
+/* Sign-in options that are not built yet: tinted, marked "Coming soon", still tappable so they can explain themselves. */
+.signin-soon { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.soon-h { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--grey); margin: 0; }
+.soon-tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--grey); }
+.btn.off { background: #F0F1ED; color: #8A908C; border: 1px dashed #C9CDC6; cursor: not-allowed; font-weight: 600; }
+.btn.off.kakao { background: #FBF6D6; color: #9C9468; border-color: #E6DDA3; }
+.sheet p.muted { white-space: pre-line; overflow-wrap: anywhere; }
