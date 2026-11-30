@@ -151,7 +151,7 @@ with sync_playwright() as p:
     # guest can sign out and come back with the home ID
     go(pg, '#/more', 'text=Language'); pg.click('[data-act=signOut]'); pg.wait_for_selector('.sheet')
     ok('a1b2c3d4e5f6a7b8c9' in pg.inner_text('.sheet') and pg.locator('.sheet button:has-text("Copy home ID")').count() == 1, 'guest sign-out shows the home ID with a Copy button')
-    pg.click('.sheet button.danger-t'); pg.wait_for_selector('button:has-text("Start without an account")')
+    pg.click('.sheet button.danger-t'); pg.wait_for_selector('button:has-text("Start without an account")'); pg.wait_for_timeout(300)
     pg.fill('[name=code]', 'a1b2c3d4e5f6a7b8c9'); pg.click('#join-form button.btn'); pg.wait_for_selector('.nav')
     go(pg, '#/items/all', '.page'); ok('Soy sauce' in pg.inner_text('#app'), 'entering the home ID after signing out opens the same items again')
     b.close()
