@@ -3,6 +3,7 @@
 const TEXT = {
   appName: ['Household Tracker', '집기록'], tagline: ['Know what is at home and use it before it expires.', '집에 있는 물건을 기억하고, 기한 전에 쓰도록 알려 드려요.'],
   startGuest: ['Start without an account', '계정 없이 시작하기'], guestNote: ['Your items are saved online, but tied to this device.', '물품은 온라인에 저장되지만 이 기기에 연결돼요.'],
+  guestMockNote: ['Preview data resets when you reload.', '미리보기 데이터는 새로고침하면 초기화돼요.'],
   otherSignIn: ['Other ways to sign in', '다른 로그인 방법'], comingSoon: ['Coming soon', '준비 중'], withGoogle: ['Continue with Google', 'Google로 계속하기'], withKakao: ['Continue with Kakao', '카카오로 계속하기'], withEmail: ['Sign in with e-mail', '이메일로 로그인'],
   notAvailable: ['This action is not available yet. Please start without an account for now.', '아직 사용할 수 없는 기능이에요. 지금은 계정 없이 시작해 주세요.'],
   haveCode: ['Already have a home ID? Enter it to open your home', '집 ID가 있나요? 입력하면 내 집이 열려요'], codePlaceholder: ['Home ID', '집 ID'], join: ['Open', '열기'],

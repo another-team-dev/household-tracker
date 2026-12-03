@@ -228,6 +228,9 @@ const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" ari
 const ICONS = {
   back: 'm14 5-7 7 7 7', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M6 18 18 6', search: 'M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
   more: 'M5 12h.01M12 12h.01M19 12h.01', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4', spark: 'm12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z', camera: 'M4 6h4l2-3h4l2 3h4v14H4ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z', mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3', send: 'm5 12 7-7 7 7M12 5v15',
+  boxes: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  box: 'M4 7l8-4 8 4-8 4-8-4Zm0 0v10l8 4 8-4V7M12 11v10M8 5l8 4',
+  check: 'm5 12 4 4L19 6',
   home: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z', cal: 'M4 6h16v15H4ZM4 10h16M8 3v5M16 3v5', down: 'm6 9 6 6 6-6', up: 'm6 15 6-6 6 6', chev: 'm9 6 6 6-6 6', bin: 'M4 7h16M10 11v6M14 11v6M9 7V4h6v3M6 7l1 13h10l1-13',
 };
 // The back button always says "Back" and goes to the screen you came from.
@@ -240,20 +243,21 @@ const setRow = ({ href = '', act = '', title, sub = '', value = '' }) => { const
 const seg = (label, act, options, current) => `<div class="seg" role="radiogroup" aria-label="${esc(label)}">${options.map(([v, text, lang]) => `<button role="radio" aria-checked="${v === current}" class="${v === current ? 'on' : ''}" data-act="${act}" data-v="${v}" ${lang ? `lang="${lang}"` : ''}>${esc(text)}</button>`).join('')}</div>`;
 const langSwitch = () => seg(t('language'), 'setLang', [['en', 'English', 'en'], ['ko', '한국어', 'ko']], getLang());
 const binBtn = (act, id, label) => `<button type="button" class="round flat" data-act="${act}" data-id="${id}" aria-label="${esc(label)}">${icon('bin')}</button>`;
-const itemRow = (i, withCat = true) => rowLink(`#/item/${i.id}`, i.name, meta(i, withCat), pill(i));
+const itemRow = (i, withCat = true) => `<a class="row item-row" href="#/item/${i.id}"><span class="row-icon">${icon('box')}</span><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i, withCat)}</span></span>${pill(i)}</a>`;
 const card = (inner) => `<div class="card">${inner}</div>`;
-const empty = (text) => `<p class="empty">${esc(text)}</p>`;
+const empty = (text, symbol = '') => `<p class="empty">${symbol ? `<span class="empty-icon">${icon(symbol)}</span>` : ''}<span>${esc(text)}</span></p>`;
 
 function nav(active) {
   const n = S.items.filter(needsAttention).length;
-  const tab = (name, href, ic, label, dot = '') => `<a class="tab ${active === name ? 'on' : ''}" href="${href}" ${active === name ? 'aria-current="page"' : ''}>${icon(ic)}${esc(label)}${dot}</a>`;
+  const tab = (name, href, ic, label, dot = '') => `<a class="tab ${active === name ? 'on' : ''}" href="${href}" ${active === name ? 'aria-current="page"' : ''}>${icon(ic)}<span>${esc(label)}</span>${dot}</a>`;
   return `<nav class="nav" aria-label="${t('mainNav')}">${tab('home', '#/home', 'home', t('home'))}<a class="assist" href="#/assistant">${icon('spark')}${t('assistant')}</a>${tab('alerts', '#/alerts', 'bell', t('reminders'), n ? `<span class="dot">${n}</span>` : '')}</nav>`;
 }
 
 function vWelcome() {
-  return `<main class="page welcome"><div class="lang-top">${langSwitch()}</div><h1 class="brand">${t('appName')}</h1><p class="sub center">${t('tagline')}</p>
+  return `<main class="page welcome"><div class="lang-top">${langSwitch()}</div>
+    <header class="welcome-head"><span class="brand-mark">${icon('home')}</span><div class="page-heading"><h1 class="brand">${t('appName')}</h1><p class="sub">${t('tagline')}</p></div></header>
     <button class="btn pri big" data-act="guest">${t('startGuest')}</button>
-    <p class="small muted center">${t('guestNote')}</p>
+    <p class="small muted guest-note">${t(location.search && new URLSearchParams(location.search).has('mock') ? 'guestMockNote' : 'guestNote')}</p>
     <section class="signin-soon" aria-labelledby="soon-h"><p id="soon-h" class="soon-h"><span>${t('otherSignIn')}</span><span class="soon-tag">${t('comingSoon')}</span></p>
       ${[['google', t('withGoogle')], ['kakao', t('withKakao')], ['mail', t('withEmail')]].map(([k, label]) => `<button type="button" class="btn big off ${k}" aria-disabled="true" data-act="notYet">${esc(label)}</button>`).join('')}
     </section>
@@ -268,15 +272,15 @@ const infoBtn = () => `<button type="button" class="info" data-act="tip" aria-ex
 const SECTION_VIEW = {
   attention() {
     const list = S.items.filter(needsAttention).sort(urgency);
-    return `<section><div class="h2"><h2>${t('needsAttention')}</h2>${list.length > 3 ? `<a class="link" href="#/alerts">${t('seeAll', { n: list.length })}</a>` : ''}</div>${list.length ? card(list.slice(0, 3).map((i) => itemRow(i)).join('')) : empty(t('nothingDue'))}</section>`;
+    return `<section><div class="h2"><h2>${t('needsAttention')}</h2>${list.length > 3 ? `<a class="link" href="#/alerts">${t('seeAll', { n: list.length })}</a>` : ''}</div>${list.length ? card(list.slice(0, 3).map((i) => itemRow(i)).join('')) : empty(t('nothingDue'), 'check')}</section>`;
   },
   categories() {
     const tile = (href, name, list, dark = '') => {
       const due = list.filter(needsAttention).length;
-      return `<a class="tile ${dark}" href="${href}"><span class="tile-n">${esc(name)}</span><span class="tile-m">${t('nItems', { n: list.length })}${due ? `<br><b class="warn">${t('nDue', { n: due })}</b>` : ''}</span></a>`;
+      return `<a class="tile ${dark}" href="${href}"><span class="tile-icon">${icon(dark ? 'boxes' : 'box')}</span><span class="tile-n">${esc(name)}</span><span class="tile-m">${t('nItems', { n: list.length })}${due ? `<br><b class="warn">${t('nDue', { n: due })}</b>` : ''}</span></a>`;
     };
     const uncategorized = S.items.filter((i) => !i.category_id);
-    return `<section><div class="h2"><h2>${t('categories')}</h2><a class="link" href="#/categories">${t('edit')}</a></div><div class="tiles">${tile('#/items/all', t('allItems'), S.items, 'all')}${S.cats.map((c) => tile(`#/items/${c.id}`, c.name, S.items.filter((i) => i.category_id === c.id))).join('')}${uncategorized.length ? tile('#/items/none', t('uncategorized'), uncategorized) : ''}<button class="tile add" data-act="newCat">${t('newCategory')}</button></div></section>`;
+    return `<section><div class="h2"><h2>${t('categories')}</h2><a class="link" href="#/categories">${t('edit')}</a></div><div class="tiles">${tile('#/items/all', t('allItems'), S.items, 'all')}${S.cats.map((c) => tile(`#/items/${c.id}`, c.name, S.items.filter((i) => i.category_id === c.id))).join('')}${uncategorized.length ? tile('#/items/none', t('uncategorized'), uncategorized) : ''}<button class="tile add" data-act="newCat"><span class="tile-n">${t('newCategory')}</span></button></div></section>`;
   },
   recent() {
     const list = [...S.items].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
@@ -295,9 +299,12 @@ const SECTION_VIEW = {
 function vHome() {
   const date = new Date().toLocaleDateString(getLang() === 'ko' ? 'ko-KR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const sections = S.layout.order.filter((x) => !S.layout.hidden.includes(x)).map((x) => SECTION_VIEW[x]()).join('');
-  return `<main class="page with-nav"><div class="top"><div><p class="sub">${esc(date)}</p><h1>${esc(S.hh.name)}</h1><p class="sub">${t('totalItems', { n: S.items.length, c: S.cats.length })}</p></div><div class="inline"><a class="round" href="#/items/all?focus=1" aria-label="${t('search')}">${icon('search')}</a><a class="round" href="#/more" aria-label="${t('more')}">${icon('more', 'bold')}</a></div></div>
-    <a class="assist-card" href="#/assistant"><span class="assist-h">${icon('spark')}${t('assistCard')}</span><span class="assist-in">${t('assistExample')}</span></a>
-    <a class="btn line" href="#/edit/new">${icon('plus')}${t('addManuallyBtn')}</a>
+  return `<main class="page home-page with-nav"><header class="home-head"><div class="page-heading"><p class="home-date">${esc(date)}</p><h1>${esc(S.hh.name)}</h1></div><div class="inline"><a class="round" href="#/items/all?focus=1" aria-label="${t('search')}">${icon('search')}</a><a class="round" href="#/more" aria-label="${t('more')}">${icon('more', 'bold')}</a></div></header>
+    <section class="home-stock" aria-label="${t('allItems')}">
+      <a class="stock-summary" href="#/items/all"><span class="stock-icon">${icon('boxes')}</span><span class="stock-label">${t('allItems')}</span><span class="stock-count">${esc(t('totalItems', { n: S.items.length }))}</span>${icon('chev', 'stock-chevron')}</a>
+      <a class="btn stock-add" href="#/edit/new">${icon('plus')}${t('addManuallyBtn')}</a>
+    </section>
+    <a class="assist-card" href="#/assistant"><span class="assist-icon">${icon('spark')}</span><span class="grow"><span class="assist-h">${t('assistant')}</span><span class="assist-in">${t('assistCard')}</span></span>${icon('chev', 'chev')}</a>
     ${sections}<a class="link center" href="#/customize">${t('customizeHome')}</a></main>${nav('home')}`;
 }
 
@@ -461,7 +468,7 @@ function fireText(x, i) {
 function vAlerts() {
   const list = S.items.filter(needsAttention).sort(urgency), later = S.items.filter((i) => dueSoon(i) && snoozed(i)).sort(urgency);
   return `<main class="page with-nav">${h1(t('reminders'), list.length ? t('toDealWith', { n: list.length }) : t('allClear'))}<p class="notice">${t('pushLater')}</p>
-    ${list.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i)}</span></span>${pill(i)}</a>${quickBtns(i)}<button class="btn line" data-act="snooze" data-id="${i.id}">${t('remindLater')}</button></div>`).join('') || empty(t('nothingDue'))}
+    ${list.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i)}</span></span>${pill(i)}</a>${quickBtns(i)}<button class="btn line" data-act="snooze" data-id="${i.id}">${t('remindLater')}</button></div>`).join('') || empty(t('nothingDue'), 'check')}
     ${later.length ? `<p class="sec">${t('snoozedSection')}</p>${later.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${esc(t('snoozedUntil', { d: fmtDateTime(i.snoozed_until) }))}</span></span>${pill(i)}</a><button class="btn line" data-act="wake" data-id="${i.id}">${t('remindNow')}</button></div>`).join('')}` : ''}</main>${nav('alerts')}`;
 }
 
