@@ -344,6 +344,44 @@ function resultsHtml(id) {
 function expandedRow(i) {
   return `<div class="row col"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i)}</span></span>${pill(i)}</a>${quickBtns(i)}</div>`;
 }
+// The shopping quantity is a purchase target. Stock changes only when the entry is checked.
+async function addShopping(entry, itemId = null) {
+  const row = await api.insert('shopping_entries', { ...entry, household_id: S.hh.id, item_id: itemId });
+  await load('shop'); render();
+  toast(t('addedToShopping', { name: entry.name }), async () => {
+    await api.remove('shopping_entries', row.id); await load('shop'); render(); toast(t('undone'));
+  });
+  return row;
+}
+
+function shopDialog(source, edit = false) {
+  const trigger = document.activeElement;
+  return new Promise((resolve) => {
+    const title = edit ? t('editShoppingEntry') : t('addToShopping');
+    $('#modal').innerHTML = `<div class="backdrop"><form class="sheet" id="shop-edit" role="dialog" aria-modal="true" aria-labelledby="shop-title" novalidate>
+      <h2 id="shop-title">${title}</h2>
+      ${field('shop-name', t('name'), textCtl('shop-name', source.name, 'maxlength="120" data-v="name"'), { req: true })}
+      <div class="grid2">${field('shop-qty', t('howMany'), textCtl('shop-qty', source.quantity, 'inputmode="decimal" data-v="qty"'), { req: true })}
+      ${field('shop-unit', t('unit'), textCtl('shop-unit', source.unit, 'maxlength="20"'))}</div>
+      <div class="row-btns"><button type="button" class="btn soft" data-ask="cancel">${t('cancel')}</button><button type="submit" class="btn pri">${t(edit ? 'save' : 'add')}</button></div></form></div>`;
+    const form = $('#shop-edit');
+    const done = (value) => { closeDialog(trigger); resolve(value); };
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const invalid = [...form.querySelectorAll('[data-v]')].filter((el) => check(el, true));
+      if (invalid.length) return invalid[0].focus();
+      const quantity = Number(form.elements['shop-qty'].value.replace(',', '.'));
+      if (Number(quantity.toFixed(2)) !== quantity) {
+        const el = form.elements['shop-qty']; mark(el, t('shopDecimalLimit')); return el.focus();
+      }
+      done({ name: form.elements['shop-name'].value.trim(), quantity, unit: form.elements['shop-unit'].value.trim() });
+    });
+    form.querySelector('[data-ask]').addEventListener('click', () => done(null));
+    dismissable(() => done(null));
+    form.elements[edit ? 'shop-name' : 'shop-qty'].focus();
+  });
+}
+
 const quickBtns = (i) => `<div class="row-btns"><button class="btn line" data-act="usedOne" data-id="${i.id}">${t('usedOne')}</button><button class="btn line" data-act="usedUp" data-id="${i.id}">${t('usedUp')}</button><button class="btn line" data-act="threw" data-id="${i.id}">${t('threwAway')}</button></div>`;
 
 function vItems(r) {
@@ -660,9 +698,8 @@ const A = {
   toShop: (d) => run(async () => {
     const i = item(d.id);
     if (S.shop.some((x) => x.item_id === i.id && !x.checked)) return toast(t('alreadyOnList'));
-    const row = await api.insert('shopping_entries', { household_id: S.hh.id, item_id: i.id, name: i.name, quantity: 1, unit: i.unit || '' });
-    await load('shop'); render();
-    toast(t('addedToShopping', { name: i.name }), async () => { await api.remove('shopping_entries', row.id); await load('shop'); render(); toast(t('undone')); });
+    const entry = await shopDialog(i);
+    if (entry) await addShopping(entry, i.id);
   }),
   toArchive: (d) => run(async () => { const i = item(d.id); await archiveItem(i, t('archivedDone', { name: i.name }), 'removed'); }),
   restore: (d) => run(async () => { const i = S.archive.find((x) => x.id === d.id), before = { archived_at: i.archived_at, archive_reason: i.archive_reason, quantity: i.quantity }; await api.update('items', i.id, { archived_at: null, archive_reason: null, quantity: num(i.quantity) > 0 ? num(i.quantity) : 1 }); await load('items'); render(); toast(t('restoredDone', { name: i.name }), async () => { await api.update('items', i.id, before); await load('items'); render(); toast(t('undone')); }); }),
