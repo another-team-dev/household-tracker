@@ -444,7 +444,7 @@ function vItem(r) {
   const own = ownRules(i), effective = rulesFor(i);
   return `<main class="page">${top(catName(i.category_id), `<a class="link" href="#/edit/${i.id}">${t('edit')}</a>`)}
     <div class="top">${h1(i.name, `${catName(i.category_id)} · ${qty(i)}${i.location ? ' · ' + i.location : ''}`)}${pill(i)}</div>
-    <div class="card pad">${i.date_type !== 'none' ? kv(t('dt_' + i.date_type), i.printed_date ? fmtDate(i.printed_date) + (i.estimated ? ` (${t('estimated')})` : '') : t('notSet')) : kv(t('date'), t('noDate'))}${i.after_opening_days ? kv(t('afterOpening'), t('withinDays', { n: i.after_opening_days })) : ''}${openBlock}</div>
+    <div class="card pad">${i.date_type !== 'none' ? kv(t('dt_' + i.date_type), i.printed_date ? fmtDate(i.printed_date) + (i.estimated ? ` (${t('estimated')})` : '') : t('notSet')) : kv(t('date'), t('noDate'))}${i.planned_install_on ? kv(t('plannedInstall'), fmtDate(i.planned_install_on)) : ''}${i.after_opening_days ? kv(t('afterOpening'), t('withinDays', { n: i.after_opening_days })) : ''}${openBlock}</div>
     ${quickBtns(i)}
     ${i.interval_days ? `<button class="btn line" data-act="replaced" data-id="${i.id}">${t('replacedToday', { n: i.interval_days })}</button>` : ''}
     <div class="card pad"><div class="kv"><span>${t('remindersN', { n: effective.length })}</span><b>${own.length ? t('ownReminders') : t('usingDefaults')}</b></div><p class="small muted">${esc(effective.map(ruleSummary).join(' · ') || t('noReminders'))}</p><a class="btn line" href="#/reminders/${i.id}">${icon('bell')}${t('changeReminders')}</a>
@@ -457,9 +457,9 @@ function vItem(r) {
 }
 
 function blankDraft(r) {
-  return { id: null, name: S.q || '', category_id: cat(r.q.get('cat')) ? r.q.get('cat') : '', quantity: '1', unit: '', printed_date: '', after_opening_days: '', date_type: 'expiration', estimated: false, location: '', notes: '', manufactured_on: '', interval_days: '', opened_on: '', running_out: false };
+  return { id: null, name: S.q || '', category_id: cat(r.q.get('cat')) ? r.q.get('cat') : '', quantity: '1', unit: '', printed_date: '', after_opening_days: '', date_type: 'expiration', estimated: false, location: '', notes: '', manufactured_on: '', planned_install_on: '', interval_days: '', opened_on: '', running_out: false };
 }
-const DATE_FIELDS = ['printed_date', 'opened_on', 'manufactured_on'];
+const DATE_FIELDS = ['printed_date', 'opened_on', 'manufactured_on', 'planned_install_on'];
 // One labelled field: label (with * when required), an (i) button that shows what the field is for, the control, and a line for the red message.
 function field(name, label, control, { tipKey = '', req = false } = {}) {
   return `<div class="field"><div class="lab-row"><label for="f-${name}">${label}${req ? ` <span class="req" title="${t('required')}">*</span>` : ''}</label>${tipKey ? infoBtn() : ''}</div>${tipKey ? `<p class="tip" hidden>${t(tipKey)}</p>` : ''}${control}<p class="msg" role="alert"></p></div>`;
@@ -474,7 +474,7 @@ function vEdit(r) {
     if (!src) return `<main class="page">${top(t('back'))}${empty(t('itemGone'))}</main>`;
     S.draft = { ...src, _for: r.id, quantity: String(num(src.quantity)) };
     DATE_FIELDS.forEach((k) => { S.draft[k] = src[k] ? fmtDate(src[k]) : ''; });
-    S.more = !!(src.after_opening_days || src.opened_on);
+    S.more = !!(src.after_opening_days || src.opened_on || src.planned_install_on);
     S.draftStart = JSON.stringify(S.draft);
   }
   const d = S.draft;
@@ -493,6 +493,7 @@ function vEdit(r) {
       <div class="field"><div class="lab-row"><label class="check"><input type="checkbox" name="estimated" ${d.estimated ? 'checked' : ''}>${t('dateEstimated')}</label>${infoBtn()}</div><p class="tip" hidden>${t('tip_estimated')}</p></div>
       ${field('manufactured_on', t('madeOn'), dateCtl('manufactured_on', d.manufactured_on, 'today'), { tipKey: 'tip_madeOn' })}
       ${field('interval_days', t('replaceEvery'), `<div class="inline">${textCtl('interval_days', d.interval_days, 'data-v="days" inputmode="numeric" class="tiny"')}<span>${t('days')}</span></div>`, { tipKey: 'tip_replace' })}
+      ${field('planned_install_on', t('plannedInstall'), dateCtl('planned_install_on', d.planned_install_on), { tipKey: 'tipInstall' })}
       ${field('location', t('location'), textCtl('location', d.location, `maxlength="80" placeholder="${t('locationPlaceholder')}"`), { tipKey: 'tip_location' })}
       <div class="field"><div class="lab-row"><label class="check"><input type="checkbox" name="running_out" ${d.running_out ? 'checked' : ''}>${t('markLow')}</label>${infoBtn()}</div><p class="tip" hidden>${t('tip_low')}</p></div>
       ${field('notes', t('notes'), `<textarea id="f-notes" name="notes" maxlength="1000" rows="3">${esc(d.notes ?? '')}</textarea>`)}` : ''}
@@ -738,7 +739,7 @@ const A = {
   openOther: (d) => run(async () => { const i = item(d.id); const v = await ask({ title: t('whenOpened'), input: fmtDate(today()), v: 'date', max: 'today', placeholder: datePlaceholder(), ok: t('save') }); const day = v && toIso(v); if (!day) return; await patchItem(i, { opened_on: day }, t('openedDone', { d: fmtDate(addDays(day, i.after_opening_days)) }), 'opened', 0); }),
   unopen: (d) => run(async () => { await patchItem(item(d.id), { opened_on: null }, t('markedUnopened')); }),
   setPao: (d) => run(async () => { const v = await ask({ title: t('afterOpeningUse'), body: t('afterOpeningHint'), input: '', v: 'days', placeholder: t('days'), ok: t('save') }); if (!v) return; await patchItem(item(d.id), { after_opening_days: Number(v) }, t('saved')); }),
-  replaced: (d) => run(async () => { const i = item(d.id); await patchItem(i, { date_type: 'replaceBy', printed_date: addDays(today(), i.interval_days), acquired_on: today(), opened_on: null, quantity: Math.max(1, num(i.quantity)), running_out: false, estimated: false }, t('replacedDone', { d: fmtDate(addDays(today(), i.interval_days)) })); }),
+  replaced: (d) => run(async () => { const i = item(d.id); await patchItem(i, { date_type: 'replaceBy', printed_date: addDays(today(), i.interval_days), acquired_on: today(), opened_on: null, planned_install_on: null, quantity: Math.max(1, num(i.quantity)), running_out: false, estimated: false }, t('replacedDone', { d: fmtDate(addDays(today(), i.interval_days)) })); }),
   toShop: (d) => run(async () => {
     const i = item(d.id);
     if (S.shop.some((x) => x.item_id === i.id && !x.checked)) return toast(t('alreadyOnList'));
@@ -898,7 +899,21 @@ async function saveItem() {
   if (dates.manufactured_on && dates.printed_date && dates.printed_date < dates.manufactured_on) return err(t('errDateOrder'));
   const interval = int(d.interval_days);
   const row = { name, category_id: d.category_id || null, quantity: n, unit: String(d.unit || '').trim(), ...dates, after_opening_days: int(d.after_opening_days), date_type: d.date_type || 'expiration', estimated: !!d.estimated, location: String(d.location || '').trim(), notes: String(d.notes || '').trim(), interval_days: interval, running_out: !!d.running_out };
-  if (row.date_type === 'replaceBy' && !row.printed_date && interval) row.printed_date = addDays(today(), interval);
+  if (row.planned_install_on) {
+    if (!interval) {
+      const el = f.elements.interval_days;
+      if (el) { mark(el, t('installNeedsInterval')); el.focus(); }
+      return err(t('installNeedsInterval'));
+    }
+    row.date_type = 'replaceBy';
+    row.printed_date = addDays(row.planned_install_on, interval);
+    row.estimated = false;
+  } else if (row.date_type === 'replaceBy' && interval) {
+    const original = d.id && item(d.id);
+    if (!row.printed_date || (original?.planned_install_on && row.printed_date === original.printed_date)) {
+      row.printed_date = original?.planned_install_on ? null : addDays(original?.acquired_on || today(), interval);
+    }
+  }
   await run(async () => {
     if (d.id) { await api.update('items', d.id, row); await load('items'); S.draft = null; back(); toast(t('saved')); return; }
     const normalizeName = (value) => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
