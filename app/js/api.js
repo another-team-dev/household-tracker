@@ -18,8 +18,8 @@ async function supabaseApi() {
     async signInGuest() { return ok(await sb.auth.signInAnonymously()).user; },
     async signOut() { ok(await sb.auth.signOut()); },
     async households() {
-      return ok(await sb.from('household_members').select('joined_at, households(*)').order('joined_at', { ascending: false }))
-        .map((m) => m.households).filter(Boolean);
+      return ok(await sb.from('household_members').select('role, joined_at, households(*)').eq('user_id', (await this.user())?.id).order('joined_at', { ascending: false }))
+        .filter((m) => m.households).map((m) => ({ ...m.households, role: m.role }));
     },
     async rpc(name, args) { return ok(await sb.rpc(name, args)); },
     async select(table, householdId) { return ok(await sb.from(table).select('*').eq('household_id', householdId)); },
@@ -53,10 +53,10 @@ function mockApi() {
     async user() { return user; },
     async signInGuest() { user = { id: uid(), is_anonymous: true }; return user; },
     async signOut() { user = null; },
-    async households() { return household && user && household.members.includes(user.id) ? [household] : []; },
+    async households() { return household && user && household.members.includes(user.id) ? [{ ...household, role: household.owner === user.id ? 'owner' : 'member' }] : []; },
     async rpc(name, args) {
       if (name === 'create_household') {
-        household = { id: uid(), name: args.household_name, join_code: 'a1b2c3d4e5f6a7b8c9', timezone: 'Asia/Seoul', members: [user.id] };
+        household = { id: uid(), name: args.household_name, join_code: 'a1b2c3d4e5f6a7b8c9', timezone: 'Asia/Seoul', members: [user.id], owner: user.id };
         db.reminder_rules.push({ ...defaults.reminder_rules, id: uid(), household_id: household.id, item_id: null, offset_amount: 7 });
         db.reminder_rules.push({ ...defaults.reminder_rules, id: uid(), household_id: household.id, item_id: null, repeat_every_amount: 1, repeat_every_unit: 'days' });
         return household.id;
@@ -66,7 +66,13 @@ function mockApi() {
     },
     async select(table) { return db[table].map((r) => ({ ...r })); },
     async insert(table, row) { const r = derive(table, { ...(defaults[table] || {}), id: uid(), created_at: now(), updated_at: now(), ...row }); db[table].push(r); return { ...r }; },
-    async update(table, id, patch) { const r = db[table].find((x) => x.id === id); if (!r) throw new Error('Not found'); Object.assign(r, patch, { updated_at: now() }); derive(table, r); return { ...r }; },
+    async update(table, id, patch) {
+      if (table === 'households') {
+        if (!household || household.id !== id || household.owner !== user?.id) throw new Error('Only the owner may update the household');
+        Object.assign(household, patch);
+        return { ...household };
+      }
+      const r = db[table].find((x) => x.id === id); if (!r) throw new Error('Not found'); Object.assign(r, patch, { updated_at: now() }); derive(table, r); return { ...r }; },
     async remove(table, id) {
       db[table] = db[table].filter((x) => x.id !== id);
       if (table === 'items') db.reminder_rules = db.reminder_rules.filter((x) => x.item_id !== id);
