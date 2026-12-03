@@ -104,7 +104,10 @@ function mockApi() {
     },
     async insertItems(rows) { return Promise.all(rows.map((row) => this.insert('items', row))); },
     async askAssistant({ message }) {
-      return { reply: message, items: [] }; // Local fixture; never contacts Gemini.
+      // Deterministic fixture for the typed proposal flow. The browser never contacts Gemini.
+      const proposal = /^add (.+)$/i.exec(message);
+      if (!proposal) return { reply: message, items: [] };
+      return { reply: proposal[1], items: [{ name: proposal[1], quantity: 1, unit: '', date_type: 'none' }] };
     },
     async settings() { return settings; },
     async saveSettings(userId, patch) { settings = { user_id: userId, ...(settings || {}), ...patch }; return settings; },

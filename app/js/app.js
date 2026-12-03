@@ -582,8 +582,7 @@ function vAlerts() {
 }
 
 // ---------- assistant: scripted demo ----------
-// The real assistant (step 3) is not connected yet. Until then the camera and microphone buttons play the two
-// scripted examples from the prototype. The items they add are real, and Undo works inside the chat.
+// Camera and microphone play scripted examples. Saving them changes real inventory only after confirmation.
 const chatOps = {};
 let chatSeq = 0;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -609,8 +608,9 @@ function vAssistant() {
     const proposal = m.proposed?.length && !m.saved ? `<div class="bub-proposal"><ul>${m.proposed.map((i) => `<li>${esc(i.name)} · ${esc(qty(i))}${i.printed_date ? ' · ' + fmtDate(i.printed_date) : ''}</li>`).join('')}</ul><button class="btn pri small-btn" data-act="saveAssistant" data-id="${m.id}" ${m.saving ? 'disabled' : ''}>${t('saveSuggested')}</button></div>` : '';
     return `<div class="bub bot">${esc(m.text)}${proposal}${acts ? `<div class="bub-acts">${acts}</div>` : ''}</div>${replies}`;
   };
-  return `<main class="page chat">${top(t('home'), S.chat.length ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
-    <p class="notice">${t(MOCK_MODE && TEXT_ASSISTANT ? 'assistantMockNote' : 'demoNote')}</p>
+  return `<main class="page chat">${top(t('home'), S.chat.length && !S.typing ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
+    ${TEXT_ASSISTANT ? `<p class="small muted">${t(MOCK_MODE ? 'assistantMockNote' : 'assistantLiveNote')}</p>` : ''}
+    <p class="notice">${t('demoNote')}</p>
     ${S.chat.length ? '' : `<section class="chat-intro"><p class="sub">${t('demoIntro')}</p><button class="row" data-act="demoPhoto"><span class="row-icon">${icon('camera')}</span><span class="row-t">${t('demoPlayPhoto')}</span>${icon('chev', 'chev')}</button><button class="row" data-act="demoVoice"><span class="row-icon">${icon('mic')}</span><span class="row-t">${t('demoPlayVoice')}</span>${icon('chev', 'chev')}</button><a class="row" href="#/edit/new"><span class="row-icon">${icon('plus')}</span><span class="row-t">${t('addManuallyBtn')}</span>${icon('chev', 'chev')}</a></section>`}
     ${S.chat.map(bubble).join('')}${S.typing ? `<div class="bub bot typing" aria-label="${t('typing')}">…</div>` : ''}<div id="chat-end"></div></main>
     <form id="assistant-form" class="composer"><button type="button" class="round" data-act="demoPhoto" aria-label="${t('demoPlayPhoto')}">${icon('camera')}</button><button type="button" class="round" data-act="demoVoice" aria-label="${t('demoPlayVoice')}">${icon('mic')}</button><input name="message" autocomplete="off" maxlength="1500" value="${esc(S.assistantDraft || '')}" ${TEXT_ASSISTANT ? '' : 'disabled'} placeholder="${t(TEXT_ASSISTANT ? 'assistantMessage' : 'typingLater')}" aria-label="${t(TEXT_ASSISTANT ? 'assistantMessage' : 'typingLater')}"><button class="round send" type="submit" ${!TEXT_ASSISTANT || S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>`;
@@ -736,7 +736,7 @@ const A = {
       if (c === 'copy') { try { await navigator.clipboard.writeText(S.hh.join_code); toast(t('codeCopied')); } catch { toast(S.hh.join_code); } return; }
       if (c !== 'out') return;
     } else if (!(await ask({ title: t('signOutQ'), body: '', ok: t('signOut') }))) return;
-    if (S.pushOn && !MOCK_MODE) {
+    if (!MOCK_MODE) {
       try { await unsubscribeFromPush(api, S.user.id); } catch { /* the browser subscription is already stopped */ }
       S.pushOn = false;
     }
@@ -950,7 +950,6 @@ async function saveItem() {
   const name = String(d.name).trim(), n = Number(String(d.quantity).replace(',', '.'));
   const int = (x) => (x === '' || x === null || x === undefined ? null : Number(x));
   const dates = Object.fromEntries(DATE_FIELDS.map((k) => [k, toIso(d[k])]));
-  if (dates.manufactured_on && dates.printed_date && dates.printed_date < dates.manufactured_on) return err(t('errDateOrder'));
   const interval = int(d.interval_days);
   const row = { name, category_id: d.category_id || null, quantity: n, unit: String(d.unit || '').trim(), ...dates, after_opening_days: int(d.after_opening_days), date_type: d.date_type || 'expiration', estimated: !!d.estimated, location: String(d.location || '').trim(), notes: String(d.notes || '').trim(), interval_days: interval, running_out: !!d.running_out };
   if (row.planned_install_on) {
@@ -968,6 +967,7 @@ async function saveItem() {
       row.printed_date = original?.planned_install_on ? null : addDays(original?.acquired_on || today(), interval);
     }
   }
+  if (row.manufactured_on && row.printed_date && row.printed_date < row.manufactured_on) return err(t('errDateOrder'));
   await run(async () => {
     if (d.id) { await api.update('items', d.id, row); await load('items'); S.draft = null; back(); toast(t('saved')); return; }
     const matches = S.items.filter((i) => normalizeName(i.name) === normalizeName(name));
@@ -999,16 +999,17 @@ document.addEventListener('submit', (e) => {
     const message = f.elements.message.value.trim();
     if (!message) return;
     run(async () => {
-      const home = S.hh.id;
+      const home = S.hh.id, userId = S.user.id;
+      const sameSession = () => S.user?.id === userId && S.hh?.id === home;
       const history = S.chat.filter((x) => x.live).slice(-6).map((x) => ({ role: x.role === 'bot' ? 'model' : 'user', text: x.text }));
       S.assistantDraft = ''; S.typing = true; say('user', message, { live: true });
       try {
         const result = await api.askAssistant({ householdId: home, message, history, language: getLang(), today: today() });
-        if (S.hh?.id === home) say('bot', result.reply, { live: true, proposed: result.items });
+        if (sameSession()) say('bot', result.reply, { live: true, proposed: result.items });
       } catch (error) {
-        if (S.hh?.id === home) { S.assistantDraft = message; toast(t(error.assistantLimit ? 'assistantLimit' : 'assistantUnavailable')); }
-      } finally { S.typing = false; drawChat(); }
-      if (route().name === 'assistant') $('#assistant-form input')?.focus({ preventScroll: true });
+        if (sameSession()) { S.assistantDraft = message; toast(t(error.assistantLimit ? 'assistantLimit' : 'assistantUnavailable')); }
+      } finally { if (sameSession()) { S.typing = false; drawChat(); } }
+      if (sameSession() && route().name === 'assistant') $('#assistant-form input')?.focus({ preventScroll: true });
     });
   }
   if (f.id === 'join-form') { const el = f.elements.code; if (!el.value.trim()) { mark(el, t('errCodeFormat')); return el.focus(); } if (check(el, true)) return el.focus(); run(async () => { S.user = (await api.user()) || (await api.signInGuest()); await api.rpc('join_household', { code: el.value.trim().toLowerCase() }); await start(); }); }
