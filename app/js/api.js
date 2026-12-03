@@ -29,6 +29,8 @@ async function supabaseApi() {
     async updatePendingShopping(id, patch) {
       return ok(await sb.from('shopping_entries').update(patch).eq('id', id).eq('checked', false).select().maybeSingle());
     },
+    async savePushSubscription(row) { ok(await sb.from('push_subscriptions').upsert(row, { onConflict: 'endpoint' })); },
+    async removePushSubscription(userId, endpoint) { ok(await sb.from('push_subscriptions').delete().eq('user_id', userId).eq('endpoint', endpoint)); },
     async settings(userId) { return ok(await sb.from('user_settings').select('*').eq('user_id', userId).maybeSingle()); },
     async saveSettings(userId, patch) { return ok(await sb.from('user_settings').upsert({ user_id: userId, ...patch }).select().single()); },
   };

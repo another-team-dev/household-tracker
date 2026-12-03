@@ -1,0 +1,9 @@
+project_id = "household-tracker"
+
+[functions.send-reminders]
+# The scheduler uses a dedicated secret; the entry point verifies it itself.
+verify_jwt = false
+
+[functions.assistant]
+# User JWT is verified with Supabase Auth and used by the RLS-scoped client.
+verify_jwt = false

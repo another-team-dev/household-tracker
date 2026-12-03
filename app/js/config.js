@@ -2,3 +2,6 @@
 // row-level security rules in supabase/migrations. Never put a secret key here.
 export const SUPABASE_URL = 'https://dafoowdybpgyuxzodgir.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_zplrSxfs8yHNX-lvtnKyGQ_nbgdcSbt';
+
+// Public VAPID key only. The matching private key belongs in Edge Function secrets.
+export const PUSH_PUBLIC_KEY = '';

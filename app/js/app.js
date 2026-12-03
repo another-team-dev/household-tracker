@@ -1,5 +1,7 @@
 import { t, setLang, getLang, fmtDate, fmtDateTime, dateState, maskDate, datePlaceholder, getDateFormat, setDateFormat, DATE_FORMATS } from './i18n.js';
 import { createApi } from './api.js';
+import { existingSubscription, pushState, subscribeToPush, unsubscribeFromPush } from './push.js';
+const MOCK_MODE = new URLSearchParams(location.search).has('mock');
 
 const SOON_DAYS = 7; // "needs attention" window; deliberately independent of reminder settings
 const SECTIONS = ['attention', 'shopping', 'categories', 'recent', 'low'];
@@ -306,7 +308,7 @@ function vWelcome() {
   return `<main class="page welcome"><div class="lang-top">${langSwitch()}</div>
     <header class="welcome-head"><span class="brand-mark">${icon('home')}</span><div class="page-heading"><h1 class="brand">${t('appName')}</h1><p class="sub">${t('tagline')}</p></div></header>
     <button class="btn pri big" data-act="guest">${t('startGuest')}</button>
-    <p class="small muted guest-note">${t(new URLSearchParams(location.search).has('mock') ? 'guestMockNote' : 'guestNote')}</p>
+    <p class="small muted guest-note">${t(MOCK_MODE ? 'guestMockNote' : 'guestNote')}</p>
     <section class="signin-soon" aria-labelledby="soon-h"><p id="soon-h" class="soon-h"><span>${t('otherSignIn')}</span><span class="soon-tag">${t('comingSoon')}</span></p>
       ${[['google', t('withGoogle')], ['kakao', t('withKakao')], ['mail', t('withEmail')]].map(([k, label]) => `<button type="button" class="btn big off ${k}" aria-disabled="true" data-act="notYet">${esc(label)}</button>`).join('')}
     </section>
@@ -550,7 +552,7 @@ function vReminders(r) {
   const shownRules = inherited ? defaults : own;
   const body = `${inherited ? `<p class="hint">${t('usingDefaultsLong')}</p>` : ''}${shownRules.map((x, n) => box(x, n + 1)).join('') || empty(t('noReminders'))}<button class="btn dashed" data-act="addRule" data-id="${r.id}">${t('addReminder')}</button>${!isDefault && own.length ? `<button class="link center" data-act="useDefaults" data-id="${r.id}">${t('backToDefaults')}</button>` : ''}`;
   return `<main class="page">${top(t('back'))}${h1(isDefault ? t('defaultReminders') : t('reminderSettings'), isDefault ? t('defaultRemindersSub') : `${i.name}${i.due_date ? ' · ' + t('dueOn', { d: fmtDate(i.due_date) }) : ''}`)}
-    <p class="small muted">${t('autoSaved')}</p><p class="notice">${t('pushLater')}</p>${body}</main>`;
+    <p class="small muted">${t('autoSaved')}</p><p class="notice">${t('inAppNotice')}</p>${body}</main>`;
 }
 const localInput = (isoStr) => { const d = new Date(isoStr); return `${iso(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function fireText(x, i) {
@@ -566,7 +568,7 @@ function purchaseRow(x) {
 function vAlerts() {
   const purchases = duePurchases(), upcoming = purchaseReminders().filter((x) => +new Date(x.purchase_remind_at) > Date.now());
   const list = S.items.filter(needsAttention).sort(urgency), later = S.items.filter((i) => dueSoon(i) && snoozed(i)).sort(urgency);
-  return `<main class="page with-nav">${h1(t('reminders'), list.length + purchases.length ? t('toDealWith', { n: list.length + purchases.length }) : t('allClear'))}<p class="notice">${t('pushLater')}</p>
+  return `<main class="page with-nav">${h1(t('reminders'), list.length + purchases.length ? t('toDealWith', { n: list.length + purchases.length }) : t('allClear'))}<p class="notice">${t('inAppNotice')}</p>
     ${list.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i)}</span></span>${pill(i)}</a>${quickBtns(i)}<button class="btn line" data-act="snooze" data-id="${i.id}">${t('remindLater')}</button></div>`).join('') || (!purchases.length ? empty(t('nothingDue'), 'check') : '')}
     ${purchases.length ? `<section><div class="h2"><h2>${t('purchaseReminders')}</h2></div>${card(purchases.map(purchaseRow).join(''))}</section>` : ''}
     ${upcoming.length ? `<section><div class="h2"><h2>${t('plannedPurchases')}</h2></div>${card(upcoming.map(purchaseRow).join(''))}</section>` : ''}
@@ -630,11 +632,19 @@ const DEMO = {
   },
 };
 
+function pushSettings() {
+  const state = MOCK_MODE ? 'mock' : pushState();
+  const button = state === 'available'
+    ? `<button class="btn line" data-act="togglePush">${t(S.pushOn ? 'pushOff' : 'pushOn')}</button>` : '';
+  return `<section class="card pad"><h2>${t('pushTitle')}</h2><p class="sub">${t('push_' + state)}</p>${button}</section>`;
+}
+
 function vMore() {
   const guest = S.user?.is_anonymous, sec = (title) => `<p class="sec">${esc(title)}</p>`;
   return `<main class="page">${top(t('back'))}${h1(t('more'), `${S.hh.name} · ${guest ? t('guestMode') : t('signedIn')}`)}
     ${sec(t('secLists'))}${card(setRow({ href: '#/shopping', title: t('shoppingList'), value: t('nToBuy', { n: S.shop.filter((x) => !x.checked).length }) }) + setRow({ href: '#/archive', title: t('archive'), sub: t('archiveSub'), value: String(S.archive.length) }))}
     ${sec(t('secReminders'))}${card(setRow({ href: '#/reminders/default', title: t('defaultReminders'), sub: S.rules.filter((x) => !x.item_id).map(ruleSummary).join(' · ') || t('noReminders') }) + setRow({ act: 'scopeSetting', title: t('scopeSetting'), sub: t('scope_' + (S.scope || 'ask')) }))}
+    ${pushSettings()}
     ${sec(t('secHome'))}${card(setRow({ href: '#/customize', title: t('homeScreen') }) + setRow({ href: '#/categories', title: t('categories'), value: String(S.cats.length) }) + (S.hh.role === 'owner' ? setRow({ act: 'rename', title: t('homeName'), value: S.hh.name }) : `<div class="row"><span class="grow"><span class="row-t">${t('homeName')}</span><span class="row-m">${t('ownerOnlyRename')}</span></span><span class="val">${esc(S.hh.name)}</span></div>`) + `<div class="row"><span class="grow"><span class="row-t">${t('familyCode')}</span><span class="home-id" data-testid="home-id">${esc(S.hh.join_code)}</span><span class="row-m">${t('familyCodeSub')}</span></span><button class="btn line small-btn" data-act="copyCode">${t('copy')}</button></div>`)}
     ${sec(t('secApp'))}${card(`<div class="row"><span class="row-t">${t('language')}</span>${langSwitch()}</div>` + setRow({ act: 'dateFmt', title: t('dateFormat'), value: fmtDate(today()) }))}
     ${card(`<button class="row" data-act="signOut"><span class="row-t danger">${t('signOut')}</span></button>`)}
@@ -717,11 +727,23 @@ const A = {
       if (c === 'copy') { try { await navigator.clipboard.writeText(S.hh.join_code); toast(t('codeCopied')); } catch { toast(S.hh.join_code); } return; }
       if (c !== 'out') return;
     } else if (!(await ask({ title: t('signOutQ'), body: '', ok: t('signOut') }))) return;
+    if (S.pushOn && !MOCK_MODE) {
+      try { await unsubscribeFromPush(api, S.user.id); } catch { /* the browser subscription is already stopped */ }
+      S.pushOn = false;
+    }
     await api.signOut(); Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, scope: null }); go('#/home'); render();
   }),
   filter: (d) => { S.filter = d.f; render(); },
   tip: (d, el) => { const p = el.closest('.field').querySelector('.tip'); p.hidden = !p.hidden; el.setAttribute('aria-expanded', String(!p.hidden)); },
   pick: (d) => { const n = $(`[data-native="${d.for}"]`), cur = toIso($(`#f-${d.for}`).value); if (cur) n.value = cur; try { n.showPicker(); } catch { n.focus(); } },
+  togglePush: () => run(async () => {
+    if (MOCK_MODE || pushState() !== 'available') return;
+    try {
+      if (S.pushOn) { await unsubscribeFromPush(api, S.user.id); S.pushOn = false; }
+      else S.pushOn = await subscribeToPush(api, S.user.id);
+      render();
+    } catch { S.pushOn = Boolean(await existingSubscription().catch(() => null)); render(); toast(t('pushError')); }
+  }),
   dateFmt: () => run(async () => { const v = await choose({ title: t('dateFormat'), body: t('dateFormatQ'), options: Object.keys(DATE_FORMATS).map((k) => ({ value: k, on: k === getDateFormat(), label: fmtDate(today(), k) + '  ·  ' + datePlaceholder(k) })) }); if (!v) return; setDateFormat(v); render(); await api.saveSettings(S.user.id, { date_format: v }).catch(() => {}); }),
   snooze: (d) => run(async () => {
     const i = item(d.id), now = Date.now(), at = (days, h) => { const x = new Date(); x.setDate(x.getDate() + days); x.setHours(h, 0, 0, 0); return x; };
@@ -988,6 +1010,7 @@ async function start() {
   if (st?.language && st.language !== getLang()) setLang(st.language);
   if (st?.date_format) setDateFormat(st.date_format);
   S.scope = st?.template_scope || null;
+  S.pushOn = !MOCK_MODE && pushState() === 'available' && Boolean(await existingSubscription().catch(() => null));
   S.ready = true; render();
 }
 (async () => {
@@ -997,5 +1020,5 @@ async function start() {
     S.user = await api.user();
     if (S.user) await start(); else render();
   } catch (e) { console.error(e); $('#app').innerHTML = `<main class="page"><p class="empty">${esc(friendly(e))}</p><button class="btn pri" onclick="location.reload()">${t('retry')}</button></main>`; }
-  if ('serviceWorker' in navigator && !new URLSearchParams(location.search).has('mock')) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && !MOCK_MODE) navigator.serviceWorker.register('./sw.js').catch(() => {});
 })();
