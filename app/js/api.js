@@ -29,6 +29,9 @@ async function supabaseApi() {
     async updatePendingShopping(id, patch) {
       return ok(await sb.from('shopping_entries').update(patch).eq('id', id).eq('checked', false).select().maybeSingle());
     },
+    async removePendingShopping(id) {
+      return ok(await sb.from('shopping_entries').delete().eq('id', id).eq('checked', false).select('id').maybeSingle());
+    },
     async insertItems(rows) { return ok(await sb.from('items').insert(rows).select()); },
     async askAssistant(payload) {
       const { data, error } = await sb.functions.invoke('assistant', { body: payload });
@@ -93,6 +96,11 @@ function mockApi() {
       const row = db.shopping_entries.find((x) => x.id === id && !x.checked);
       if (!row) return null;
       return this.update('shopping_entries', id, patch);
+    },
+    async removePendingShopping(id) {
+      if (!db.shopping_entries.some((x) => x.id === id && !x.checked)) return null;
+      await this.remove('shopping_entries', id);
+      return { id };
     },
     async insertItems(rows) { return Promise.all(rows.map((row) => this.insert('items', row))); },
     async askAssistant({ message }) {

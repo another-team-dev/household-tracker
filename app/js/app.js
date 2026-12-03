@@ -24,6 +24,8 @@ const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Da
 const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
 const diff = (a, b) => Math.round((parse(a) - parse(b)) / 864e5);
 const num = (v) => Number(v);
+const normalizeName = (name) => name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+const shoppingLink = (entry, source) => source && normalizeName(entry.name) === normalizeName(source.name) && entry.unit === (source.unit || '') ? source.id : null;
 const qty = (i) => (i.unit ? `${num(i.quantity)} ${i.unit}` : `×${num(i.quantity)}`);
 const cat = (id) => S.cats.find((c) => c.id === id);
 const catName = (id) => cat(id)?.name ?? t('uncategorized');
@@ -268,9 +270,9 @@ async function archiveItem(i, message, reason, kind, amount) {
     } else if (decision) {
       const entry = await shopDialog({ ...i, rebuy: true, purchase_remind_at: decision === 'remind' ? tomorrowAtNine().toISOString() : null });
       if (entry) {
-        const row = await addShopping(entry, i.id);
+        const row = await addShopping(entry, shoppingLink(entry, i));
         return toast(t('addedToShopping', { name: entry.name }), async () => {
-          await api.remove('shopping_entries', row.id); await load('shop'); await undoArchive();
+          await api.removePendingShopping(row.id); await load('shop'); await undoArchive();
         });
       }
     }
@@ -386,7 +388,8 @@ async function addShopping(entry, itemId = null) {
   const row = await api.insert('shopping_entries', { ...entry, household_id: S.hh.id, item_id: itemId });
   await load('shop'); render();
   toast(t('addedToShopping', { name: entry.name }), async () => {
-    await api.remove('shopping_entries', row.id); await load('shop'); render(); toast(t('undone'));
+    const removed = await api.removePendingShopping(row.id);
+    await load('shop'); render(); toast(t(removed ? 'undone' : 'uncheckToEdit'));
   });
   return row;
 }
@@ -400,7 +403,7 @@ function shopDialog(source, edit = false) {
       ${field('shop-name', t('name'), textCtl('shop-name', source.name, 'maxlength="120" data-v="name"'), { req: true })}
       <div class="grid2">${field('shop-qty', t('howMany'), textCtl('shop-qty', source.quantity, 'inputmode="decimal" data-v="qty"'), { req: true })}
       ${field('shop-unit', t('unit'), textCtl('shop-unit', source.unit, 'maxlength="20"'))}</div>
-      ${source.rebuy || edit ? `<label class="check"><input type="checkbox" name="remind" ${source.purchase_remind_at ? 'checked' : ''}>${t('buyTomorrow')}</label>` : ''}
+      ${source.rebuy || edit ? `<label class="check"><input type="checkbox" name="remind" ${source.purchase_remind_at ? 'checked' : ''}>${source.purchase_remind_at ? esc(t('purchaseReminderAt', { d: fmtDateTime(source.purchase_remind_at) })) : t('buyTomorrow')}</label>` : ''}
       <div class="row-btns"><button type="button" class="btn soft" data-ask="cancel">${t('cancel')}</button><button type="submit" class="btn pri">${t(edit ? 'save' : 'add')}</button></div></form></div>`;
     const form = $('#shop-edit');
     const done = (value) => { closeDialog(trigger); resolve(value); };
@@ -772,7 +775,7 @@ const A = {
     const i = item(d.id);
     if (S.shop.some((x) => x.item_id === i.id && !x.checked)) return toast(t('alreadyOnList'));
     const entry = await shopDialog(i);
-    if (entry) await addShopping(entry, i.id);
+    if (entry) await addShopping(entry, shoppingLink(entry, i));
   }),
   toArchive: (d) => run(async () => { const i = item(d.id); await archiveItem(i, t('archivedDone', { name: i.name }), 'removed'); }),
   restore: (d) => run(async () => { const i = S.archive.find((x) => x.id === d.id), before = { archived_at: i.archived_at, archive_reason: i.archive_reason, quantity: i.quantity }; await api.update('items', i.id, { archived_at: null, archive_reason: null, quantity: num(i.quantity) > 0 ? num(i.quantity) : 1 }); await load('items'); render(); toast(t('restoredDone', { name: i.name }), async () => { await api.update('items', i.id, before); await load('items'); render(); toast(t('undone')); }); }),
@@ -867,8 +870,8 @@ const A = {
     if (!update) return;
     // Renaming a purchase must not put it into the old item's stock.
     const before = { name: row.name, quantity: row.quantity, unit: row.unit, item_id: row.item_id, purchase_remind_at: row.purchase_remind_at || null };
-    const linked = item(row.item_id);
-    const patch = { ...update, item_id: linked && (linked.name.toLowerCase() !== update.name.toLowerCase() || linked.unit !== update.unit) ? null : row.item_id };
+    const linked = item(row.item_id) || S.archive.find((i) => i.id === row.item_id);
+    const patch = { ...update, item_id: shoppingLink(update, linked) };
     const saved = await api.updatePendingShopping(row.id, patch);
     if (!saved) { await load('shop'); render(); return toast(t('uncheckToEdit')); }
     await load('shop'); render();
@@ -967,7 +970,6 @@ async function saveItem() {
   }
   await run(async () => {
     if (d.id) { await api.update('items', d.id, row); await load('items'); S.draft = null; back(); toast(t('saved')); return; }
-    const normalizeName = (value) => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
     const matches = S.items.filter((i) => normalizeName(i.name) === normalizeName(name));
     if (matches.length) {
       const decision = await choose({ title: t('duplicateTitle', { name }), body: t('duplicateChoices'), cancel: t('keepEditing'),
