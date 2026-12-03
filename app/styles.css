@@ -352,3 +352,6 @@ input[type=checkbox], input[type=radio] { width: 22px; height: 22px; margin: 0; 
 
 .shop-preview-row { min-height: 48px; }
 .shop-extra { padding-block: 6px; }
+
+.bub-proposal ul { margin: 6px 0 9px; padding-inline-start: 20px; }
+.bub-proposal .btn { max-width: 100%; }

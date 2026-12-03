@@ -29,6 +29,15 @@ async function supabaseApi() {
     async updatePendingShopping(id, patch) {
       return ok(await sb.from('shopping_entries').update(patch).eq('id', id).eq('checked', false).select().maybeSingle());
     },
+    async insertItems(rows) { return ok(await sb.from('items').insert(rows).select()); },
+    async askAssistant(payload) {
+      const { data, error } = await sb.functions.invoke('assistant', { body: payload });
+      if (error) {
+        const status = error.context?.status;
+        throw Object.assign(new Error('Assistant request failed'), { assistantLimit: status === 429 });
+      }
+      return data;
+    },
     async savePushSubscription(row) { ok(await sb.from('push_subscriptions').upsert(row, { onConflict: 'endpoint' })); },
     async removePushSubscription(userId, endpoint) { ok(await sb.from('push_subscriptions').delete().eq('user_id', userId).eq('endpoint', endpoint)); },
     async settings(userId) { return ok(await sb.from('user_settings').select('*').eq('user_id', userId).maybeSingle()); },
@@ -84,6 +93,10 @@ function mockApi() {
       const row = db.shopping_entries.find((x) => x.id === id && !x.checked);
       if (!row) return null;
       return this.update('shopping_entries', id, patch);
+    },
+    async insertItems(rows) { return Promise.all(rows.map((row) => this.insert('items', row))); },
+    async askAssistant({ message }) {
+      return { reply: message, items: [] }; // Local fixture; never contacts Gemini.
     },
     async settings() { return settings; },
     async saveSettings(userId, patch) { settings = { user_id: userId, ...(settings || {}), ...patch }; return settings; },

@@ -5,3 +5,6 @@ export const SUPABASE_KEY = 'sb_publishable_zplrSxfs8yHNX-lvtnKyGQ_nbgdcSbt';
 
 // Public VAPID key only. The matching private key belongs in Edge Function secrets.
 export const PUSH_PUBLIC_KEY = '';
+
+// Enable after the assistant function, migration, and Gemini secrets are in place.
+export const LIVE_ASSISTANT = false;

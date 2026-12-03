@@ -1,7 +1,10 @@
 import { t, setLang, getLang, fmtDate, fmtDateTime, dateState, maskDate, datePlaceholder, getDateFormat, setDateFormat, DATE_FORMATS } from './i18n.js';
 import { createApi } from './api.js';
+import { LIVE_ASSISTANT } from './config.js';
 import { existingSubscription, pushState, subscribeToPush, unsubscribeFromPush } from './push.js';
-const MOCK_MODE = new URLSearchParams(location.search).has('mock');
+const PARAMS = new URLSearchParams(location.search);
+const MOCK_MODE = PARAMS.has('mock');
+const TEXT_ASSISTANT = MOCK_MODE ? PARAMS.has('assistant') : LIVE_ASSISTANT;
 
 const SOON_DAYS = 7; // "needs attention" window; deliberately independent of reminder settings
 const SECTIONS = ['attention', 'shopping', 'categories', 'recent', 'low'];
@@ -600,13 +603,14 @@ function vAssistant() {
     const acts = (m.items || []).filter(item).map((id) => `<a class="link" href="#/item/${id}">${esc(t('viewItem', { name: item(id).name }))}</a>`).join('')
       + (op && !m.undone ? `<button class="link" data-act="chatUndo" data-id="${m.id}">${t('undo')}</button>` : '')
       + (m.redoOf && !m.redone ? `<button class="link" data-act="chatRedo" data-id="${m.id}">${t('addBack')}</button>` : '');
-    return `<div class="bub bot">${esc(m.text)}${acts ? `<div class="bub-acts">${acts}</div>` : ''}</div>${replies}`;
+    const proposal = m.proposed?.length && !m.saved ? `<div class="bub-proposal"><ul>${m.proposed.map((i) => `<li>${esc(i.name)} · ${esc(qty(i))}${i.printed_date ? ' · ' + fmtDate(i.printed_date) : ''}</li>`).join('')}</ul><button class="btn pri small-btn" data-act="saveAssistant" data-id="${m.id}" ${m.saving ? 'disabled' : ''}>${t('saveSuggested')}</button></div>` : '';
+    return `<div class="bub bot">${esc(m.text)}${proposal}${acts ? `<div class="bub-acts">${acts}</div>` : ''}</div>${replies}`;
   };
   return `<main class="page chat">${top(t('home'), S.chat.length ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
-    <p class="notice">${t('demoNote')}</p>
+    <p class="notice">${t(MOCK_MODE && TEXT_ASSISTANT ? 'assistantMockNote' : 'demoNote')}</p>
     ${S.chat.length ? '' : `<section class="chat-intro"><p class="sub">${t('demoIntro')}</p><button class="row" data-act="demoPhoto"><span class="row-icon">${icon('camera')}</span><span class="row-t">${t('demoPlayPhoto')}</span>${icon('chev', 'chev')}</button><button class="row" data-act="demoVoice"><span class="row-icon">${icon('mic')}</span><span class="row-t">${t('demoPlayVoice')}</span>${icon('chev', 'chev')}</button><a class="row" href="#/edit/new"><span class="row-icon">${icon('plus')}</span><span class="row-t">${t('addManuallyBtn')}</span>${icon('chev', 'chev')}</a></section>`}
     ${S.chat.map(bubble).join('')}${S.typing ? `<div class="bub bot typing" aria-label="${t('typing')}">…</div>` : ''}<div id="chat-end"></div></main>
-    <div class="composer"><button class="round" data-act="demoPhoto" aria-label="${t('demoPlayPhoto')}">${icon('camera')}</button><button class="round" data-act="demoVoice" aria-label="${t('demoPlayVoice')}">${icon('mic')}</button><input disabled placeholder="${t('typingLater')}" aria-label="${t('typingLater')}"><button class="round send" disabled aria-label="${t('send')}">${icon('send')}</button></div>`;
+    <form id="assistant-form" class="composer"><button type="button" class="round" data-act="demoPhoto" aria-label="${t('demoPlayPhoto')}">${icon('camera')}</button><button type="button" class="round" data-act="demoVoice" aria-label="${t('demoPlayVoice')}">${icon('mic')}</button><input name="message" autocomplete="off" maxlength="1500" value="${esc(S.assistantDraft || '')}" ${TEXT_ASSISTANT ? '' : 'disabled'} placeholder="${t(TEXT_ASSISTANT ? 'assistantMessage' : 'typingLater')}" aria-label="${t(TEXT_ASSISTANT ? 'assistantMessage' : 'typingLater')}"><button class="round send" type="submit" ${!TEXT_ASSISTANT || S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>`;
 }
 const DEMO = {
   photo: async (key) => {
@@ -731,7 +735,7 @@ const A = {
       try { await unsubscribeFromPush(api, S.user.id); } catch { /* the browser subscription is already stopped */ }
       S.pushOn = false;
     }
-    await api.signOut(); Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, scope: null }); go('#/home'); render();
+    await api.signOut(); Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], chat: [], typing: false, assistantDraft: '', layout: DEFAULT_LAYOUT, scope: null }); go('#/home'); render();
   }),
   filter: (d) => { S.filter = d.f; render(); },
   tip: (d, el) => { const p = el.closest('.field').querySelector('.tip'); p.hidden = !p.hidden; el.setAttribute('aria-expanded', String(!p.hidden)); },
@@ -830,6 +834,21 @@ const A = {
   demoVoice: () => run(async () => {
     if (S.typing || !(await ask({ title: t('demoConfirmTitle'), body: t('demoConfirmVoice'), ok: t('demoConfirmSave') }))) return;
     say('user', t('demoVoiceUser', { e: fmtDate(addDays(today(), 7)) }), { voice: true }); await DEMO.voice();
+  }),
+  saveAssistant: (d) => run(async () => {
+    const m = S.chat.find((x) => x.id === Number(d.id));
+    if (!m?.proposed?.length || m.saved || m.saving) return;
+    m.saving = true; drawChat();
+    try {
+      // One DB insert for the explicitly confirmed set; RLS enforces the household.
+      const made = await api.insertItems(m.proposed.map((i) => ({ ...i, household_id: S.hh.id })));
+      m.items = made.map((i) => i.id); m.saved = true;
+      await load('items');
+      toast(t('saved'), async () => {
+        for (const id of m.items) await api.remove('items', id);
+        m.items = []; await load('items'); render(); toast(t('undone'));
+      });
+    } finally { m.saving = false; drawChat(); }
   }),
   chatUndo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)); await chatOps[m.id].undo(); m.undone = true; await botSay(t('demoUndone'), { redoOf: m.id }); }),
   chatRedo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)), orig = S.chat.find((x) => x.id === m.redoOf), op = chatOps[orig.id]; m.redone = true; await op.do(); const again = await botSay(t('demoRedone'), { items: op.shown || op.ids }); chatOps[again.id] = op; drawChat(); }),
@@ -972,11 +991,28 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target;
   if (f.id === 'item-form') saveItem();
+  if (f.id === 'assistant-form' && TEXT_ASSISTANT && !S.typing) {
+    const message = f.elements.message.value.trim();
+    if (!message) return;
+    run(async () => {
+      const home = S.hh.id;
+      const history = S.chat.filter((x) => x.live).slice(-6).map((x) => ({ role: x.role === 'bot' ? 'model' : 'user', text: x.text }));
+      S.assistantDraft = ''; S.typing = true; say('user', message, { live: true });
+      try {
+        const result = await api.askAssistant({ householdId: home, message, history, language: getLang(), today: today() });
+        if (S.hh?.id === home) say('bot', result.reply, { live: true, proposed: result.items });
+      } catch (error) {
+        if (S.hh?.id === home) { S.assistantDraft = message; toast(t(error.assistantLimit ? 'assistantLimit' : 'assistantUnavailable')); }
+      } finally { S.typing = false; drawChat(); }
+      if (route().name === 'assistant') $('#assistant-form input')?.focus({ preventScroll: true });
+    });
+  }
   if (f.id === 'join-form') { const el = f.elements.code; if (!el.value.trim()) { mark(el, t('errCodeFormat')); return el.focus(); } if (check(el, true)) return el.focus(); run(async () => { S.user = (await api.user()) || (await api.signInGuest()); await api.rpc('join_household', { code: el.value.trim().toLowerCase() }); await start(); }); }
   if (f.id === 'shop-form') run(async () => { const name = f.elements.name.value.trim(); if (!name) return; const linked = S.items.find((i) => i.name.toLowerCase() === name.toLowerCase()); await api.insert('shopping_entries', { household_id: S.hh.id, name, quantity: 1, unit: linked?.unit || '', item_id: linked?.id || null }); await load('shop'); render(); $('#shop-form input')?.focus(); });
 });
 document.addEventListener('input', (e) => {
   const el = e.target;
+  if (el.form?.id === 'assistant-form') S.assistantDraft = el.value;
   if (el.dataset.v) { if (el.dataset.v === 'date') el.value = maskDate(el.value); check(el, false); }
   if (el.dataset.native) { const box = $(`#f-${el.dataset.native}`); if (el.value) { box.value = fmtDate(el.value); check(box, true); } }
   if (e.target.id !== 'search') return;
