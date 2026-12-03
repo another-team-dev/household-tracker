@@ -345,7 +345,7 @@ const SECTION_VIEW = {
   shopping() {
     const list = S.shop.filter((x) => !x.checked);
     return `<section><div class="h2"><h2>${t('shoppingList')}</h2><a class="link" href="#/shopping">${t('viewShopping')}${icon('chev', 'chev')}</a></div>
-      ${list.length ? `<div class="card">${list.slice(0, 3).map((x) => `<div class="row shop-preview-row"><span class="row-t grow">${esc(x.name)}</span><span class="muted small">${esc(qty(x))}</span></div>`).join('')}${list.length > 3 ? `<p class="small muted shop-extra">${esc(t('andMoreItems', { n: list.length - 3 }))}</p>` : ''}</div>` : empty(t('nothingToBuy'), 'basket')}</section>`;
+      ${list.length ? `<div class="card">${list.slice(0, 3).map((x) => `<a class="row shop-preview-row" href="#/shopping"><span class="row-t grow">${esc(x.name)}</span><span class="muted small">${esc(qty(x))}</span></a>`).join('')}${list.length > 3 ? `<p class="small muted shop-extra">${esc(t('andMoreItems', { n: list.length - 3 }))}</p>` : ''}</div>` : empty(t('nothingToBuy'), 'basket')}</section>`;
   },
   low() {
     const list = S.items.filter((i) => i.running_out);
