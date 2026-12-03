@@ -1060,7 +1060,11 @@ async function toggleShop(id, checked) {
   }
   await load('items', 'shop'); render();
 }
-document.addEventListener('focusout', (e) => { if (e.target.dataset?.v) check(e.target, true); });
+document.addEventListener('focusout', (e) => {
+  const rule = e.target.dataset?.v;
+  // Check the full ID on submit so a blur error cannot move the help toggle during a tap.
+  if (rule && rule !== 'code') check(e.target, true);
+});
 // A snoozed reminder comes back on its own: redraw the two overview screens once a minute, never while something is being typed.
 setInterval(() => { if (S.ready && ['home', 'alerts'].includes(route().name) && !$('#modal').innerHTML && document.activeElement?.tagName !== 'INPUT') render(); }, 60000);
 window.addEventListener('hashchange', () => { render(); if (S.pendingTpl) run(async () => { await settleTemplate(); render(); }); });
