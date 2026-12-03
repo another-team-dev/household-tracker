@@ -97,7 +97,7 @@ with sync_playwright() as p:
     go(pg, '#/shopping', '#shop-form'); pg.uncheck('.shop-row:has-text("Tea") input'); pg.wait_for_timeout(300); go(pg, '#/items/all', '.chips')
     ok(n1 == 4 and pg.locator('#results a.row').count() == 3, 'un-ticking a purchase leaves no empty item behind')
     # used up goes to the archive; restore; delete forever needs a confirmation
-    pg.click('a.row:has-text("Milk")'); pg.click('text=Used up'); pg.wait_for_selector('text=moved to the archive'); pg.wait_for_selector('.chips')
+    pg.click('a.row:has-text("Milk")'); pg.click('text=Used up'); pg.get_by_role('button', name='Skip').click(); pg.wait_for_selector('text=moved to the archive'); pg.wait_for_selector('.chips')
     ok(pg.locator('#results a.row:has-text("Milk")').count() == 0, 'used-up item leaves the list')
     go(pg, '#/home', '.assist-card'); ok('2 items in total' in pg.inner_text('#app'), 'total count does not include archived items')
     go(pg, '#/archive', 'text=Put back'); ok('Milk' in pg.inner_text('#app') and 'used up' in pg.inner_text('#app'), 'the archive lists it with the reason')

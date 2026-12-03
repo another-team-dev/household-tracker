@@ -36,6 +36,10 @@ function info(i) {
 const snoozed = (i) => !!i.snoozed_until && new Date(i.snoozed_until) > new Date();
 const dueSoon = (i) => ['expired', 'soon'].includes(info(i).status);
 const needsAttention = (i) => dueSoon(i) && !snoozed(i);
+const purchaseReminders = () => S.shop.filter((x) => !x.checked && x.purchase_remind_at)
+  .sort((a, b) => a.purchase_remind_at.localeCompare(b.purchase_remind_at));
+const duePurchases = () => purchaseReminders().filter((x) => +new Date(x.purchase_remind_at) <= Date.now());
+const tomorrowAtNine = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d; };
 function pill(i) {
   const { left, status } = info(i);
   if (status === 'nodate') return `<span class="muted small">${t('noDate')}</span>`;
@@ -239,7 +243,34 @@ async function archiveItem(i, message, reason, kind, amount) {
   if (kind) log(i, kind, amount);
   await load('items');
   if (route().name === 'item' && route().id === i.id) back(); else render();
-  toast(message, async () => { await api.update('items', i.id, { archived_at: null, archive_reason: null }); await load('items'); render(); toast(t('undone')); });
+  const undoArchive = async () => { await api.update('items', i.id, { archived_at: null, archive_reason: null }); await load('items'); render(); toast(t('undone')); };
+  if (reason === 'used') {
+    const existing = S.shop.find((x) => x.item_id === i.id && !x.checked);
+    const decision = await choose({ title: t('rebuyTitle', { name: i.name }), body: message,
+      cancel: t('skip'), options: [
+        { value: 'shopping', label: t(existing ? 'openShopping' : 'addToShopping'), on: true },
+        { value: 'remind', label: t('buyTomorrow') },
+      ] });
+    if (decision && existing) {
+      if (decision === 'remind') {
+        const old = existing.purchase_remind_at || null;
+        const updated = await api.updatePendingShopping(existing.id, { purchase_remind_at: tomorrowAtNine().toISOString() });
+        await load('shop'); render();
+        if (updated) return toast(t('purchaseScheduled'), async () => {
+          await api.updatePendingShopping(existing.id, { purchase_remind_at: old }); await load('shop'); await undoArchive();
+        });
+      } else go('#/shopping');
+    } else if (decision) {
+      const entry = await shopDialog({ ...i, rebuy: true, purchase_remind_at: decision === 'remind' ? tomorrowAtNine().toISOString() : null });
+      if (entry) {
+        const row = await addShopping(entry, i.id);
+        return toast(t('addedToShopping', { name: entry.name }), async () => {
+          await api.remove('shopping_entries', row.id); await load('shop'); await undoArchive();
+        });
+      }
+    }
+  }
+  toast(message, undoArchive);
 }
 
 // ---------- views ----------
@@ -266,7 +297,7 @@ const card = (inner) => `<div class="card">${inner}</div>`;
 const empty = (text, symbol = '') => `<p class="empty">${symbol ? `<span class="empty-icon">${icon(symbol)}</span>` : ''}<span>${esc(text)}</span></p>`;
 
 function nav(active) {
-  const n = S.items.filter(needsAttention).length;
+  const n = S.items.filter(needsAttention).length + duePurchases().length;
   const tab = (name, href, ic, label, dot = '') => `<a class="tab ${active === name ? 'on' : ''}" href="${href}" ${active === name ? 'aria-current="page"' : ''}>${icon(ic)}<span>${esc(label)}</span>${dot}</a>`;
   return `<nav class="nav" aria-label="${t('mainNav')}">${tab('home', '#/home', 'home', t('home'))}<a class="assist" href="#/assistant">${icon('spark')}${t('assistant')}</a>${tab('alerts', '#/alerts', 'bell', t('reminders'), n ? `<span class="dot">${n}</span>` : '')}</nav>`;
 }
@@ -364,6 +395,7 @@ function shopDialog(source, edit = false) {
       ${field('shop-name', t('name'), textCtl('shop-name', source.name, 'maxlength="120" data-v="name"'), { req: true })}
       <div class="grid2">${field('shop-qty', t('howMany'), textCtl('shop-qty', source.quantity, 'inputmode="decimal" data-v="qty"'), { req: true })}
       ${field('shop-unit', t('unit'), textCtl('shop-unit', source.unit, 'maxlength="20"'))}</div>
+      ${source.rebuy || edit ? `<label class="check"><input type="checkbox" name="remind" ${source.purchase_remind_at ? 'checked' : ''}>${t('buyTomorrow')}</label>` : ''}
       <div class="row-btns"><button type="button" class="btn soft" data-ask="cancel">${t('cancel')}</button><button type="submit" class="btn pri">${t(edit ? 'save' : 'add')}</button></div></form></div>`;
     const form = $('#shop-edit');
     const done = (value) => { closeDialog(trigger); resolve(value); };
@@ -375,7 +407,9 @@ function shopDialog(source, edit = false) {
       if (Number(quantity.toFixed(2)) !== quantity) {
         const el = form.elements['shop-qty']; mark(el, t('shopDecimalLimit')); return el.focus();
       }
-      done({ name: form.elements['shop-name'].value.trim(), quantity, unit: form.elements['shop-unit'].value.trim() });
+      const remind = form.elements.remind;
+      const reminder = remind ? { purchase_remind_at: remind.checked ? source.purchase_remind_at || tomorrowAtNine().toISOString() : null } : {};
+      done({ name: form.elements['shop-name'].value.trim(), quantity, unit: form.elements['shop-unit'].value.trim(), ...reminder });
     });
     form.querySelector('[data-ask]').addEventListener('click', () => done(null));
     dismissable(() => done(null));
@@ -413,7 +447,9 @@ function vItem(r) {
     <div class="card pad">${i.date_type !== 'none' ? kv(t('dt_' + i.date_type), i.printed_date ? fmtDate(i.printed_date) + (i.estimated ? ` (${t('estimated')})` : '') : t('notSet')) : kv(t('date'), t('noDate'))}${i.after_opening_days ? kv(t('afterOpening'), t('withinDays', { n: i.after_opening_days })) : ''}${openBlock}</div>
     ${quickBtns(i)}
     ${i.interval_days ? `<button class="btn line" data-act="replaced" data-id="${i.id}">${t('replacedToday', { n: i.interval_days })}</button>` : ''}
-    <div class="card pad"><div class="kv"><span>${t('remindersN', { n: effective.length })}</span><b>${own.length ? t('ownReminders') : t('usingDefaults')}</b></div><p class="small muted">${esc(effective.map(ruleSummary).join(' · ') || t('noReminders'))}</p><a class="btn line" href="#/reminders/${i.id}">${icon('bell')}${t('changeReminders')}</a></div>
+    <div class="card pad"><div class="kv"><span>${t('remindersN', { n: effective.length })}</span><b>${own.length ? t('ownReminders') : t('usingDefaults')}</b></div><p class="small muted">${esc(effective.map(ruleSummary).join(' · ') || t('noReminders'))}</p><a class="btn line" href="#/reminders/${i.id}">${icon('bell')}${t('changeReminders')}</a>
+      ${snoozed(i) ? `<p class="small muted">${esc(t('snoozedUntil', { d: fmtDateTime(i.snoozed_until) }))}</p><button class="btn line" data-act="wake" data-id="${i.id}">${t('remindNow')}</button>`
+        : dueSoon(i) ? `<button class="btn soft" data-act="snooze" data-id="${i.id}">${t('remindLater')}</button>` : ''}</div>
     <button class="btn line" data-act="toShop" data-id="${i.id}">${t('addToShopping')}</button>
     ${i.notes ? `<p class="notes">${esc(i.notes)}</p>` : ''}
     <button class="btn line" data-act="toArchive" data-id="${i.id}">${t('moveToArchive')}</button>
@@ -522,10 +558,17 @@ function fireText(x, i) {
   return t('firesAt', { d: fmtDateTime(f) }) + (x.repeat_every_amount ? ', ' + t('thenEvery', { n: x.repeat_every_amount, u: t('u_' + x.repeat_every_unit, { n: x.repeat_every_amount }) }) + (x.repeat_count ? ', ' + t('nMoreTimes', { n: x.repeat_count }) : ', ' + t('untilDone')) : '') + '.';
 }
 
+function purchaseRow(x) {
+  return setRow({ href: '#/shopping', title: x.name, sub: t('purchaseReminderAt', { d: fmtDateTime(x.purchase_remind_at) }), value: qty(x) });
+}
+
 function vAlerts() {
+  const purchases = duePurchases(), upcoming = purchaseReminders().filter((x) => +new Date(x.purchase_remind_at) > Date.now());
   const list = S.items.filter(needsAttention).sort(urgency), later = S.items.filter((i) => dueSoon(i) && snoozed(i)).sort(urgency);
-  return `<main class="page with-nav">${h1(t('reminders'), list.length ? t('toDealWith', { n: list.length }) : t('allClear'))}<p class="notice">${t('pushLater')}</p>
-    ${list.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i)}</span></span>${pill(i)}</a>${quickBtns(i)}<button class="btn line" data-act="snooze" data-id="${i.id}">${t('remindLater')}</button></div>`).join('') || empty(t('nothingDue'), 'check')}
+  return `<main class="page with-nav">${h1(t('reminders'), list.length + purchases.length ? t('toDealWith', { n: list.length + purchases.length }) : t('allClear'))}<p class="notice">${t('pushLater')}</p>
+    ${list.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i)}</span></span>${pill(i)}</a>${quickBtns(i)}<button class="btn line" data-act="snooze" data-id="${i.id}">${t('remindLater')}</button></div>`).join('') || (!purchases.length ? empty(t('nothingDue'), 'check') : '')}
+    ${purchases.length ? `<section><div class="h2"><h2>${t('purchaseReminders')}</h2></div>${card(purchases.map(purchaseRow).join(''))}</section>` : ''}
+    ${upcoming.length ? `<section><div class="h2"><h2>${t('plannedPurchases')}</h2></div>${card(upcoming.map(purchaseRow).join(''))}</section>` : ''}
     ${later.length ? `<p class="sec">${t('snoozedSection')}</p>${later.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${esc(t('snoozedUntil', { d: fmtDateTime(i.snoozed_until) }))}</span></span>${pill(i)}</a><button class="btn line" data-act="wake" data-id="${i.id}">${t('remindNow')}</button></div>`).join('')}` : ''}</main>${nav('alerts')}`;
 }
 
@@ -598,7 +641,7 @@ function vMore() {
 }
 
 function vShopping() {
-  const row = (x) => `<div class="row shop-row"><label class="shop-check grow"><input type="checkbox" class="sw" data-shop="${x.id}" ${x.checked ? 'checked' : ''}><span class="grow ${x.checked ? 'done' : ''}"><span class="row-t">${esc(x.name)}</span><span class="row-m">${esc(qty(x))}</span></span></label><span class="shop-actions">${x.checked ? '' : `<button class="round flat" type="button" data-act="editShop" data-id="${x.id}" aria-label="${esc(t('edit') + ' ' + x.name)}">${icon('pencil')}</button>`}${binBtn('delShop', x.id, t('delete') + ' ' + x.name)}</span></div>`;
+  const row = (x) => `<div class="row shop-row"><label class="shop-check grow"><input type="checkbox" class="sw" data-shop="${x.id}" ${x.checked ? 'checked' : ''}><span class="grow ${x.checked ? 'done' : ''}"><span class="row-t">${esc(x.name)}</span><span class="row-m">${esc(qty(x))}</span>${!x.checked && x.purchase_remind_at ? `<span class="row-m">${esc(t('purchaseReminderAt', { d: fmtDateTime(x.purchase_remind_at) }))}</span>` : ''}</span></label><span class="shop-actions">${x.checked ? '' : `<button class="round flat" type="button" data-act="editShop" data-id="${x.id}" aria-label="${esc(t('edit') + ' ' + x.name)}">${icon('pencil')}</button>`}${binBtn('delShop', x.id, t('delete') + ' ' + x.name)}</span></div>`;
   const open = S.shop.filter((x) => !x.checked), done = S.shop.filter((x) => x.checked);
   return `<main class="page">${top(t('back'), `<a class="link" href="#/items/all">${icon('boxes')}${t('allItems')}</a>`)}${h1(t('shoppingList'), t('shoppingSub'))}
     <form id="shop-form" class="inline" novalidate><div class="fl-wrap grow">${floating('name', t('addToBuy'), 'maxlength="120"')}</div><button class="btn pri">${t('add')}</button></form>
@@ -771,7 +814,7 @@ const A = {
     const update = await shopDialog(row, true);
     if (!update) return;
     // Renaming a purchase must not put it into the old item's stock.
-    const before = { name: row.name, quantity: row.quantity, unit: row.unit, item_id: row.item_id };
+    const before = { name: row.name, quantity: row.quantity, unit: row.unit, item_id: row.item_id, purchase_remind_at: row.purchase_remind_at || null };
     const linked = item(row.item_id);
     const patch = { ...update, item_id: linked && (linked.name.toLowerCase() !== update.name.toLowerCase() || linked.unit !== update.unit) ? null : row.item_id };
     const saved = await api.updatePendingShopping(row.id, patch);
