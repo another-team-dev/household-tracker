@@ -349,3 +349,6 @@ input[type=checkbox], input[type=radio] { width: 22px; height: 22px; margin: 0; 
 .shop-check { gap: 11px; min-height: 44px; cursor: pointer; }
 .shop-actions { flex: none; }
 .shop-actions .round:active { background: var(--soft); }
+
+.shop-preview-row { min-height: 48px; }
+.shop-extra { padding-block: 6px; }

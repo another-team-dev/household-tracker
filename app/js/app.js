@@ -2,8 +2,8 @@ import { t, setLang, getLang, fmtDate, fmtDateTime, dateState, maskDate, datePla
 import { createApi } from './api.js';
 
 const SOON_DAYS = 7; // "needs attention" window; deliberately independent of reminder settings
-const SECTIONS = ['attention', 'categories', 'recent', 'shopping', 'low'];
-const DEFAULT_LAYOUT = { order: SECTIONS, hidden: ['shopping', 'low'] };
+const SECTIONS = ['attention', 'shopping', 'categories', 'recent', 'low'];
+const DEFAULT_LAYOUT = { order: SECTIONS, hidden: ['low'] };
 const UNITS = ['minutes', 'hours', 'days', 'weeks'];
 const SCOPES = ['new_and_empty', 'all', 'new'];
 
@@ -306,7 +306,8 @@ const SECTION_VIEW = {
   },
   shopping() {
     const list = S.shop.filter((x) => !x.checked);
-    return `<section><div class="h2"><h2>${t('shoppingList')}</h2><a class="link" href="#/shopping">${t('seeAllPlain')}</a></div>${list.length ? card(list.slice(0, 3).map((x) => `<div class="row"><span class="row-t">${esc(x.name)}</span><span class="muted small">${num(x.quantity)} ${esc(x.unit)}</span></div>`).join('')) : empty(t('nothingToBuy'))}</section>`;
+    return `<section><div class="h2"><h2>${t('shoppingList')}</h2><a class="link" href="#/shopping">${t('viewShopping')}${icon('chev', 'chev')}</a></div>
+      ${list.length ? `<div class="card">${list.slice(0, 3).map((x) => `<div class="row shop-preview-row"><span class="row-t grow">${esc(x.name)}</span><span class="muted small">${esc(qty(x))}</span></div>`).join('')}${list.length > 3 ? `<p class="small muted shop-extra">${esc(t('andMoreItems', { n: list.length - 3 }))}</p>` : ''}</div>` : empty(t('nothingToBuy'), 'basket')}</section>`;
   },
   low() {
     const list = S.items.filter((i) => i.running_out);
@@ -319,7 +320,7 @@ function vHome() {
   const sections = S.layout.order.filter((x) => !S.layout.hidden.includes(x)).map((x) => SECTION_VIEW[x]()).join('');
   return `<main class="page home-page with-nav"><header class="home-head"><div class="page-heading"><p class="home-date">${esc(date)}</p><h1>${esc(S.hh.name)}</h1></div><div class="inline"><a class="round" href="#/items/all?focus=1" aria-label="${t('search')}">${icon('search')}</a><a class="round" href="#/more" aria-label="${t('more')}">${icon('more', 'bold')}</a></div></header>
     <section class="home-stock" aria-label="${t('allItems')}">
-      <a class="stock-summary" href="#/items/all"><span class="stock-icon">${icon('boxes')}</span><span class="stock-label">${t('inventoryOverview')}</span><span class="stock-count">${esc(t('totalItems', { n: S.items.length }))}</span>${icon('chev', 'stock-chevron')}</a>
+      <a class="stock-summary" href="#/items/all"><span class="stock-icon">${icon('boxes')}</span><span class="stock-label">${t('viewAllInventory')}</span><span class="stock-count">${esc(t('totalItems', { n: S.items.length }))}</span>${icon('chev', 'stock-chevron')}</a>
       <a class="btn stock-add" href="#/edit/new">${icon('plus')}${t('addManuallyBtn')}</a>
     </section>
     <a class="assist-card" href="#/assistant"><span class="assist-icon">${icon('spark')}</span><span class="grow"><span class="assist-h">${t('assistant')}</span><span class="assist-in">${t('assistCard')}</span></span>${icon('chev', 'chev')}</a>
@@ -390,7 +391,7 @@ function vItems(r) {
   const count = (key, fn) => base.filter(fn).length;
   const chips = [['all', t('fAll'), base.length], ['soon', t('fSoon'), count('soon', needsAttention)], ['opened', t('fOpened'), count('o', (i) => !!i.opened_on)], ['low', t('fLow'), count('l', (i) => i.running_out)], ['nodate', t('fNoDate'), count('n', (i) => !i.due_date)]];
   const title = S.q ? t('searchResults') : id === 'all' ? t('allItems') : id === 'none' ? t('uncategorized') : catName(id);
-  return `<main class="page with-nav with-fab">${top(t('home'))}${h1(title, S.q ? t('searchingAll') : t('sortedByDue', { n: base.length }))}
+  return `<main class="page with-nav with-fab">${top(t('home'), `<a class="link" href="#/shopping">${icon('basket')}${t('shoppingList')}</a>`)}${h1(title, S.q ? t('searchingAll') : t('sortedByDue', { n: base.length }))}
     <label class="search">${icon('search')}<input id="search" type="search" value="${esc(S.q)}" placeholder="${t('searchPlaceholder')}" aria-label="${t('search')}"></label>
     <div class="chips" role="group" aria-label="${t('filter')}">${chips.map(([k, label, n]) => `<button class="chip ${S.filter === k ? 'on' : ''}" aria-pressed="${S.filter === k}" data-act="filter" data-f="${k}">${esc(label)} ${n}</button>`).join('')}</div>
     <div id="results">${resultsHtml(id)}</div></main>
@@ -599,7 +600,7 @@ function vMore() {
 function vShopping() {
   const row = (x) => `<div class="row shop-row"><label class="shop-check grow"><input type="checkbox" class="sw" data-shop="${x.id}" ${x.checked ? 'checked' : ''}><span class="grow ${x.checked ? 'done' : ''}"><span class="row-t">${esc(x.name)}</span><span class="row-m">${esc(qty(x))}</span></span></label><span class="shop-actions">${x.checked ? '' : `<button class="round flat" type="button" data-act="editShop" data-id="${x.id}" aria-label="${esc(t('edit') + ' ' + x.name)}">${icon('pencil')}</button>`}${binBtn('delShop', x.id, t('delete') + ' ' + x.name)}</span></div>`;
   const open = S.shop.filter((x) => !x.checked), done = S.shop.filter((x) => x.checked);
-  return `<main class="page">${top(t('back'))}${h1(t('shoppingList'), t('shoppingSub'))}
+  return `<main class="page">${top(t('back'), `<a class="link" href="#/items/all">${icon('boxes')}${t('allItems')}</a>`)}${h1(t('shoppingList'), t('shoppingSub'))}
     <form id="shop-form" class="inline" novalidate><div class="fl-wrap grow">${floating('name', t('addToBuy'), 'maxlength="120"')}</div><button class="btn pri">${t('add')}</button></form>
     ${open.length ? card(open.map(row).join('')) : empty(t('nothingToBuy'))}${done.length ? `<div class="page-heading"><h2>${t('bought')}</h2><p class="small muted">${t('uncheckToEdit')}</p></div>${card(done.map(row).join(''))}` : ''}</main>`;
 }

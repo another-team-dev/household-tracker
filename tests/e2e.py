@@ -112,7 +112,7 @@ with sync_playwright() as p:
     go(pg, '#/assistant', 'text=View Seoul Milk'); pg.click('.bub-acts button:has-text("Undo")'); pg.wait_for_selector('text=Add them back'); ok('#/assistant' in pg.url and pg.locator('text=View Seoul Milk').count() == 0, 'Undo stays in the chat and the assistant says what it undid')
     pg.click('.composer [data-act=demoVoice]'); pg.wait_for_selector('text=View Eye drops'); go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Eye drops")').count() == 1 and pg.locator('#results a.row:has-text("Milk")').count() == 2, 'voice demo adds milk and eye drops')
     # customise home
-    go(pg, '#/customize', 'text=Customize Home'); pg.click('.row:has-text("Shopping list") [data-act=toggleSec]'); pg.wait_for_timeout(200); pg.click('.row:has-text("Recently added") [data-act=toggleSec]'); pg.wait_for_timeout(200)
+    go(pg, '#/customize', 'text=Customize Home'); pg.click('.row:has-text("Recently added") [data-act=toggleSec]'); pg.wait_for_timeout(200)
     ok(pg.inner_text('.row:has-text("Recently added") [data-act=toggleSec]') == 'Show', 'Customize: each section has a labelled Hide / Show button')
     go(pg, '#/home', '.assist-card'); h = pg.inner_text('#app'); ok('Shopping list' in h and 'Recently added' not in h, 'Home customisation')
     # date format and language
