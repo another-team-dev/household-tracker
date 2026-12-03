@@ -284,7 +284,7 @@ async function archiveItem(i, message, reason, kind, amount) {
 const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 const ICONS = {
   back: 'm14 5-7 7 7 7', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M6 18 18 6', search: 'M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
-  more: 'M5 12h.01M12 12h.01M19 12h.01', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4', spark: 'm12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z', camera: 'M4 6h4l2-3h4l2 3h4v14H4ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z', mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3', send: 'm5 12 7-7 7 7M12 5v15',
+  settings: 'M9.6 3h4.8l.5 2.3 1.4.8 2.3-.7 2.4 4.2-1.8 1.6v1.6l1.8 1.6-2.4 4.2-2.3-.7-1.4.8-.5 2.3H9.6l-.5-2.3-1.4-.8-2.3.7L3 14.4l1.8-1.6v-1.6L3 9.6l2.4-4.2 2.3.7 1.4-.8L9.6 3ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4', spark: 'm12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z', camera: 'M4 6h4l2-3h4l2 3h4v14H4ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z', mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3', send: 'm5 12 7-7 7 7M12 5v15',
   boxes: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   box: 'M4 7l8-4 8 4-8 4-8-4Zm0 0v10l8 4 8-4V7M12 11v10M8 5l8 4',
   check: 'm5 12 4 4L19 6', pencil: 'm4 16-1 5 5-1L20 8l-4-4ZM14 6l4 4', basket: 'M3 9h18l-2 11H5ZM8 9l4-6 4 6M9 13v3m6-3v3',
@@ -306,7 +306,7 @@ const empty = (text, symbol = '') => `<p class="empty">${symbol ? `<span class="
 function nav(active) {
   const n = S.items.filter(needsAttention).length + duePurchases().length;
   const tab = (name, href, ic, label, dot = '') => `<a class="tab ${active === name ? 'on' : ''}" href="${href}" ${active === name ? 'aria-current="page"' : ''}>${icon(ic)}<span>${esc(label)}</span>${dot}</a>`;
-  return `<nav class="nav" aria-label="${t('mainNav')}">${tab('home', '#/home', 'home', t('home'))}<a class="assist" href="#/assistant">${icon('spark')}${t('assistant')}</a>${tab('alerts', '#/alerts', 'bell', t('reminders'), n ? `<span class="dot">${n}</span>` : '')}</nav>`;
+  return `<nav class="nav" aria-label="${t('mainNav')}">${tab('home', '#/home', 'home', t('home'))}${tab('assistant', '#/assistant', 'spark', t('assistant'))}${tab('alerts', '#/alerts', 'bell', t('reminders'), n ? `<span class="dot">${n}</span>` : '')}</nav>`;
 }
 
 function vWelcome() {
@@ -329,7 +329,7 @@ function vWelcome() {
       </form>
       <details class="join-help">
         <summary>${t('homeIdHelp')}${icon('down', 'chev')}</summary>
-        <div class="join-copy"><p>${t('tip_code', { settings: t('more') })}</p><p>${t('homeIdPrivacy')}</p></div>
+        <div class="join-copy"><p>${t('tip_code', { settings: t('settings') })}</p><p>${t('homeIdPrivacy')}</p></div>
       </details>
     </section>
     </main>`;
@@ -369,7 +369,7 @@ const SECTION_VIEW = {
 function vHome() {
   const date = new Date().toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
   const sections = S.layout.order.filter((x) => !S.layout.hidden.includes(x)).map((x) => SECTION_VIEW[x]()).join('');
-  return `<main class="page home-page with-nav"><header class="home-head"><div class="page-heading"><p class="home-date">${esc(date)}</p><h1>${esc(S.hh.name)}</h1></div><div class="inline"><a class="round" href="#/items/all?focus=1" aria-label="${t('search')}">${icon('search')}</a><a class="round" href="#/more" aria-label="${t('more')}">${icon('more', 'bold')}</a></div></header>
+  return `<main class="page home-page with-nav"><header class="home-head"><div class="page-heading"><p class="home-date">${esc(date)}</p><h1>${esc(S.hh.name)}</h1></div><div class="inline"><a class="round" href="#/items/all?focus=1" aria-label="${t('search')}">${icon('search')}</a><a class="round" href="#/more" aria-label="${t('settings')}">${icon('settings')}</a></div></header>
     <section class="home-stock" aria-label="${t('allItems')}">
       <a class="stock-summary" href="#/items/all"><span class="stock-icon">${icon('boxes')}</span><span class="stock-label">${t('viewAllInventory')}</span><span class="stock-count">${esc(t('totalItems', { n: S.items.length }))}</span>${icon('chev', 'stock-chevron')}</a>
       <a class="btn stock-add" href="#/edit/new">${icon('plus')}${t('addManuallyBtn')}</a>
@@ -450,7 +450,7 @@ function vItems(r) {
     <label class="search">${icon('search')}<input id="search" type="search" value="${esc(S.q)}" placeholder="${t('searchPlaceholder')}" aria-label="${t('search')}"></label>
     <div class="chips" role="group" aria-label="${t('filter')}">${chips.map(([k, label, n]) => `<button class="chip ${S.filter === k ? 'on' : ''}" aria-pressed="${S.filter === k}" data-act="filter" data-f="${k}">${esc(label)} ${n}</button>`).join('')}</div>
     <div id="results">${resultsHtml(id)}</div></main>
-    <a class="fab" href="#/edit/new${cat(id) ? `?cat=${id}` : ''}">${icon('plus')}${cat(id) ? t('addTo', { c: catName(id) }) : t('addItem')}</a>${nav('')}`;
+    <a class="fab" href="#/edit/new${cat(id) ? `?cat=${id}` : ''}">${icon('plus')}${cat(id) ? t('addTo', { c: catName(id) }) : t('addItem')}</a>${nav('home')}`;
 }
 
 function vItem(r) {
@@ -486,7 +486,7 @@ function field(name, label, control, { tipKey = '', req = false } = {}) {
   return `<div class="field"><div class="lab-row"><label for="f-${name}">${label}${req ? ` <span class="req" title="${t('required')}">*</span>` : ''}</label>${tipKey ? infoBtn() : ''}</div>${tipKey ? `<p class="tip" hidden>${t(tipKey)}</p>` : ''}${control}<p class="msg" role="alert"></p></div>`;
 }
 const textCtl = (name, value, attrs = '') => `<input id="f-${name}" name="${name}" value="${esc(value ?? '')}" autocomplete="off" ${attrs}>`;
-// Dates are typed in the format chosen under More → Date format; the calendar button opens the phone's own picker.
+// Dates are typed in the format chosen under Settings → Date format; the calendar button opens the phone's own picker.
 const dateCtl = (name, value, max = '') => `<div class="datebox"><input id="f-${name}" name="${name}" value="${esc(value ?? '')}" data-v="date" ${max ? `data-max="${max}"` : ''} inputmode="numeric" autocomplete="off" placeholder="${datePlaceholder()}" maxlength="10"><button type="button" class="round flat" data-act="pick" data-for="${name}" aria-label="${t('calendar')}">${icon('cal')}</button><input type="date" class="native-date" tabindex="-1" aria-hidden="true" data-native="${name}" min="1990-01-01" max="${max === 'today' ? today() : '2099-12-31'}"></div>`;
 
 function vEdit(r) {
@@ -626,7 +626,7 @@ function vAssistant() {
     <p class="notice">${t('demoNote')}</p>
     ${S.chat.length ? '' : `<section class="chat-intro"><p class="sub">${t('demoIntro')}</p><button class="row" data-act="demoPhoto"><span class="row-icon">${icon('camera')}</span><span class="row-t">${t('demoPlayPhoto')}</span>${icon('chev', 'chev')}</button><button class="row" data-act="demoVoice"><span class="row-icon">${icon('mic')}</span><span class="row-t">${t('demoPlayVoice')}</span>${icon('chev', 'chev')}</button><a class="row" href="#/edit/new"><span class="row-icon">${icon('plus')}</span><span class="row-t">${t('addManuallyBtn')}</span>${icon('chev', 'chev')}</a></section>`}
     ${S.chat.map(bubble).join('')}${S.typing ? `<div class="bub bot typing" aria-label="${t('typing')}">…</div>` : ''}<div id="chat-end"></div></main>
-    <form id="assistant-form" class="composer"><button type="button" class="round" data-act="demoPhoto" aria-label="${t('demoPlayPhoto')}">${icon('camera')}</button><button type="button" class="round" data-act="demoVoice" aria-label="${t('demoPlayVoice')}">${icon('mic')}</button><input name="message" autocomplete="off" maxlength="1500" value="${esc(S.assistantDraft || '')}" ${TEXT_ASSISTANT ? '' : 'disabled'} placeholder="${t(TEXT_ASSISTANT ? 'assistantMessage' : 'typingLater')}" aria-label="${t(TEXT_ASSISTANT ? 'assistantMessage' : 'typingLater')}"><button class="round send" type="submit" ${!TEXT_ASSISTANT || S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>`;
+    <form id="assistant-form" class="composer"><button type="button" class="round" data-act="demoPhoto" aria-label="${t('demoPlayPhoto')}">${icon('camera')}</button><button type="button" class="round" data-act="demoVoice" aria-label="${t('demoPlayVoice')}">${icon('mic')}</button><input name="message" autocomplete="off" maxlength="1500" value="${esc(S.assistantDraft || '')}" ${TEXT_ASSISTANT ? '' : 'disabled'} placeholder="${t(TEXT_ASSISTANT ? 'assistantMessage' : 'typingLater')}" aria-label="${t(TEXT_ASSISTANT ? 'assistantMessage' : 'typingLater')}"><button class="round send" type="submit" ${!TEXT_ASSISTANT || S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>${nav('assistant')}`;
 }
 const DEMO = {
   photo: async (key) => {
@@ -661,7 +661,7 @@ function pushSettings() {
 
 function vMore() {
   const guest = S.user?.is_anonymous, sec = (title) => `<p class="sec">${esc(title)}</p>`;
-  return `<main class="page">${top(t('back'))}${h1(t('more'), `${S.hh.name} · ${guest ? t('guestMode') : t('signedIn')}`)}
+  return `<main class="page">${top(t('back'))}${h1(t('settings'), `${S.hh.name} · ${guest ? t('guestMode') : t('signedIn')}`)}
     ${sec(t('secLists'))}${card(setRow({ href: '#/shopping', title: t('shoppingList'), value: t('nToBuy', { n: S.shop.filter((x) => !x.checked).length }) }) + setRow({ href: '#/archive', title: t('archive'), sub: t('archiveSub'), value: String(S.archive.length) }))}
     ${sec(t('secReminders'))}${card(setRow({ href: '#/reminders/default', title: t('defaultReminders'), sub: S.rules.filter((x) => !x.item_id).map(ruleSummary).join(' · ') || t('noReminders') }) + setRow({ act: 'scopeSetting', title: t('scopeSetting'), sub: t('scope_' + (S.scope || 'ask')) }))}
     ${pushSettings()}

@@ -161,10 +161,43 @@ def assistant(page):
     print("PASS typed assistant preview and explicit save")
 
 
+def check_nav(page, route):
+    nav = page.locator("nav.nav")
+    tabs = nav.get_by_role("link")
+    expect(tabs).to_have_count(3)
+    current = nav.locator('[aria-current="page"]')
+    expect(current).to_have_count(1)
+    expect(current).to_have_attribute("href", f"#/{route}")
+    boxes = [tab.bounding_box() for tab in tabs.all()]
+    assert max(box["width"] for box in boxes) - min(box["width"] for box in boxes) <= 1
+    assert len({box["height"] for box in boxes}) == 1
+    for inactive in nav.locator("a:not([aria-current])").all():
+        expect(inactive).to_have_css("background-color", "rgba(0, 0, 0, 0)")
+    expect(current).not_to_have_css("background-color", "rgba(0, 0, 0, 0)")
+
+
+def welcome_layouts(page, width):
+    page.goto(f"{URL}?mock")
+    for language in ("en", "ko", "ru"):
+        page.locator(f'.seg [data-v="{language}"]').click()
+        guest, google = page.locator(".welcome-actions button").all()
+        for key in ("width", "height"):
+            assert guest.bounding_box()[key] == google.bounding_box()[key]
+        page.locator(".join-help summary").click()
+        expect(page.locator(".join-copy")).to_be_visible()
+        capture(page, f"{width}-{language}-welcome")
+    page.locator('.seg [data-v="en"]').click()
+
+
 def layouts(browser):
     for width in (320, 390, 768, 1280):
-        page = browser.new_page(viewport={"width": width, "height": 844}, locale="en-GB")
-        start(page)
+        page = browser.new_page(viewport={"width": width, "height": 844}, locale="en-GB", reduced_motion="reduce")
+        welcome_layouts(page, width)
+        page.get_by_role("button", name="Start without an account").click()
+        expect(page.locator(".stock-summary")).to_be_visible()
+        check_nav(page, "home")
+        page.get_by_role("link", name="Settings", exact=True).click()
+        expect(page.get_by_role("heading", name="Settings", exact=True)).to_be_visible()
         form(page, "A long item name to check the mobile shopping list layout")
         save_form(page)
         find_item(page, "A long item name to check the mobile shopping list layout").click()
@@ -179,23 +212,23 @@ def layouts(browser):
             capture(page, f"{width}-{language}-settings")
             go(page, "home", ".stock-summary")
             capture(page, f"{width}-{language}-home")
-            assert page.locator(".nav .assist").evaluate("""(link) => {
-                const range = document.createRange();
-                range.selectNodeContents(link);
-                const content = range.getBoundingClientRect();
-                const button = link.getBoundingClientRect();
-                return content.left >= button.left + 2 && content.right <= button.right - 2;
-            }"""), f"{width}-{language} assistant tab label"
+            check_nav(page, "home")
+            page.locator('.nav a[href="#/alerts"]').click()
+            check_nav(page, "alerts")
             go(page, "shopping", "#shop-form")
             capture(page, f"{width}-{language}-shopping")
             page.locator('[data-act="editShop"]').click()
             capture(page, f"{width}-{language}-shopping-dialog")
             page.keyboard.press("Escape")
             go(page, "assistant", "#assistant-form")
+            check_nav(page, "assistant")
+            composer = page.locator("#assistant-form").bounding_box()
+            nav = page.locator("nav.nav").bounding_box()
+            assert composer["y"] + composer["height"] <= nav["y"] + 1
             capture(page, f"{width}-{language}-assistant")
         expect(page.locator("h1")).to_have_text("Помощник")
         page.close()
-    print("PASS 320/390/768/1280 px × three languages on five screens")
+    print("PASS 320/390/768/1280 px × three languages on six screens")
 
 
 with sync_playwright() as playwright:

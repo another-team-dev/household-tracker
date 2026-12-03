@@ -14,7 +14,7 @@ const TEXT = {
   offline: ['Offline', '오프라인'],
   loading: ['Loading…', '불러오는 중…'], retry: ['Try again', '다시 시도'], ok: ['OK', '확인'], cancel: ['Cancel', '취소'], save: ['Save', '저장'], back: ['Back', '뒤로'], edit: ['Edit', '편집'], add: ['Add', '추가'], copy: ['Copy', '복사'], create: ['Create', '만들기'], delete: ['Delete', '삭제'], rename: ['Rename', '이름 변경'], show: ['Show', '표시'],
   undo: ['Undo', '되돌리기'], undone: ['Undone.', '되돌렸어요.'], saved: ['Saved.', '저장했어요.'],
-  home: ['Home', '홈'], assistant: ['Assistant', '도우미'], reminders: ['Reminders', '알림'], more: ['More', '더보기'], mainNav: ['Main', '주 메뉴'], search: ['Search', '검색'],
+  home: ['Home', '홈'], assistant: ['Assistant', '도우미'], reminders: ['Reminders', '알림'], settings: ['Settings', '설정'], mainNav: ['Main', '주 메뉴'], search: ['Search', '검색'],
   viewAllInventory: ['View all items', '전체 물품 보기'],
   viewShopping: ['View full list', '장보기 전체 보기'],
   andMoreItems: ['+{n} more', '외 {n}개'],
@@ -117,7 +117,7 @@ const TEXT = {
   push_blocked: ['Notifications are blocked. To receive them, allow this site in your browser settings.', '알림이 차단됐어요. 받으려면 브라우저 설정에서 이 사이트의 알림을 허용해 주세요.'],
   push_mock: ['Device notifications are off in the local preview.', '로컬 미리보기에서는 기기 알림을 보내지 않아요.'],
   pushError: ['Could not change your notification settings. Try again.', '기기 알림 설정을 바꾸지 못했어요. 다시 시도해 주세요.'],
-  inAppNotice: ['Check expiry and shopping reminders here. Phone notifications are managed under More.', '기한과 구매 알림을 여기서 확인해요. 기기 알림은 더보기에서 설정할 수 있어요.'],
+  inAppNotice: ['Check expiry and shopping reminders here. Phone notifications are managed in Settings.', '기한과 구매 알림을 여기서 확인해요. 기기 알림은 설정에서 관리할 수 있어요.'],
   purchaseReminders: ['Shopping reminders', '구매 알림'],
   plannedPurchases: ['Upcoming shopping reminders', '예정된 구매 알림'],
   purchaseReminderAt: ['Buy at {d}', '{d}에 구매 알림'],
@@ -146,7 +146,7 @@ export function t(key, vars = {}, forLang = lang) {
   const value = forLang === 'ru' ? RUSSIAN[key] ?? pair[0] : pair[forLang === 'ko' ? 1 : 0];
   return value.replace(/\{(\w+)\}/g, (_, k) => (k === 's' ? (Number(vars.n) === 1 ? '' : 's') : vars[k] ?? ''));
 }
-// Date formats people can choose under More. order = which part comes first, sep = the separator.
+// Date formats people can choose in Settings. order = which part comes first, sep = the separator.
 export const DATE_FORMATS = { 'ymd.': ['ymd', '.'], 'ymd-': ['ymd', '-'], 'dmy.': ['dmy', '.'], 'dmy/': ['dmy', '/'], 'mdy/': ['mdy', '/'] };
 const guessFormat = () => { const l = navigator.language || ''; return /^(ko|ja|zh|hu|lt)/.test(l) ? 'ymd.' : /^en-US/.test(l) ? 'mdy/' : /^(ru|de|uk|pl|cs|fi|nb|tr)/.test(l) ? 'dmy.' : 'dmy/'; };
 let dateFormat = DATE_FORMATS[localStorage.getItem('ht-date')] ? localStorage.getItem('ht-date') : guessFormat();

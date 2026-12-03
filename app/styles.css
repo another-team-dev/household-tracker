@@ -20,6 +20,8 @@
   --app-width: 560px;
   --gutter: clamp(18px, 5vw, 24px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --nav-height: calc(72px + var(--safe-bottom));
+  --composer-height: 64px;
 }
 
 * { box-sizing: border-box; }
@@ -205,26 +207,23 @@ input[type=checkbox], input[type=radio] { width: 22px; height: 22px; margin: 0; 
   width: 100%;
   max-width: var(--app-width);
   margin-inline: auto;
-  min-height: calc(72px + var(--safe-bottom));
+  height: var(--nav-height);
   padding: 8px var(--gutter) calc(8px + var(--safe-bottom));
   background: var(--surface);
   border-top: 1px solid var(--line);
   display: grid;
-  grid-template-columns: 1fr minmax(0, 1.35fr) 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
   justify-items: center;
   gap: 6px;
   z-index: 5;
 }
-.tab { position: relative; width: min(100%, 100px); min-height: 50px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 12px; font-weight: 650; color: var(--grey); }
-.tab.on { color: var(--acc-t); background: var(--tint); }
+.tab { position: relative; width: 100%; min-height: 50px; padding: 4px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 12px; font-weight: 650; line-height: 1.25; text-align: center; color: var(--grey); }
+.tab.on { color: var(--acc-t); background: var(--tint); font-weight: 750; }
+.tab.on .ic { stroke-width: 2.4; }
+.tab > span:not(.dot) { max-width: 100%; overflow-wrap: anywhere; }
 .dot { position: absolute; top: 1px; left: calc(50% + 7px); min-width: 16px; height: 16px; padding: 0 4px; border: 1px solid var(--surface); border-radius: 9px; background: var(--red); color: #fff; font-size: 10px; line-height: 14px; text-align: center; }
-.assist { width: 100%; min-height: 48px; padding: 6px 10px; border-radius: 14px; background: var(--acc); color: #fff; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 7px; }
-@media (max-width: 359px) {
-  .nav .tab { font-size: 11px; }
-  .nav .assist { gap: 5px; padding-inline: 6px; font-size: 13px; }
-  .nav .assist .ic { width: 17px; height: 17px; }
-}
+@media (max-width: 359px) { .nav .tab { font-size: 11px; } }
 .fab { position: fixed; right: max(var(--gutter), calc((100% - var(--app-width)) / 2 + var(--gutter))); bottom: calc(84px + var(--safe-bottom)); max-width: calc(100% - 2 * var(--gutter)); min-height: 50px; padding: 8px 15px; border-radius: 16px; background: var(--acc); color: #fff; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 13px #1765d833; z-index: 4; }
 @media (hover: hover) {
   .tile:hover, .assist-card:hover { background: var(--tint); border-radius: var(--radius); }
@@ -339,7 +338,7 @@ html[lang="ko"] .join-copy { word-break: keep-all; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .fl span { transition: none; } }
 
 /* Assistant */
-.chat { padding-bottom: calc(106px + var(--safe-bottom)); }
+.chat { padding-bottom: calc(var(--nav-height) + var(--composer-height) + 22px); }
 .chat-intro { padding-top: 2px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .chat-intro .row .ic.chev { margin-left: auto; }
 .bub { max-width: min(89%, 432px); padding: 12px 15px; line-height: 1.52; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
@@ -350,11 +349,12 @@ html[lang="ko"] .join-copy { word-break: keep-all; overflow-wrap: anywhere; }
 .attach .ic { width: 16px; height: 16px; }
 .bub-acts { display: flex; flex-wrap: wrap; column-gap: 14px; }
 .bub-acts .link { min-height: 40px; font-size: 13px; }
-.composer { display: flex; align-items: center; gap: 7px; }
+.composer { bottom: var(--nav-height); min-height: var(--composer-height); padding-block: 9px; display: flex; align-items: center; gap: 7px; }
+#app:has(.chat) ~ #toast { bottom: calc(var(--nav-height) + var(--composer-height) + 12px); }
 .composer .round { color: var(--acc-t); }
 .composer input { min-height: 44px; font-size: 15px; }
 .composer .send { background: var(--acc); color: #fff; }
-#chat-end { height: 1px; scroll-margin-bottom: 120px; }
+#chat-end { height: 1px; scroll-margin-bottom: calc(var(--nav-height) + var(--composer-height) + 10px); }
 .home-id { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; letter-spacing: .03em; margin: 3px 0; user-select: all; overflow-wrap: anywhere; }
 
 .shop-row { gap: 6px; }

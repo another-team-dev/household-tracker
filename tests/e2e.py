@@ -127,8 +127,8 @@ with sync_playwright() as p:
     go(pg, '#/more', 'text=Date format'); pg.click('button:has-text("Date format")'); pg.click(f'button:has-text("YYYY.MM.DD")'); pg.wait_for_timeout(200)
     go(pg, '#/items/all', '.chips'); pg.click('a.row:has-text("Soy sauce")'); pg.wait_for_selector('text=Use by'); ok('2027.06.30' in pg.inner_text('#app'), 'date format can be changed (YYYY.MM.DD)')
     go(pg, '#/more', 'text=Language'); ok(pg.locator('.seg [data-v=en][aria-checked=true]').count() == 1 and pg.locator('.seg [data-v=ko]').inner_text() == '한국어', 'language switch keeps the current language selected')
-    pg.click('.seg [data-v=en]'); ok('More' in pg.inner_text('h1'), 'tapping the language already in use changes nothing')
-    pg.click('.seg [data-v=ko]'); pg.wait_for_selector('text=더보기'); go(pg, '#/home', '.assist-card'); ok('도우미' in pg.inner_text('#app'), 'Korean interface')
+    pg.click('.seg [data-v=en]'); ok('Settings' in pg.inner_text('h1'), 'tapping the language already in use changes nothing')
+    pg.click('.seg [data-v=ko]'); pg.wait_for_selector('text=설정'); go(pg, '#/home', '.assist-card'); ok('도우미' in pg.inner_text('#app'), 'Korean interface')
     go(pg, '#/more', '.seg'); pg.click('.seg [data-v=en]'); pg.wait_for_selector('text=Language')
     # 3C: back button, settings rows, Undo everywhere, dialogs, discard prompt
     ok(pg.locator('.row .ic.chev').count() >= 6, 'settings rows that can be tapped end in a chevron')
