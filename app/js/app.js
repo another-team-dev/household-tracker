@@ -312,13 +312,26 @@ function nav(active) {
 function vWelcome() {
   return `<main class="page welcome"><div class="lang-top">${langSwitch()}</div>
     <header class="welcome-head"><span class="brand-mark">${icon('home')}</span><div class="page-heading"><h1 class="brand">${t('appName')}</h1><p class="sub">${t('tagline')}</p></div></header>
-    <button class="btn pri big" data-act="guest">${t('startGuest')}</button>
-    <p class="small muted guest-note">${t(MOCK_MODE ? 'guestMockNote' : 'guestNote')}</p>
-    <section class="signin-soon" aria-labelledby="soon-h"><p id="soon-h" class="soon-h"><span>${t('otherSignIn')}</span><span class="soon-tag">${t('comingSoon')}</span></p>
-      ${[['google', t('withGoogle')], ['kakao', t('withKakao')], ['mail', t('withEmail')]].map(([k, label]) => `<button type="button" class="btn big off ${k}" aria-disabled="true" data-act="notYet">${esc(label)}</button>`).join('')}
+    <div class="welcome-actions">
+      <div class="welcome-option">
+        <button type="button" class="btn pri big" data-act="guest" aria-describedby="guest-note">${t('startGuest')}</button>
+        <p id="guest-note" class="small muted">${t(MOCK_MODE ? 'guestMockNote' : 'guestNote')}</p>
+      </div>
+      <div class="welcome-option">
+        <button type="button" class="btn big google-signin" aria-describedby="google-status" disabled><img src="./icons/google-g.png" width="20" height="20" alt="">${t('withGoogle')}</button>
+        <p id="google-status" class="small muted">${t('googleSoon')}</p>
+      </div>
+    </div>
+    <section class="join" aria-labelledby="join-title">
+      <h2 id="join-title">${t('haveCode')}</h2>
+      <form id="join-form" class="field" novalidate>
+        <div class="inline start"><div class="fl-wrap grow">${floating('code', t('codePlaceholder'), 'data-v="code" maxlength="24" autocapitalize="off" spellcheck="false"')}<p class="msg" role="alert"></p></div><button class="btn soft">${t('join')}</button></div>
+      </form>
+      <details class="join-help">
+        <summary>${t('homeIdHelp')}${icon('down', 'chev')}</summary>
+        <div class="join-copy"><p>${t('tip_code', { settings: t('more') })}</p><p>${t('homeIdPrivacy')}</p></div>
+      </details>
     </section>
-    <form id="join-form" class="join field" novalidate><div class="lab-row"><span>${t('haveCode')}</span>${infoBtn()}</div><p class="tip" hidden>${t('tip_code')}</p>
-      <div class="inline start"><div class="fl-wrap grow">${floating('code', t('codePlaceholder'), 'data-v="code" maxlength="24" autocapitalize="off" spellcheck="false"')}<p class="msg" role="alert"></p></div><button class="btn line">${t('join')}</button></div></form>
     </main>`;
 }
 // Input whose label starts inside the box and moves up onto its top edge once you type, so it never disappears.
@@ -727,7 +740,6 @@ const A = {
   undo: () => { const u = S.undo; closeToast(); if (u) run(u); },
   closeToast,
   setLang: (d) => run(async () => { if (d.v === getLang()) return; setLang(d.v); render(); if (S.user) await api.saveSettings(S.user.id, { language: getLang() }).catch(() => {}); }),
-  notYet: () => toast(t('notAvailable')),
   guest: () => run(async () => { S.user = await api.signInGuest(); await start(); }),
   signOut: () => run(async () => {
     const guest = S.user?.is_anonymous;
