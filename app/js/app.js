@@ -740,7 +740,10 @@ const A = {
       try { await unsubscribeFromPush(api, S.user.id); } catch { /* the browser subscription is already stopped */ }
       S.pushOn = false;
     }
-    await api.signOut(); Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], chat: [], typing: false, assistantDraft: '', layout: DEFAULT_LAYOUT, scope: null }); go('#/home'); render();
+    await api.signOut();
+    Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], chat: [], typing: false, assistantDraft: '', layout: DEFAULT_LAYOUT, scope: null });
+    if (location.hash === '#/home') render();
+    else go('#/home'); // hashchange renders once, so a freshly typed home ID is not cleared.
   }),
   filter: (d) => { S.filter = d.f; render(); },
   tip: (d, el) => { const p = el.closest('.field').querySelector('.tip'); p.hidden = !p.hidden; el.setAttribute('aria-expanded', String(!p.hidden)); },
