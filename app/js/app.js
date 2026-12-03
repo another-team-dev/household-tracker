@@ -111,10 +111,10 @@ function ask({ title, body = '', input = null, ok = t('ok'), cancel = t('cancel'
   });
 }
 // A short list of choices; resolves to the chosen value or null.
-function choose({ title, body = '', options, remember = '' }) {
+function choose({ title, body = '', options, remember = '', cancel = t('cancel') }) {
   const trigger = document.activeElement;
   return new Promise((resolve) => {
-    $('#modal').innerHTML = `<div class="backdrop"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${body ? `<p class="muted">${esc(body)}</p>` : ''}${options.map((o, n) => `<button class="btn ${o.on ? 'pri' : o.danger ? 'line danger-t' : 'line'}" data-choice="${n}">${esc(o.label)}</button>`).join('')}${remember ? `<label class="check"><input type="checkbox" id="choose-remember">${esc(remember)}</label>` : ''}<button class="btn soft" data-choice="-1">${t('cancel')}</button></div></div>`;
+    $('#modal').innerHTML = `<div class="backdrop"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${body ? `<p class="muted">${esc(body)}</p>` : ''}${options.map((o, n) => `<button class="btn ${o.on ? 'pri' : o.danger ? 'line danger-t' : 'line'}" data-choice="${n}">${esc(o.label)}</button>`).join('')}${remember ? `<label class="check"><input type="checkbox" id="choose-remember">${esc(remember)}</label>` : ''}<button class="btn soft" data-choice="-1">${esc(cancel)}</button></div></div>`;
     const done = (value) => { closeDialog(trigger); resolve(value); };
     $('#modal').querySelectorAll('[data-choice]').forEach((b) => b.addEventListener('click', () => { choose.remembered = !!$('#choose-remember')?.checked; done(options[b.dataset.choice]?.value ?? null); }));
     dismissable(() => done(null));
@@ -858,10 +858,14 @@ async function saveItem() {
   if (row.date_type === 'replaceBy' && !row.printed_date && interval) row.printed_date = addDays(today(), interval);
   await run(async () => {
     if (d.id) { await api.update('items', d.id, row); await load('items'); S.draft = null; back(); toast(t('saved')); return; }
-    // Same name, category AND date is the same batch: offer to add to it. A different date is a separate entry.
-    const twin = S.items.find((i) => i.name.toLowerCase() === name.toLowerCase() && (i.category_id || null) === row.category_id && (i.printed_date || null) === row.printed_date);
-    if (twin && (await ask({ title: t('duplicateQ', { name }), body: t('duplicateBody', { q: qty(twin) }), ok: t('addToExisting') }))) {
-      await api.update('items', twin.id, { quantity: num(twin.quantity) + n }); await load('items'); S.draft = null; back(); toast(t('saved')); return;
+    const normalizeName = (value) => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+    const matches = S.items.filter((i) => normalizeName(i.name) === normalizeName(name));
+    if (matches.length) {
+      const decision = await choose({ title: t('duplicateTitle', { name }), body: t('duplicateChoices'), cancel: t('keepEditing'),
+        options: [...matches.map((i, index) => ({ value: i.id, on: index === 0, label: t('openMatch', { category: catName(i.category_id), quantity: qty(i), date: i.due_date ? fmtDate(i.due_date) : t('noDate') }) })),
+          { value: 'new', label: t('addSeparate') }] });
+      if (!decision) return;
+      if (decision !== 'new') { S.draft = null; go(`#/item/${decision}`); return; }
     }
     const made = await api.insert('items', { household_id: S.hh.id, ...row });
     await load('items'); S.draft = null; S.q = ''; back();
