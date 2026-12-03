@@ -821,8 +821,16 @@ const A = {
     await api.saveSettings(S.user.id, { template_scope: S.scope });
   }),
   demoPhoto: () => run(async () => { if (S.typing || S.chat.some((m) => m.replies && !m.answered)) return; say('user', t('demoPhotoUser'), { photo: true }); await botSay(t('demoPhotoQ', { m: fmtDate(addDays(today(), -12)), e: fmtDate(addDays(today(), 1)) }), { replies: ['demoAns2', 'demoAnsNo'] }); }),
-  demoReply: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)); if (!m || m.answered) return; m.answered = true; say('user', t(d.key)); await DEMO.photo(d.key); }),
-  demoVoice: () => run(async () => { if (S.typing) return; say('user', t('demoVoiceUser', { e: fmtDate(addDays(today(), 7)) }), { voice: true }); await DEMO.voice(); }),
+  demoReply: (d) => run(async () => {
+    const m = S.chat.find((x) => x.id === Number(d.id));
+    if (!m || m.answered || !m.replies?.includes(d.key)) return;
+    if (!(await ask({ title: t('demoConfirmTitle'), body: t('demoConfirmPhoto'), ok: t('demoConfirmSave') }))) return;
+    m.answered = true; say('user', t(d.key)); await DEMO.photo(d.key);
+  }),
+  demoVoice: () => run(async () => {
+    if (S.typing || !(await ask({ title: t('demoConfirmTitle'), body: t('demoConfirmVoice'), ok: t('demoConfirmSave') }))) return;
+    say('user', t('demoVoiceUser', { e: fmtDate(addDays(today(), 7)) }), { voice: true }); await DEMO.voice();
+  }),
   chatUndo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)); await chatOps[m.id].undo(); m.undone = true; await botSay(t('demoUndone'), { redoOf: m.id }); }),
   chatRedo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)), orig = S.chat.find((x) => x.id === m.redoOf), op = chatOps[orig.id]; m.redone = true; await op.do(); const again = await botSay(t('demoRedone'), { items: op.shown || op.ids }); chatOps[again.id] = op; drawChat(); }),
   clearChat: () => { const before = S.chat; S.chat = []; render(); toast(t('chatCleared'), async () => { S.chat = before; render(); toast(t('undone')); }); },
