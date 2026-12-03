@@ -2,8 +2,8 @@
 # Run:  (cd app && python3 -m http.server 8000) &   then   python3 tests/e2e.py
 # Needs: pip install playwright && playwright install chromium
 from playwright.sync_api import sync_playwright
-import datetime, sys
-URL = 'http://localhost:8000/?mock=1'
+import datetime, os, sys
+URL = os.environ.get('HT_URL', 'http://127.0.0.1:8000/') + '?mock=1'
 errs, fails = [], []
 def ok(c, msg):
     print(('PASS ' if c else 'FAIL ') + msg)
@@ -16,7 +16,7 @@ def add(pg, name, date=None, pao=None):
     if pao: pg.click('[data-act=toggleMore]'); pg.fill('[name=after_opening_days]', pao)
     pg.click('button[type=submit]'); pg.wait_for_selector(f'.toast:has-text("{name}")'); pg.wait_for_selector('#item-form', state='detached')
 with sync_playwright() as p:
-    b = p.chromium.launch(); pg = b.new_page(viewport={'width': 390, 'height': 844}, locale='en-GB')
+    b = p.chromium.launch(channel=os.environ.get('HT_BROWSER_CHANNEL')); pg = b.new_page(viewport={'width': 390, 'height': 844}, locale='en-GB')
     pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
     pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
     pg.goto(URL); pg.wait_for_selector('text=Start without an account')
@@ -118,7 +118,7 @@ with sync_playwright() as p:
     # date format and language
     go(pg, '#/more', 'text=Date format'); pg.click('button:has-text("Date format")'); pg.click(f'button:has-text("YYYY.MM.DD")'); pg.wait_for_timeout(200)
     go(pg, '#/items/all', '.chips'); pg.click('a.row:has-text("Soy sauce")'); pg.wait_for_selector('text=Use by'); ok('2027.06.30' in pg.inner_text('#app'), 'date format can be changed (YYYY.MM.DD)')
-    go(pg, '#/more', 'text=Language'); ok(pg.locator('.seg [data-v=en][aria-checked=true]').count() == 1 and pg.locator('.seg [data-v=ko]').inner_text() == '한국어', 'language switch shows both languages, the current one selected')
+    go(pg, '#/more', 'text=Language'); ok(pg.locator('.seg [data-v=en][aria-checked=true]').count() == 1 and pg.locator('.seg [data-v=ko]').inner_text() == '한국어', 'language switch keeps the current language selected')
     pg.click('.seg [data-v=en]'); ok('More' in pg.inner_text('h1'), 'tapping the language already in use changes nothing')
     pg.click('.seg [data-v=ko]'); pg.wait_for_selector('text=더보기'); go(pg, '#/home', '.assist-card'); ok('도우미' in pg.inner_text('#app'), 'Korean interface')
     go(pg, '#/more', '.seg'); pg.click('.seg [data-v=en]'); pg.wait_for_selector('text=Language')
