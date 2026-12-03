@@ -1,3 +1,5 @@
+import RUSSIAN from './i18n-ru.js';
+
 // All interface text, English and Korean side by side: key: [en, ko].
 // {n}, {name} … are filled in; {s} becomes "s" when n is not 1 (English only).
 const TEXT = {
@@ -7,6 +9,7 @@ const TEXT = {
   otherSignIn: ['Other ways to sign in', '다른 로그인 방법'], comingSoon: ['Coming soon', '준비 중'], withGoogle: ['Continue with Google', 'Google로 계속하기'], withKakao: ['Continue with Kakao', '카카오로 계속하기'], withEmail: ['Sign in with e-mail', '이메일로 로그인'],
   notAvailable: ['This action is not available yet. Please start without an account for now.', '아직 사용할 수 없는 기능이에요. 지금은 계정 없이 시작해 주세요.'],
   haveCode: ['Already have a home ID? Enter it to open your home', '집 ID가 있나요? 입력하면 내 집이 열려요'], codePlaceholder: ['Home ID', '집 ID'], join: ['Open', '열기'],
+  offline: ['Offline', '오프라인'],
   loading: ['Loading…', '불러오는 중…'], retry: ['Try again', '다시 시도'], ok: ['OK', '확인'], cancel: ['Cancel', '취소'], save: ['Save', '저장'], back: ['Back', '뒤로'], edit: ['Edit', '편집'], add: ['Add', '추가'], copy: ['Copy', '복사'], create: ['Create', '만들기'], delete: ['Delete', '삭제'], rename: ['Rename', '이름 변경'], show: ['Show', '표시'],
   undo: ['Undo', '되돌리기'], undone: ['Undone.', '되돌렸어요.'], saved: ['Saved.', '저장했어요.'],
   home: ['Home', '홈'], assistant: ['Assistant', '도우미'], reminders: ['Reminders', '알림'], more: ['More', '더보기'], mainNav: ['Main', '주 메뉴'], search: ['Search', '검색'],
@@ -125,15 +128,21 @@ const TEXT = {
   shopDecimalLimit: ['Use up to two decimal places.', '소수점 아래 두 자리까지 입력해 주세요.'],
   shoppingSub: ['Ticking an entry adds it to your stock', '체크하면 재고에 더해져요'], addToBuy: ['Add something to buy', '살 것 추가'], bought: ['Bought', '구매 완료'],
 };
-let lang = localStorage.getItem('ht-lang') || ((navigator.language || '').startsWith('ko') ? 'ko' : 'en');
+const LANGUAGES = { en: 'en-GB', ko: 'ko-KR', ru: 'ru-RU' };
+export const SUPPORTED_LANGUAGES = Object.keys(LANGUAGES);
+const supported = (value) => SUPPORTED_LANGUAGES.includes(value);
+const browserLang = (navigator.language || '').split('-')[0];
+const savedLang = localStorage.getItem('ht-lang');
+let lang = supported(savedLang) ? savedLang : supported(browserLang) ? browserLang : 'en';
 export const getLang = () => lang;
-export function setLang(l) { lang = l === 'ko' ? 'ko' : 'en'; try { localStorage.setItem('ht-lang', lang); } catch { /* private mode */ } }
+export const getLocale = () => LANGUAGES[lang];
+export function setLang(l) { if (!supported(l)) return; lang = l; try { localStorage.setItem('ht-lang', l); } catch { /* private mode */ } }
 export function t(key, vars = {}, forLang = lang) {
   const pair = TEXT[key];
   if (!pair) return key;
-  return pair[forLang === 'ko' ? 1 : 0].replace(/\{(\w+)\}/g, (_, k) => (k === 's' ? (Number(vars.n) === 1 ? '' : 's') : vars[k] ?? ''));
+  const value = forLang === 'ru' ? RUSSIAN[key] ?? pair[0] : pair[forLang === 'ko' ? 1 : 0];
+  return value.replace(/\{(\w+)\}/g, (_, k) => (k === 's' ? (Number(vars.n) === 1 ? '' : 's') : vars[k] ?? ''));
 }
-const loc = () => (lang === 'ko' ? 'ko-KR' : 'en-GB');
 // Date formats people can choose under More. order = which part comes first, sep = the separator.
 export const DATE_FORMATS = { 'ymd.': ['ymd', '.'], 'ymd-': ['ymd', '-'], 'dmy.': ['dmy', '.'], 'dmy/': ['dmy', '/'], 'mdy/': ['mdy', '/'] };
 const guessFormat = () => { const l = navigator.language || ''; return /^(ko|ja|zh|hu|lt)/.test(l) ? 'ymd.' : /^en-US/.test(l) ? 'mdy/' : /^(ru|de|uk|pl|cs|fi|nb|tr)/.test(l) ? 'dmy.' : 'dmy/'; };
@@ -166,5 +175,5 @@ export function dateState(text) {
   if (dt.getMonth() !== +p.m - 1 || dt.getDate() !== +p.d) return { state: 'bad' }; // 31 April, 30 February…
   return { state: 'ok', iso: `${p.y}-${p.m}-${p.d}` };
 }
-export function fmtDateTime(v) { const d = new Date(v); const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return d.toLocaleDateString(loc(), { weekday: 'short' }) + ' ' + fmtDate(day) + ', ' + d.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit', hour12: false }); }
+export function fmtDateTime(v) { const d = new Date(v); const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return d.toLocaleDateString(getLocale(), { weekday: 'short' }) + ' ' + fmtDate(day) + ', ' + d.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit', hour12: false }); }
 export const KEYS = Object.keys(TEXT);

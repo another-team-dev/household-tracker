@@ -1,4 +1,4 @@
-import { t, setLang, getLang, fmtDate, fmtDateTime, dateState, maskDate, datePlaceholder, getDateFormat, setDateFormat, DATE_FORMATS } from './i18n.js';
+import { t, setLang, getLang, getLocale, SUPPORTED_LANGUAGES, fmtDate, fmtDateTime, dateState, maskDate, datePlaceholder, getDateFormat, setDateFormat, DATE_FORMATS } from './i18n.js';
 import { createApi } from './api.js';
 import { LIVE_ASSISTANT } from './config.js';
 import { existingSubscription, pushState, subscribeToPush, unsubscribeFromPush } from './push.js';
@@ -295,7 +295,7 @@ const h1 = (title, sub = '') => `<div class="page-heading"><h1>${esc(title)}</h1
 const setRow = ({ href = '', act = '', title, sub = '', value = '' }) => { const inner = `<span class="grow"><span class="row-t">${esc(title)}</span>${sub ? `<span class="row-m">${esc(sub)}</span>` : ''}</span>${value !== '' ? `<span class="val">${esc(value)}</span>` : ''}${icon('chev', 'chev')}`; return href ? `<a class="row" href="${href}">${inner}</a>` : `<button class="row" data-act="${act}">${inner}</button>`; };
 // A switch between a few options, all visible; the active one is highlighted.
 const seg = (label, act, options, current) => `<div class="seg" role="radiogroup" aria-label="${esc(label)}">${options.map(([v, text, lang]) => `<button role="radio" aria-checked="${v === current}" class="${v === current ? 'on' : ''}" data-act="${act}" data-v="${v}" ${lang ? `lang="${lang}"` : ''}>${esc(text)}</button>`).join('')}</div>`;
-const langSwitch = () => seg(t('language'), 'setLang', [['en', 'English', 'en'], ['ko', '한국어', 'ko']], getLang());
+const langSwitch = () => seg(t('language'), 'setLang', [['en', 'English', 'en'], ['ko', '한국어', 'ko'], ['ru', 'Русский', 'ru']], getLang());
 const binBtn = (act, id, label) => `<button type="button" class="round flat" data-act="${act}" data-id="${id}" aria-label="${esc(label)}">${icon('bin')}</button>`;
 const itemRow = (i, withCat = true) => `<a class="row item-row" href="#/item/${i.id}"><span class="row-icon">${icon('box')}</span><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i, withCat)}</span></span>${pill(i)}</a>`;
 const card = (inner) => `<div class="card">${inner}</div>`;
@@ -352,7 +352,7 @@ const SECTION_VIEW = {
 };
 
 function vHome() {
-  const date = new Date().toLocaleDateString(getLang() === 'ko' ? 'ko-KR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = new Date().toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
   const sections = S.layout.order.filter((x) => !S.layout.hidden.includes(x)).map((x) => SECTION_VIEW[x]()).join('');
   return `<main class="page home-page with-nav"><header class="home-head"><div class="page-heading"><p class="home-date">${esc(date)}</p><h1>${esc(S.hh.name)}</h1></div><div class="inline"><a class="round" href="#/items/all?focus=1" aria-label="${t('search')}">${icon('search')}</a><a class="round" href="#/more" aria-label="${t('more')}">${icon('more', 'bold')}</a></div></header>
     <section class="home-stock" aria-label="${t('allItems')}">
@@ -588,7 +588,7 @@ function say(role, text, extra = {}) { const m = { id: ++chatSeq, role, text, ..
 async function botSay(text, extra) { S.typing = true; drawChat(); await pause(700); S.typing = false; return say('bot', text, extra); }
 function drawChat() { if (route().name !== 'assistant') return; render(); $('#chat-end')?.scrollIntoView({ block: 'end' }); }
 async function ensureCat(key) {
-  const names = [t(key), ...['en', 'ko'].map((l) => t(key, {}, l))].map((x) => x.toLowerCase());
+  const names = SUPPORTED_LANGUAGES.map((l) => t(key, {}, l)).map((x) => x.toLowerCase());
   const found = S.cats.find((c) => names.includes(c.name.toLowerCase()));
   if (found) return found;
   const made = await api.insert('categories', { household_id: S.hh.id, name: t(key), sort_order: S.cats.length });
@@ -650,7 +650,7 @@ function vMore() {
     ${sec(t('secReminders'))}${card(setRow({ href: '#/reminders/default', title: t('defaultReminders'), sub: S.rules.filter((x) => !x.item_id).map(ruleSummary).join(' · ') || t('noReminders') }) + setRow({ act: 'scopeSetting', title: t('scopeSetting'), sub: t('scope_' + (S.scope || 'ask')) }))}
     ${pushSettings()}
     ${sec(t('secHome'))}${card(setRow({ href: '#/customize', title: t('homeScreen') }) + setRow({ href: '#/categories', title: t('categories'), value: String(S.cats.length) }) + (S.hh.role === 'owner' ? setRow({ act: 'rename', title: t('homeName'), value: S.hh.name }) : `<div class="row"><span class="grow"><span class="row-t">${t('homeName')}</span><span class="row-m">${t('ownerOnlyRename')}</span></span><span class="val">${esc(S.hh.name)}</span></div>`) + `<div class="row"><span class="grow"><span class="row-t">${t('familyCode')}</span><span class="home-id" data-testid="home-id">${esc(S.hh.join_code)}</span><span class="row-m">${t('familyCodeSub')}</span></span><button class="btn line small-btn" data-act="copyCode">${t('copy')}</button></div>`)}
-    ${sec(t('secApp'))}${card(`<div class="row"><span class="row-t">${t('language')}</span>${langSwitch()}</div>` + setRow({ act: 'dateFmt', title: t('dateFormat'), value: fmtDate(today()) }))}
+    ${sec(t('secApp'))}${card(`<div class="row language-row"><span class="row-t">${t('language')}</span>${langSwitch()}</div>` + setRow({ act: 'dateFmt', title: t('dateFormat'), value: fmtDate(today()) }))}
     ${card(`<button class="row" data-act="signOut"><span class="row-t danger">${t('signOut')}</span></button>`)}
     <p class="small muted center">${t('version')}</p></main>`;
 }
@@ -689,6 +689,8 @@ let lastRoute = '';
 function render() {
   const r = route();
   document.documentElement.lang = getLang();
+  document.title = t('appName');
+  $('#offline').textContent = t('offline');
   if (!S.user) { $('#app').innerHTML = vWelcome(); return; }
   if (!S.ready) { $('#app').innerHTML = `<main class="page"><p class="empty">${t('loading')}</p></main>`; return; }
   const key = location.hash;
