@@ -27,13 +27,16 @@ the VAPID private key, and the push scheduler token in server-side secrets.
 
 ## Running the app locally
 
-```
-cd app
-python3 -m http.server 8000 --bind 127.0.0.1
+From the repository root, start the local server:
+
+```sh
+python3 scripts/serve-local.py
 ```
 
-Then open `http://127.0.0.1:8000/?mock` to try it with throw-away data that lives only in the page,
-or `http://127.0.0.1:8000/` to use the real database.
+Reload the page after edits to fetch the latest files.
+
+Then open `http://127.0.0.1:8000/preview/?mock` to try it with throw-away data that lives only in the page,
+or `http://127.0.0.1:8000/preview/` to use the real database.
 
 Add `&assistant` to the mock URL to try the text assistant with simulated responses.
 

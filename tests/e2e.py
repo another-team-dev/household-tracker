@@ -1,5 +1,5 @@
 # End-to-end check of the app against the in-memory back end.
-# Run:  (cd app && python3 -m http.server 8000) &   then   python3 tests/e2e.py
+# Run python3 scripts/serve-local.py, then python3 tests/e2e.py.
 # Needs: pip install playwright && playwright install chromium
 from playwright.sync_api import sync_playwright
 import datetime, os, sys

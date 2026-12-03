@@ -1,4 +1,4 @@
-"""Run the pilot regressions against a local app served with python3 -m http.server."""
+"""Run the pilot regressions against a local app served with scripts/serve-local.py."""
 from datetime import date, timedelta
 from os import environ
 from pathlib import Path
