@@ -179,6 +179,13 @@ def layouts(browser):
             capture(page, f"{width}-{language}-settings")
             go(page, "home", ".stock-summary")
             capture(page, f"{width}-{language}-home")
+            assert page.locator(".nav .assist").evaluate("""(link) => {
+                const range = document.createRange();
+                range.selectNodeContents(link);
+                const content = range.getBoundingClientRect();
+                const button = link.getBoundingClientRect();
+                return content.left >= button.left + 2 && content.right <= button.right - 2;
+            }"""), f"{width}-{language} assistant tab label"
             go(page, "shopping", "#shop-form")
             capture(page, f"{width}-{language}-shopping")
             page.locator('[data-act="editShop"]').click()
