@@ -84,6 +84,7 @@ const TEXT = {
   discardQ: ['Discard your changes?', '변경 사항을 버릴까요?'], discardBody: ['What you typed in this form will be lost.', '이 양식에 입력한 내용이 사라져요.'], discard: ['Discard', '버리기'], keepEditing: ['Keep editing', '계속 편집'],
   inNmin: ['In {n} minutes', '{n}분 뒤'], otherTime: ['Other time…', '직접 정하기…'], comesBackAt: ['Comes back {d}.', '{d}에 다시 나타나요.'], errLater: ['Enter a whole number from 1 to {max} ({u}).', '1~{max} 사이의 정수를 입력해 주세요 ({u}).'],
   renamedDone: ['Renamed to “{name}”.', '“{name}”(으)로 이름을 바꿨어요.'], deletedCatKept: ['“{name}” was deleted. Its {n} item{s} are kept without a category.', '“{name}”을(를) 삭제했어요. 안에 있던 물품 {n}개는 카테고리 없이 남아요.'], chatCleared: ['Chat cleared.', '대화를 지웠어요.'], backToDefaultsDone: ['This item uses the home defaults again.', '이 물품은 다시 기본 알림을 사용해요.'], layoutReset: ['Home is back to the default layout.', '홈 화면을 기본 배치로 되돌렸어요.'],
+  uncheckToEdit: ['Uncheck a purchase before editing it.', '구매 완료를 해제하면 항목을 수정할 수 있어요.'],
   editShoppingEntry: ['Edit shopping item', '장보기 항목 수정'],
   shopDecimalLimit: ['Use up to two decimal places.', '소수점 아래 두 자리까지 입력해 주세요.'],
   shoppingSub: ['Ticking an entry adds it to your stock', '체크하면 재고에 더해져요'], addToBuy: ['Add something to buy', '살 것 추가'], bought: ['Bought', '구매 완료'],

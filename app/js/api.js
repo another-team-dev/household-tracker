@@ -26,6 +26,9 @@ async function supabaseApi() {
     async insert(table, row) { return ok(await sb.from(table).insert(row).select().single()); },
     async update(table, id, patch) { return ok(await sb.from(table).update(patch).eq('id', id).select().single()); },
     async remove(table, id) { ok(await sb.from(table).delete().eq('id', id)); },
+    async updatePendingShopping(id, patch) {
+      return ok(await sb.from('shopping_entries').update(patch).eq('id', id).eq('checked', false).select().maybeSingle());
+    },
     async settings(userId) { return ok(await sb.from('user_settings').select('*').eq('user_id', userId).maybeSingle()); },
     async saveSettings(userId, patch) { return ok(await sb.from('user_settings').upsert({ user_id: userId, ...patch }).select().single()); },
   };
@@ -68,6 +71,11 @@ function mockApi() {
       db[table] = db[table].filter((x) => x.id !== id);
       if (table === 'items') db.reminder_rules = db.reminder_rules.filter((x) => x.item_id !== id);
       if (table === 'categories') db.items.forEach((i) => { if (i.category_id === id) i.category_id = null; });
+    },
+    async updatePendingShopping(id, patch) {
+      const row = db.shopping_entries.find((x) => x.id === id && !x.checked);
+      if (!row) return null;
+      return this.update('shopping_entries', id, patch);
     },
     async settings() { return settings; },
     async saveSettings(userId, patch) { settings = { user_id: userId, ...(settings || {}), ...patch }; return settings; },

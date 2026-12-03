@@ -249,7 +249,7 @@ const ICONS = {
   more: 'M5 12h.01M12 12h.01M19 12h.01', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4', spark: 'm12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z', camera: 'M4 6h4l2-3h4l2 3h4v14H4ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z', mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3', send: 'm5 12 7-7 7 7M12 5v15',
   boxes: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   box: 'M4 7l8-4 8 4-8 4-8-4Zm0 0v10l8 4 8-4V7M12 11v10M8 5l8 4',
-  check: 'm5 12 4 4L19 6',
+  check: 'm5 12 4 4L19 6', pencil: 'm4 16-1 5 5-1L20 8l-4-4ZM14 6l4 4', basket: 'M3 9h18l-2 11H5ZM8 9l4-6 4 6M9 13v3m6-3v3',
   home: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z', cal: 'M4 6h16v15H4ZM4 10h16M8 3v5M16 3v5', down: 'm6 9 6 6 6-6', up: 'm6 15 6-6 6 6', chev: 'm9 6 6 6-6 6', bin: 'M4 7h16M10 11v6M14 11v6M9 7V4h6v3M6 7l1 13h10l1-13',
 };
 // The back button always says "Back" and goes to the screen you came from.
@@ -597,11 +597,11 @@ function vMore() {
 }
 
 function vShopping() {
-  const row = (x) => `<label class="row"><input type="checkbox" class="sw" data-shop="${x.id}" ${x.checked ? 'checked' : ''}><span class="grow ${x.checked ? 'done' : ''}"><span class="row-t">${esc(x.name)}</span><span class="row-m">${num(x.quantity)} ${esc(x.unit)}</span></span>${binBtn('delShop', x.id, t('delete') + ' ' + x.name)}</label>`;
+  const row = (x) => `<div class="row shop-row"><label class="shop-check grow"><input type="checkbox" class="sw" data-shop="${x.id}" ${x.checked ? 'checked' : ''}><span class="grow ${x.checked ? 'done' : ''}"><span class="row-t">${esc(x.name)}</span><span class="row-m">${esc(qty(x))}</span></span></label><span class="shop-actions">${x.checked ? '' : `<button class="round flat" type="button" data-act="editShop" data-id="${x.id}" aria-label="${esc(t('edit') + ' ' + x.name)}">${icon('pencil')}</button>`}${binBtn('delShop', x.id, t('delete') + ' ' + x.name)}</span></div>`;
   const open = S.shop.filter((x) => !x.checked), done = S.shop.filter((x) => x.checked);
   return `<main class="page">${top(t('back'))}${h1(t('shoppingList'), t('shoppingSub'))}
     <form id="shop-form" class="inline" novalidate><div class="fl-wrap grow">${floating('name', t('addToBuy'), 'maxlength="120"')}</div><button class="btn pri">${t('add')}</button></form>
-    ${open.length ? card(open.map(row).join('')) : empty(t('nothingToBuy'))}${done.length ? `<div class="h2"><h2>${t('bought')}</h2></div>${card(done.map(row).join(''))}` : ''}</main>`;
+    ${open.length ? card(open.map(row).join('')) : empty(t('nothingToBuy'))}${done.length ? `<div class="page-heading"><h2>${t('bought')}</h2><p class="small muted">${t('uncheckToEdit')}</p></div>${card(done.map(row).join(''))}` : ''}</main>`;
 }
 
 function vArchive() {
@@ -764,6 +764,23 @@ const A = {
   addRule: (d) => run(async () => { await saveOpenRule(); await settleTemplate(); await ownRule(null); const row = await api.insert('reminder_rules', { household_id: S.hh.id, item_id: d.id === 'default' ? null : d.id, anchor: 'due', offset_amount: 1, offset_unit: 'days', at_time: '09:00' }); await load('rules'); S.openRule = row.id; render(); }),
   delRule: (d) => run(async () => { d = { id: await ownRule(d.id) }; const { created_at, updated_at, ...row } = S.rules.find((x) => x.id === d.id); await api.remove('reminder_rules', d.id); S.openRule = null; await load('rules'); render(); toast(t('reminderDeleted'), async () => { await api.insert('reminder_rules', row); await load('rules'); render(); toast(t('undone')); }); }),
   useDefaults: (d) => run(async () => { const mine = S.rules.filter((r) => r.item_id === d.id).map(({ created_at, updated_at, ...x }) => x); for (const x of mine) await api.remove('reminder_rules', x.id); S.openRule = null; await load('rules'); render(); toast(t('backToDefaultsDone'), async () => { for (const x of mine) await api.insert('reminder_rules', x); await load('rules'); render(); toast(t('undone')); }); }),
+  editShop: (d) => run(async () => {
+    const row = S.shop.find((x) => x.id === d.id && !x.checked);
+    if (!row) return;
+    const update = await shopDialog(row, true);
+    if (!update) return;
+    // Renaming a purchase must not put it into the old item's stock.
+    const before = { name: row.name, quantity: row.quantity, unit: row.unit, item_id: row.item_id };
+    const linked = item(row.item_id);
+    const patch = { ...update, item_id: linked && (linked.name.toLowerCase() !== update.name.toLowerCase() || linked.unit !== update.unit) ? null : row.item_id };
+    const saved = await api.updatePendingShopping(row.id, patch);
+    if (!saved) { await load('shop'); render(); return toast(t('uncheckToEdit')); }
+    await load('shop'); render();
+    toast(t('saved'), async () => {
+      const restored = await api.updatePendingShopping(row.id, before);
+      await load('shop'); render(); toast(t(restored ? 'undone' : 'uncheckToEdit'));
+    });
+  }),
   delShop: (d) => run(async () => { const { created_at, updated_at, ...row } = S.shop.find((x) => x.id === d.id); await api.remove('shopping_entries', d.id); await load('shop'); render(); toast(t('deletedDone', { name: row.name }), async () => { await api.insert('shopping_entries', row); await load('shop'); render(); toast(t('undone')); }); }),
   move: (d) => run(async () => { const o = [...S.layout.order], group = o.filter((x) => S.layout.hidden.includes(x) === S.layout.hidden.includes(d.id)), n = group.indexOf(d.id), other = group[n + Number(d.d)]; if (!other) return; const a = o.indexOf(d.id), b = o.indexOf(other); [o[a], o[b]] = [o[b], o[a]]; await saveLayout({ ...S.layout, order: o }); }),
   resetLayout: () => run(async () => { const before = S.layout; await saveLayout(DEFAULT_LAYOUT); toast(t('layoutReset'), async () => { await saveLayout(before); toast(t('undone')); }); }),
