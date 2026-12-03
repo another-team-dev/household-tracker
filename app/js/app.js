@@ -92,10 +92,11 @@ function friendly(e) {
 }
 // Small in-page dialog: resolves to true / the typed text, or null when cancelled.
 function ask({ title, body = '', input = null, ok = t('ok'), cancel = t('cancel'), danger = false, v = '', max = '', placeholder = '' }) {
+  const trigger = document.activeElement;
   return new Promise((resolve) => {
     const field = input === null ? '' : `<div class="field"><input id="ask-input" value="${esc(input)}" ${v ? `data-v="${v}"` : ''} ${max ? `data-max="${max}"` : ''} ${v === 'date' || v === 'days' ? 'inputmode="numeric"' : ''} placeholder="${esc(placeholder)}" maxlength="60" autocomplete="off" aria-label="${esc(title)}"><p class="msg" role="alert"></p></div>`;
-    $('#modal').innerHTML = `<div class="backdrop"><form class="sheet" id="ask-form" novalidate><h2>${esc(title)}</h2>${body ? `<p class="muted">${esc(body)}</p>` : ''}${field}<div class="row-btns"><button type="button" class="btn soft" data-ask="cancel">${esc(cancel)}</button><button type="submit" class="btn ${danger ? 'danger' : 'pri'}">${esc(ok)}</button></div></form></div>`;
-    const done = (val) => { $('#modal').innerHTML = ''; resolve(val); };
+    $('#modal').innerHTML = `<div class="backdrop"><form class="sheet" id="ask-form" role="dialog" aria-modal="true" aria-labelledby="ask-title" novalidate><h2 id="ask-title">${esc(title)}</h2>${body ? `<p class="muted">${esc(body)}</p>` : ''}${field}<div class="row-btns"><button type="button" class="btn soft" data-ask="cancel">${esc(cancel)}</button><button type="submit" class="btn ${danger ? 'danger' : 'pri'}">${esc(ok)}</button></div></form></div>`;
+    const done = (val) => { closeDialog(trigger); resolve(val); };
     $('#ask-form').addEventListener('submit', (e) => {
       e.preventDefault();
       if (input === null) return done(true);
@@ -111,32 +112,50 @@ function ask({ title, body = '', input = null, ok = t('ok'), cancel = t('cancel'
 }
 // A short list of choices; resolves to the chosen value or null.
 function choose({ title, body = '', options, remember = '' }) {
+  const trigger = document.activeElement;
   return new Promise((resolve) => {
-    $('#modal').innerHTML = `<div class="backdrop"><div class="sheet" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${body ? `<p class="muted">${esc(body)}</p>` : ''}${options.map((o, n) => `<button class="btn ${o.on ? 'pri' : o.danger ? 'line danger-t' : 'line'}" data-choice="${n}">${esc(o.label)}</button>`).join('')}${remember ? `<label class="check"><input type="checkbox" id="choose-remember">${esc(remember)}</label>` : ''}<button class="btn soft" data-choice="-1">${t('cancel')}</button></div></div>`;
-    $('#modal').querySelectorAll('[data-choice]').forEach((b) => b.addEventListener('click', () => { choose.remembered = !!$('#choose-remember')?.checked; $('#modal').innerHTML = ''; resolve(options[b.dataset.choice]?.value ?? null); }));
-    dismissable(() => { $('#modal').innerHTML = ''; resolve(null); });
+    $('#modal').innerHTML = `<div class="backdrop"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${body ? `<p class="muted">${esc(body)}</p>` : ''}${options.map((o, n) => `<button class="btn ${o.on ? 'pri' : o.danger ? 'line danger-t' : 'line'}" data-choice="${n}">${esc(o.label)}</button>`).join('')}${remember ? `<label class="check"><input type="checkbox" id="choose-remember">${esc(remember)}</label>` : ''}<button class="btn soft" data-choice="-1">${t('cancel')}</button></div></div>`;
+    const done = (value) => { closeDialog(trigger); resolve(value); };
+    $('#modal').querySelectorAll('[data-choice]').forEach((b) => b.addEventListener('click', () => { choose.remembered = !!$('#choose-remember')?.checked; done(options[b.dataset.choice]?.value ?? null); }));
+    dismissable(() => done(null));
     $('#modal').querySelector('[data-choice]').focus();
   });
 }
 
-// Escape, or a tap on the dimmed area outside the dialog, cancels it.
+function closeDialog(trigger) {
+  $('#modal').replaceChildren();
+  $('#app').inert = false;
+  if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+}
+
+// Keep focus inside the active sheet; Escape and the backdrop cancel.
 function dismissable(cancel) {
   const bd = $('#modal .backdrop');
+  $('#app').inert = true;
   bd.addEventListener('click', (e) => { if (e.target === bd) cancel(); });
-  bd.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } });
+  bd.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); cancel(); return; }
+    if (e.key !== 'Tab') return;
+    const controls = [...bd.querySelectorAll('button, input, select, textarea, a[href]')]
+      .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+    const first = controls[0], last = controls.at(-1);
+    if (e.shiftKey && e.target === first) { e.preventDefault(); last?.focus(); }
+    if (!e.shiftKey && e.target === last) { e.preventDefault(); first?.focus(); }
+  });
 }
 // "Remind me later" with your own number of minutes, hours or days. Resolves to a Date or null.
 function askLater(name) {
+  const trigger = document.activeElement;
   return new Promise((resolve) => {
     const units = ['minutes', 'hours', 'days'];
-    $('#modal').innerHTML = `<div class="backdrop"><form class="sheet" id="later-form" novalidate><h2>${esc(t('remindLaterQ', { name }))}</h2>
+    $('#modal').innerHTML = `<div class="backdrop"><form class="sheet" id="later-form" role="dialog" aria-modal="true" aria-labelledby="later-title" novalidate><h2 id="later-title">${esc(t('remindLaterQ', { name }))}</h2>
       <div class="field"><div class="inline"><input id="later-n" data-v="later" inputmode="numeric" value="30" maxlength="4" class="tiny" aria-label="${t('amount')}"><select id="later-u" aria-label="${t('unit')}">${units.map((u) => `<option value="${u}" ${u === 'minutes' ? 'selected' : ''}>${t('u_' + u, { n: 2 })}</option>`).join('')}</select></div><p class="msg" role="alert"></p></div>
       <p class="hint" id="later-preview"></p>
       <div class="row-btns"><button type="button" class="btn soft" data-ask="cancel">${t('cancel')}</button><button type="submit" class="btn pri">${t('remindLater')}</button></div></form></div>`;
     const n = $('#later-n'), u = $('#later-u'), ms = { minutes: 6e4, hours: 36e5, days: 864e5 };
     const when = () => new Date(Date.now() + Number(n.value) * ms[u.value]);
     const preview = () => { $('#later-preview').textContent = check(n, false) || !n.value ? '' : t('comesBackAt', { d: fmtDateTime(when()) }); };
-    const done = (v) => { $('#modal').innerHTML = ''; resolve(v); };
+    const done = (v) => { closeDialog(trigger); resolve(v); };
     n.addEventListener('input', preview); u.addEventListener('change', () => { check(n, false); preview(); });
     $('#later-form').addEventListener('submit', (e) => { e.preventDefault(); if (check(n, true)) return n.focus(); done(when()); });
     $('#modal').querySelector('[data-ask]').addEventListener('click', () => done(null));
@@ -236,7 +255,6 @@ const ICONS = {
 // The back button always says "Back" and goes to the screen you came from.
 const top = (_label, right = '') => `<div class="top"><button class="link backlink" data-act="back">${icon('back')}${t('back')}</button>${right}</div>`;
 const h1 = (title, sub = '') => `<div class="page-heading"><h1>${esc(title)}</h1>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}</div>`;
-const rowLink = (href, title, sub, end = '') => `<a class="row" href="${href}"><span class="grow"><span class="row-t">${esc(title)}</span>${sub ? `<span class="row-m">${sub}</span>` : ''}</span>${end}</a>`;
 // A settings row: name, optional description, current value in grey, and › to show it can be tapped.
 const setRow = ({ href = '', act = '', title, sub = '', value = '' }) => { const inner = `<span class="grow"><span class="row-t">${esc(title)}</span>${sub ? `<span class="row-m">${esc(sub)}</span>` : ''}</span>${value !== '' ? `<span class="val">${esc(value)}</span>` : ''}${icon('chev', 'chev')}`; return href ? `<a class="row" href="${href}">${inner}</a>` : `<button class="row" data-act="${act}">${inner}</button>`; };
 // A switch between a few options, all visible; the active one is highlighted.
@@ -257,7 +275,7 @@ function vWelcome() {
   return `<main class="page welcome"><div class="lang-top">${langSwitch()}</div>
     <header class="welcome-head"><span class="brand-mark">${icon('home')}</span><div class="page-heading"><h1 class="brand">${t('appName')}</h1><p class="sub">${t('tagline')}</p></div></header>
     <button class="btn pri big" data-act="guest">${t('startGuest')}</button>
-    <p class="small muted guest-note">${t(location.search && new URLSearchParams(location.search).has('mock') ? 'guestMockNote' : 'guestNote')}</p>
+    <p class="small muted guest-note">${t(new URLSearchParams(location.search).has('mock') ? 'guestMockNote' : 'guestNote')}</p>
     <section class="signin-soon" aria-labelledby="soon-h"><p id="soon-h" class="soon-h"><span>${t('otherSignIn')}</span><span class="soon-tag">${t('comingSoon')}</span></p>
       ${[['google', t('withGoogle')], ['kakao', t('withKakao')], ['mail', t('withEmail')]].map(([k, label]) => `<button type="button" class="btn big off ${k}" aria-disabled="true" data-act="notYet">${esc(label)}</button>`).join('')}
     </section>
@@ -301,7 +319,7 @@ function vHome() {
   const sections = S.layout.order.filter((x) => !S.layout.hidden.includes(x)).map((x) => SECTION_VIEW[x]()).join('');
   return `<main class="page home-page with-nav"><header class="home-head"><div class="page-heading"><p class="home-date">${esc(date)}</p><h1>${esc(S.hh.name)}</h1></div><div class="inline"><a class="round" href="#/items/all?focus=1" aria-label="${t('search')}">${icon('search')}</a><a class="round" href="#/more" aria-label="${t('more')}">${icon('more', 'bold')}</a></div></header>
     <section class="home-stock" aria-label="${t('allItems')}">
-      <a class="stock-summary" href="#/items/all"><span class="stock-icon">${icon('boxes')}</span><span class="stock-label">${t('allItems')}</span><span class="stock-count">${esc(t('totalItems', { n: S.items.length }))}</span>${icon('chev', 'stock-chevron')}</a>
+      <a class="stock-summary" href="#/items/all"><span class="stock-icon">${icon('boxes')}</span><span class="stock-label">${t('inventoryOverview')}</span><span class="stock-count">${esc(t('totalItems', { n: S.items.length }))}</span>${icon('chev', 'stock-chevron')}</a>
       <a class="btn stock-add" href="#/edit/new">${icon('plus')}${t('addManuallyBtn')}</a>
     </section>
     <a class="assist-card" href="#/assistant"><span class="assist-icon">${icon('spark')}</span><span class="grow"><span class="assist-h">${t('assistant')}</span><span class="assist-in">${t('assistCard')}</span></span>${icon('chev', 'chev')}</a>
@@ -501,7 +519,7 @@ function vAssistant() {
   };
   return `<main class="page chat">${top(t('home'), S.chat.length ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
     <p class="notice">${t('demoNote')}</p>
-    ${S.chat.length ? '' : `<div class="card pad"><p>${t('demoIntro')}</p><button class="btn line" data-act="demoPhoto">${icon('camera')}${t('demoPlayPhoto')}</button><button class="btn line" data-act="demoVoice">${icon('mic')}${t('demoPlayVoice')}</button><a class="btn line" href="#/edit/new">${icon('plus')}${t('addManuallyBtn')}</a></div>`}
+    ${S.chat.length ? '' : `<section class="chat-intro"><p class="sub">${t('demoIntro')}</p><button class="row" data-act="demoPhoto"><span class="row-icon">${icon('camera')}</span><span class="row-t">${t('demoPlayPhoto')}</span>${icon('chev', 'chev')}</button><button class="row" data-act="demoVoice"><span class="row-icon">${icon('mic')}</span><span class="row-t">${t('demoPlayVoice')}</span>${icon('chev', 'chev')}</button><a class="row" href="#/edit/new"><span class="row-icon">${icon('plus')}</span><span class="row-t">${t('addManuallyBtn')}</span>${icon('chev', 'chev')}</a></section>`}
     ${S.chat.map(bubble).join('')}${S.typing ? `<div class="bub bot typing" aria-label="${t('typing')}">…</div>` : ''}<div id="chat-end"></div></main>
     <div class="composer"><button class="round" data-act="demoPhoto" aria-label="${t('demoPlayPhoto')}">${icon('camera')}</button><button class="round" data-act="demoVoice" aria-label="${t('demoPlayVoice')}">${icon('mic')}</button><input disabled placeholder="${t('typingLater')}" aria-label="${t('typingLater')}"><button class="round send" disabled aria-label="${t('send')}">${icon('send')}</button></div>`;
 }
