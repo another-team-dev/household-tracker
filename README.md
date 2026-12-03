@@ -2,38 +2,52 @@
 
 Tracks household items that expire (food, medicine, cosmetics, household chemicals)
 or need regular replacement (filters, batteries), with an in-app AI chat for adding
-and editing items.
+items and answering questions about stock.
 
 ## Repository layout
 
 | Folder | What it is |
 |---|---|
-| `app/` | The new app: an installable web app (PWA). Plain HTML, CSS and JavaScript modules, no build step. `js/app.js` holds the screens and actions, `js/api.js` the data access (Supabase, or an in-memory stand-in when the address ends in `?mock`), `js/i18n.js` all English and Korean text. |
+| `app/` | The new app: an installable web app (PWA). Plain HTML, CSS and JavaScript modules, no build step. `js/app.js` holds the screens and actions, `js/api.js` the data access (Supabase, or an in-memory stand-in when the address ends in `?mock`), `js/i18n.js` and `js/i18n-ru.js` the English, Korean and Russian interface. |
 | `supabase/migrations/` | The database: tables and the access rules that keep each household's data private. |
-| `docs/` | Audit of the prototype's bugs. |
+| `supabase/functions/` | Server-side Gemini and scheduled web push delivery. |
+| `docs/` | Prototype audit and configuration guides. |
 | `apps-script/` | The original prototype, v1.3.3: a Google Apps Script web app (`Code.gs` server, `Index.html` client, data in Google Sheets). Imported unchanged as the baseline. |
 
-## Status
+## Deployment
 
-The app is being moved off Google Apps Script:
+Deploy the SQL migrations to Supabase before publishing the frontend on GitHub Pages.
+GitHub Pages serves the static `app/` files. Supabase hosts the database and Edge Functions.
 
-1. Baseline import of the Apps Script prototype (done).
-2. Front end as an installable PWA on GitHub Pages.
-3. Supabase back end: accounts, database, AI calls in a server function, scheduled reminders.
-4. Retire the Apps Script version.
+- [Web Push setup](docs/web-push.md) covers VAPID keys, the delivery schedule, and device verification.
+- [Text assistant setup](docs/assistant-setup.md) covers the Gemini key and deployment checks.
 
-## Secrets
-
-No keys are stored in this repository. The prototype reads `GEMINI_API_KEY` and
-`SPREADSHEET_ID` from Apps Script Script Properties; the new back end will read
-its keys from server-side environment variables.
+The browser configuration contains only publishable values. Keep Gemini credentials,
+the VAPID private key, and the push scheduler token in server-side secrets.
 
 ## Running the app locally
 
 ```
 cd app
-python3 -m http.server 8000
+python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Then open `http://localhost:8000/?mock` to try it with throw-away data that lives only in the page,
-or `http://localhost:8000/` to use the real database.
+Then open `http://127.0.0.1:8000/?mock` to try it with throw-away data that lives only in the page,
+or `http://127.0.0.1:8000/` to use the real database.
+
+Add `&assistant` to the mock URL to try the text assistant with simulated responses.
+
+## Local checks
+
+With the local server running, install Playwright and its Chromium browser to run the browser checks.
+
+```sh
+python3 -m pip install playwright
+python3 -m playwright install chromium
+python3 tests/e2e.py
+python3 tests/pilot_e2e.py
+node tests/push.mjs
+```
+
+Set `HT_BROWSER_CHANNEL=chrome` to use an installed Chrome browser or
+`HT_SCREENSHOTS=/path/to/folder` to save the layouts checked by the pilot suite.

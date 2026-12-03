@@ -15,6 +15,6 @@ deletion of existing stock, live image input and live microphone input are outsi
 this integration. Chats are session-only, as before. The camera and microphone
 still play clearly labelled examples with a separate confirmation.
 
-Use `/?mock&assistant` for a local UI check. It echoes text without calling Google.
+Use `/?mock&assistant` for a local UI check. It simulates replies locally. Try `add Apples` to see the proposed-item review and save flow.
 For release testing, use a staging household, verify a real response, confirm a
 suggested batch, and check that a different household cannot read it.
