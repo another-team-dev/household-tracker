@@ -2,7 +2,9 @@
 # Run:  (cd app && python3 -m http.server 8000) &   then   python3 tests/e2e.py
 # Needs: pip install playwright && playwright install chromium
 from playwright.sync_api import sync_playwright
-import datetime, sys
+import datetime, sys, json, re, base64
+CORS = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS'}
+PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 URL = 'http://localhost:8000/?mock=1'
 errs, fails = [], []
 def ok(c, msg):
@@ -105,12 +107,52 @@ with sync_playwright() as p:
     go(pg, '#/items/all', '.chips'); pg.click('a.row:has-text("Rice")'); pg.click('text=Move to archive'); pg.wait_for_selector('text=moved to the archive')
     go(pg, '#/archive', 'text=Put back'); pg.click('button:has-text("Delete forever")'); pg.wait_for_selector('text=cannot be undone'); pg.click('[data-ask]'); ok('Rice' in pg.inner_text('#app'), 'delete forever asks first; Cancel keeps the item')
     pg.click('button:has-text("Delete forever")'); pg.click('#ask-form button[type=submit]'); pg.wait_for_selector('text=The archive is empty'); ok(True, 'confirmed "Delete forever" removes it')
-    # assistant demo
-    go(pg, '#/assistant', 'text=Play the photo example'); pg.click('text=Play the photo example'); pg.wait_for_selector('text=When did you open it?'); pg.click('text=I opened it two days ago'); pg.wait_for_selector('text=View Seoul Milk')
+    # assistant: the real flow. The test stands in for the AI server at localhost:8787, so no key and no network are needed.
+    calls = []
+    def ai(route):
+        r = route.request
+        if r.method == 'OPTIONS': return route.fulfill(status=204, headers=CORS)
+        body = r.post_data_json; calls.append({'body': body, 'headers': r.headers})
+        if body['type'] == 'image':
+            ans = {'reply': 'I added Seoul Milk.', 'question': 'When did you open it?', 'add': [{'name': 'Seoul Milk', 'quantity': 1, 'unit': 'carton', 'category': 'Dairy', 'date_type': 'expiration', 'printed_date': d(10, '%Y-%m-%d'), 'after_opening_days': 3, 'confidence': 'high'}], 'update': []}
+        elif 'opened' in body['text']:
+            mid = next(i['id'] for i in body['items'] if i['name'] == 'Seoul Milk')
+            ans = {'reply': 'Noted the opening date.', 'question': None, 'add': [], 'update': [{'id': mid, 'set': {'opened_on': d(-1, '%Y-%m-%d')}}]}
+        elif 'fail' in body['text']:
+            return route.fulfill(status=502, content_type='application/json', headers=CORS, body='{"error":"AI service answered 404: DeploymentNotFound"}')
+        else:
+            ans = {'reply': 'Added eye drops.', 'question': None, 'add': [{'name': 'Eye drops', 'quantity': 1, 'unit': '', 'category': None, 'date_type': 'none', 'confidence': 'high'}], 'update': []}
+        route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps(ans))
+    AI_URL = re.compile(r'^http://localhost:8787')
+    pg.route(AI_URL, ai)
+    go(pg, '#/assistant', 'text=Add by photo')
+    ok(pg.locator('.card.pad >> text=Add by voice').count() == 1 and pg.locator('.composer #chat-in:not([disabled])').count() == 1, 'assistant: same screen, photo and voice buttons, typing is open')
+    pg.set_input_files('#photo-in', files=[{'name': 'milk.png', 'mimeType': 'image/png', 'buffer': base64.b64decode(PNG)}]); pg.wait_for_selector('text=View Seoul Milk')
+    sent = calls[-1]
+    ok(sent['body']['type'] == 'image' and sent['body']['image'].startswith('data:image/jpeg;base64,') and sent['body']['today'] == d(0, '%Y-%m-%d'), 'photo is made smaller in the browser and sent as an image with today\'s date')
+    ok(not any(k.lower() in ('x-api-key', 'authorization') for k in sent['headers']), 'no key leaves the browser')
+    ok('When did you open it?' in pg.inner_text('.bub.bot') and pg.locator('.bub.me .attach:has-text("Photo")').count() == 1, 'the answer and the follow-up question show in one bubble')
     ok(pg.locator('.bub-acts button:has-text("Undo")').count() == 1, 'the assistant answer carries an Undo button straight away')
-    go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Seoul Milk")').count() == 1, 'photo demo adds a real item after the follow-up question')
-    go(pg, '#/assistant', 'text=View Seoul Milk'); pg.click('.bub-acts button:has-text("Undo")'); pg.wait_for_selector('text=Add them back'); ok('#/assistant' in pg.url and pg.locator('text=View Seoul Milk').count() == 0, 'Undo stays in the chat and the assistant says what it undid')
-    pg.click('.composer [data-act=demoVoice]'); pg.wait_for_selector('text=View Eye drops'); go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Eye drops")').count() == 1 and pg.locator('#results a.row:has-text("Milk")').count() == 2, 'voice demo adds milk and eye drops')
+    go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Seoul Milk")').count() == 1 and 'Dairy' in pg.inner_text('#results a.row:has-text("Seoul Milk")'), 'the item from the photo is saved, in a new category')
+    go(pg, '#/assistant', 'text=View Seoul Milk'); pg.fill('#chat-in', 'I opened it yesterday'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=Noted the opening date')
+    sent = calls[-1]['body']
+    ok(any(i['name'] == 'Seoul Milk' for i in sent['items']) and any(h['text'] == 'I added Seoul Milk. When did you open it?' for h in sent['history']), 'typed answer goes with the items at home and the conversation so far')
+    pg.click('a:has-text("View Seoul Milk") >> nth=-1'); pg.wait_for_selector('text=Remove the opening date'); ok(d(-1) in pg.inner_text('.card.pad'), 'the assistant can change an existing item (opening date)')
+    go(pg, '#/assistant', 'text=Noted the opening date'); pg.click('.bub-acts button:has-text("Undo") >> nth=-1'); pg.wait_for_selector('text=Add them back')
+    go(pg, '#/items/all', '.chips'); pg.click('a.row:has-text("Seoul Milk")'); pg.wait_for_selector('text=Have you opened it?'); ok(True, 'Undo puts a changed item back as it was')
+    go(pg, '#/assistant', 'text=Add them back')
+    pg.evaluate("""() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { setTimeout(() => { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'add eye drops' }], { isFinal: true })] }); this.onend(); }, 50); } stop() { this.onend(); } }; }""")
+    pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('text=View Eye drops')
+    ok(calls[-1]['body'] == {**calls[-1]['body'], 'type': 'text', 'text': 'add eye drops'} and pg.locator('.bub.me .attach:has-text("Voice")').count() == 1, 'voice: spoken words are sent as text, marked as a voice message')
+    pg.evaluate("() => { delete window.webkitSpeechRecognition; delete window.SpeechRecognition; }")
+    pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('.toast:has-text("cannot listen")'); ok(True, 'a browser without speech recognition says so'); pg.click('.toast-x')
+    pg.fill('#chat-in', 'please fail'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=could not answer')
+    ok('DeploymentNotFound' in pg.inner_text('#app') and pg.locator('.bub.bot:has-text("could not answer") .bub-acts').count() == 0, 'an AI error is shown in the chat, with nothing to undo')
+    pg.unroute(AI_URL); pg.route(AI_URL, lambda route: route.abort())
+    pg.fill('#chat-in', 'hello'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=is not running'); ok(True, 'local assistant server not started: the chat says how to fix it')
+    pg.unroute(AI_URL)
+    errs[:] = [e for e in errs if not re.search(r'502 \(Bad Gateway\)|DeploymentNotFound|net::ERR_FAILED|assistant unreachable', e)]  # caused on purpose above
+    go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Eye drops")').count() == 1 and pg.locator('#results a.row:has-text("Seoul Milk")').count() == 1, 'items from the assistant are in the list')
     # customise home
     go(pg, '#/customize', 'text=Customize Home'); pg.click('.row:has-text("Shopping list") [data-act=toggleSec]'); pg.wait_for_timeout(200); pg.click('.row:has-text("Recently added") [data-act=toggleSec]'); pg.wait_for_timeout(200)
     ok(pg.inner_text('.row:has-text("Recently added") [data-act=toggleSec]') == 'Show', 'Customize: each section has a labelled Hide / Show button')

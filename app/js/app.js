@@ -1,5 +1,6 @@
 import { t, setLang, getLang, fmtDate, fmtDateTime, dateState, maskDate, datePlaceholder, getDateFormat, setDateFormat, DATE_FORMATS } from './i18n.js';
 import { createApi } from './api.js';
+import { ASSISTANT_IS_LOCAL } from './config.js';
 
 const SOON_DAYS = 7; // "needs attention" window; deliberately independent of reminder settings
 const SECTIONS = ['attention', 'categories', 'recent', 'shopping', 'low'];
@@ -7,7 +8,7 @@ const DEFAULT_LAYOUT = { order: SECTIONS, hidden: ['shopping', 'low'] };
 const UNITS = ['minutes', 'hours', 'days', 'weeks'];
 const SCOPES = ['new_and_empty', 'all', 'new'];
 
-const S = { user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false };
+const S = { chatDraft: '', user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false };
 let api;
 
 // ---------- helpers ----------
@@ -465,62 +466,133 @@ function vAlerts() {
     ${later.length ? `<p class="sec">${t('snoozedSection')}</p>${later.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${esc(t('snoozedUntil', { d: fmtDateTime(i.snoozed_until) }))}</span></span>${pill(i)}</a><button class="btn line" data-act="wake" data-id="${i.id}">${t('remindNow')}</button></div>`).join('')}` : ''}</main>${nav('alerts')}`;
 }
 
-// ---------- assistant: scripted demo ----------
-// The real assistant (step 3) is not connected yet. Until then the camera and microphone buttons play the two
-// scripted examples from the prototype. The items they add are real, and Undo works inside the chat.
+// ---------- assistant ----------
+// A photo, a spoken sentence or a typed one goes to the AI assistant (supabase/functions/assistant), which
+// answers with items to add or change. They are saved at once; every answer carries Undo, so a wrong guess
+// costs one tap. The screen is the same as before; only what the buttons do has changed.
 const chatOps = {};
-let chatSeq = 0;
-const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+let chatSeq = 0, recognizer = null;
 function say(role, text, extra = {}) { const m = { id: ++chatSeq, role, text, ...extra }; S.chat.push(m); drawChat(); return m; }
-async function botSay(text, extra) { S.typing = true; drawChat(); await pause(700); S.typing = false; return say('bot', text, extra); }
 function drawChat() { if (route().name !== 'assistant') return; render(); $('#chat-end')?.scrollIntoView({ block: 'end' }); }
-async function ensureCat(key) {
-  const names = [t(key), ...['en', 'ko'].map((l) => t(key, {}, l))].map((x) => x.toLowerCase());
-  const found = S.cats.find((c) => names.includes(c.name.toLowerCase()));
+async function catNamed(name) {
+  if (!name) return null;
+  const found = S.cats.find((c) => c.name.toLowerCase() === name.toLowerCase());
   if (found) return found;
-  const made = await api.insert('categories', { household_id: S.hh.id, name: t(key), sort_order: S.cats.length });
+  const made = await api.insert('categories', { household_id: S.hh.id, name, sort_order: S.cats.length });
   await load('cats');
   return made;
 }
+// What the assistant may know: category names, recent items (so "I opened the eye drops" finds them) and the last turns.
+const aiItems = () => [...S.items].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 60)
+  .map((i) => ({ id: i.id, name: i.name, category: cat(i.category_id)?.name, quantity: num(i.quantity), unit: i.unit, printed_date: i.printed_date, opened_on: i.opened_on, after_opening_days: i.after_opening_days }));
+const aiHistory = () => S.chat.filter((m) => m.text && !m.error).slice(-8).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', text: (m.photo ? `[${t('photoTag')}] ` : '') + m.text }));
+const ITEM_FIELDS = ['printed_date', 'manufactured_on', 'opened_on', 'after_opening_days', 'interval_days', 'location', 'notes'];
+function aiOp(res) {
+  const op = { ids: [], prev: [], shown: [],
+    do: async () => {
+      op.ids = []; op.prev = []; op.shown = [];
+      for (const x of res.add || []) {
+        const c = await catNamed(x.category);
+        const row = { household_id: S.hh.id, category_id: c?.id ?? null, name: x.name, quantity: x.quantity ?? 1, unit: x.unit || '', date_type: x.date_type || 'none' };
+        ITEM_FIELDS.forEach((k) => { if (x[k] !== null && x[k] !== undefined && x[k] !== '') row[k] = x[k]; });
+        if (x.confidence === 'low' && row.printed_date) row.estimated = true;
+        const made = await api.insert('items', row);
+        op.ids.push(made.id); op.shown.push(made.id);
+      }
+      for (const u of res.update || []) {
+        const cur = item(u.id);
+        if (!cur) continue;
+        op.prev.push({ id: u.id, before: Object.fromEntries(Object.keys(u.set).map((k) => [k, cur[k] ?? null])) });
+        await api.update('items', u.id, u.set);
+        op.shown.push(u.id);
+      }
+      await load('items');
+    },
+    undo: async () => { for (const id of op.ids) await api.remove('items', id); for (const p of op.prev) await api.update('items', p.id, p.before); await load('items'); },
+  };
+  return op;
+}
+function aiError(e) {
+  if (e.code === 'ai_unreachable') return ASSISTANT_IS_LOCAL ? t('aiLocalDown') : t('errOffline');
+  if (e.code === 'ai_missing') return t('aiNotDeployed');
+  return `${t('aiFailed')} (${String(e.message).slice(0, 160)})`;
+}
+async function askAI(payload, shown) {
+  if (S.typing) return;
+  const history = aiHistory();
+  say('user', shown.text, shown.extra || {});
+  S.typing = true; drawChat();
+  let res;
+  try {
+    res = await api.assistant({ ...payload, today: today(), lang: getLang(), categories: S.cats.map((c) => c.name), items: aiItems(), history });
+  } catch (e) { console.error(e); S.typing = false; say('bot', aiError(e), { error: true }); return; }
+  const op = aiOp(res);
+  try { await op.do(); } catch (e) { console.error(e); S.typing = false; say('bot', `${t('aiSaveFailed')} ${friendly(e)}`, { error: true }); return; }
+  S.typing = false;
+  const m = say('bot', [res.reply, res.question].filter(Boolean).join(' ') || t('aiNothing'), { items: op.shown });
+  if (op.ids.length || op.prev.length) { chatOps[m.id] = op; drawChat(); }
+}
+// Photos are made smaller in the browser first: the date stays readable and the upload is small.
+function shrinkImage(file, max = 1600) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(Object.assign(new Error(t('aiBadPhoto')), { user: true })); };
+    img.src = url;
+  });
+}
+async function sendPhoto(file) {
+  const image = await shrinkImage(file), text = (S.chatDraft || '').trim();
+  S.chatDraft = '';
+  await askAI({ type: 'image', image, text }, { text: text || t('photoUser'), extra: { photo: true } });
+}
+// Voice: the browser turns speech into text (Web Speech API); that text goes the same way as typed text.
+function showListening() {
+  document.querySelectorAll('[data-act=aiVoice]').forEach((b) => { b.classList.toggle('on', !!recognizer); b.setAttribute('aria-pressed', String(!!recognizer)); });
+  const box = $('#chat-in'); if (box) box.placeholder = recognizer ? t('listening') : t('chatPlaceholder');
+}
+function toggleVoice() {
+  if (recognizer) { recognizer.stop(); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast(t('voiceUnsupported')); return; }
+  const rec = new SR();
+  let heard = '';
+  rec.lang = getLang() === 'ko' ? 'ko-KR' : 'en-US'; rec.interimResults = true; rec.continuous = false;
+  rec.onresult = (e) => {
+    let interim = '';
+    for (let n = e.resultIndex; n < e.results.length; n++) { if (e.results[n].isFinal) heard += e.results[n][0].transcript; else interim += e.results[n][0].transcript; }
+    const box = $('#chat-in'); if (box) box.value = (heard + interim).trim();
+  };
+  rec.onerror = (e) => { if (/not-allowed|service-not-allowed/.test(e.error)) toast(t('voiceDenied')); else if (!/no-speech|aborted/.test(e.error)) toast(t('voiceFailed')); };
+  rec.onend = () => {
+    recognizer = null; showListening();
+    const text = heard.trim();
+    if (text) { S.chatDraft = ''; const box = $('#chat-in'); if (box) box.value = ''; run(() => askAI({ type: 'text', text }, { text, extra: { voice: true } })); }
+  };
+  recognizer = rec;
+  try { rec.start(); } catch { recognizer = null; toast(t('voiceFailed')); }
+  showListening();
+}
 function vAssistant() {
   const bubble = (m) => {
-    if (m.role === 'user') return `<div class="bub me">${m.photo ? `<span class="attach">${icon('camera')}${t('demoPhotoTag')}</span>` : ''}${m.voice ? `<span class="attach">${icon('mic')}${t('demoVoiceTag')}</span>` : ''}${esc(m.text)}</div>`;
+    if (m.role === 'user') return `<div class="bub me">${m.photo ? `<span class="attach">${icon('camera')}${t('photoTag')}</span>` : ''}${m.voice ? `<span class="attach">${icon('mic')}${t('voiceTag')}</span>` : ''}${esc(m.text)}</div>`;
     const op = chatOps[m.id];
-    const replies = m.replies && !m.answered ? `<div class="chips wrap">${m.replies.map((k) => `<button class="chip big" data-act="demoReply" data-id="${m.id}" data-key="${k}">${t(k)}</button>`).join('')}</div>` : '';
     const acts = (m.items || []).filter(item).map((id) => `<a class="link" href="#/item/${id}">${esc(t('viewItem', { name: item(id).name }))}</a>`).join('')
       + (op && !m.undone ? `<button class="link" data-act="chatUndo" data-id="${m.id}">${t('undo')}</button>` : '')
       + (m.redoOf && !m.redone ? `<button class="link" data-act="chatRedo" data-id="${m.id}">${t('addBack')}</button>` : '');
-    return `<div class="bub bot">${esc(m.text)}${acts ? `<div class="bub-acts">${acts}</div>` : ''}</div>${replies}`;
+    return `<div class="bub bot">${esc(m.text)}${acts ? `<div class="bub-acts">${acts}</div>` : ''}</div>`;
   };
   return `<main class="page chat">${top(t('home'), S.chat.length ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
-    <p class="notice">${t('demoNote')}</p>
-    ${S.chat.length ? '' : `<div class="card pad"><p>${t('demoIntro')}</p><button class="btn line" data-act="demoPhoto">${icon('camera')}${t('demoPlayPhoto')}</button><button class="btn line" data-act="demoVoice">${icon('mic')}${t('demoPlayVoice')}</button><a class="btn line" href="#/edit/new">${icon('plus')}${t('addManuallyBtn')}</a></div>`}
+    <p class="notice">${t('aiNote')}</p>
+    ${S.chat.length ? '' : `<div class="card pad"><p>${t('aiIntro')}</p><button class="btn line" data-act="aiPhoto">${icon('camera')}${t('addByPhoto')}</button><button class="btn line" data-act="aiVoice">${icon('mic')}${t('addByVoice')}</button><a class="btn line" href="#/edit/new">${icon('plus')}${t('addManuallyBtn')}</a></div>`}
     ${S.chat.map(bubble).join('')}${S.typing ? `<div class="bub bot typing" aria-label="${t('typing')}">…</div>` : ''}<div id="chat-end"></div></main>
-    <div class="composer"><button class="round" data-act="demoPhoto" aria-label="${t('demoPlayPhoto')}">${icon('camera')}</button><button class="round" data-act="demoVoice" aria-label="${t('demoPlayVoice')}">${icon('mic')}</button><input disabled placeholder="${t('typingLater')}" aria-label="${t('typingLater')}"><button class="round send" disabled aria-label="${t('send')}">${icon('send')}</button></div>`;
+    <form class="composer" id="chat-form" novalidate><input type="file" id="photo-in" accept="image/*" hidden><button type="button" class="round" data-act="aiPhoto" aria-label="${t('addByPhoto')}">${icon('camera')}</button><button type="button" class="round${recognizer ? ' on' : ''}" data-act="aiVoice" aria-pressed="${!!recognizer}" aria-label="${t('addByVoice')}">${icon('mic')}</button><input id="chat-in" value="${esc(S.chatDraft || '')}" placeholder="${recognizer ? t('listening') : t('chatPlaceholder')}" aria-label="${t('chatPlaceholder')}" autocomplete="off" enterkeyhint="send"><button type="submit" class="round send" aria-label="${t('send')}">${icon('send')}</button></form>`;
 }
-const DEMO = {
-  photo: async (key) => {
-    const opened = key === 'demoAns2' ? addDays(today(), -2) : null, exp = addDays(today(), 1), mfg = addDays(today(), -12);
-    const op = { ids: [], do: async () => { const c = await ensureCat('demoFood'); const made = await api.insert('items', { household_id: S.hh.id, category_id: c.id, name: t('demoSeoulMilk'), quantity: 1, unit: t('demoCarton'), date_type: 'expiration', printed_date: exp, manufactured_on: mfg, opened_on: opened }); op.ids = [made.id]; await load('items'); }, undo: async () => { for (const id of op.ids) await api.remove('items', id); await load('items'); } };
-    await op.do();
-    const m = await botSay(t(opened ? 'demoPhotoDone' : 'demoPhotoDoneClosed', { o: opened && fmtDate(opened), m: fmtDate(mfg), e: fmtDate(exp) }), { items: op.ids });
-    chatOps[m.id] = op; drawChat();
-  },
-  voice: async () => {
-    const exp = addDays(today(), 7), yesterday = addDays(today(), -1);
-    const op = { ids: [], prev: null, do: async () => {
-      const food = await ensureCat('demoFood');
-      const milk = await api.insert('items', { household_id: S.hh.id, category_id: food.id, name: t('demoMilk'), quantity: 1, unit: t('demoCarton'), date_type: 'expiration', printed_date: exp, opened_on: today() });
-      let drops = S.items.find((i) => /^(eye\s*drops?|안약)$/i.test(i.name.trim()));
-      if (drops) { op.prev = { id: drops.id, opened_on: drops.opened_on }; await api.update('items', drops.id, { opened_on: yesterday }); op.ids = [milk.id]; }
-      else { const aid = await ensureCat('demoFirstAid'); drops = await api.insert('items', { household_id: S.hh.id, category_id: aid.id, name: t('demoEyeDrops'), quantity: 1, unit: t('demoBottle'), date_type: 'none', opened_on: yesterday }); op.prev = null; op.ids = [milk.id, drops.id]; }
-      op.shown = [milk.id, drops.id]; await load('items');
-    }, undo: async () => { for (const id of op.ids) await api.remove('items', id); if (op.prev) await api.update('items', op.prev.id, { opened_on: op.prev.opened_on }); await load('items'); } };
-    await op.do();
-    const m = await botSay(t(op.prev ? 'demoVoiceDoneUpdated' : 'demoVoiceDoneAdded', { e: fmtDate(exp), t: fmtDate(today()), y: fmtDate(yesterday) }), { items: op.shown });
-    chatOps[m.id] = op; drawChat();
-  },
-};
 
 function vMore() {
   const guest = S.user?.is_anonymous, sec = (title) => `<p class="sec">${esc(title)}</p>`;
@@ -691,11 +763,10 @@ const A = {
     S.scope = v === 'ask' ? null : v; render();
     await api.saveSettings(S.user.id, { template_scope: S.scope });
   }),
-  demoPhoto: () => run(async () => { if (S.typing || S.chat.some((m) => m.replies && !m.answered)) return; say('user', t('demoPhotoUser'), { photo: true }); await botSay(t('demoPhotoQ', { m: fmtDate(addDays(today(), -12)), e: fmtDate(addDays(today(), 1)) }), { replies: ['demoAns2', 'demoAnsNo'] }); }),
-  demoReply: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)); if (!m || m.answered) return; m.answered = true; say('user', t(d.key)); await DEMO.photo(d.key); }),
-  demoVoice: () => run(async () => { if (S.typing) return; say('user', t('demoVoiceUser', { e: fmtDate(addDays(today(), 7)) }), { voice: true }); await DEMO.voice(); }),
-  chatUndo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)); await chatOps[m.id].undo(); m.undone = true; await botSay(t('demoUndone'), { redoOf: m.id }); }),
-  chatRedo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)), orig = S.chat.find((x) => x.id === m.redoOf), op = chatOps[orig.id]; m.redone = true; await op.do(); const again = await botSay(t('demoRedone'), { items: op.shown || op.ids }); chatOps[again.id] = op; drawChat(); }),
+  aiPhoto: () => { if (!S.typing) $('#photo-in')?.click(); },
+  aiVoice: () => { if (!S.typing) toggleVoice(); },
+  chatUndo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)); await chatOps[m.id].undo(); m.undone = true; say('bot', t('chatUndone'), { redoOf: m.id }); }),
+  chatRedo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)), orig = S.chat.find((x) => x.id === m.redoOf), op = chatOps[orig.id]; m.redone = true; await op.do(); const again = say('bot', t('chatRedone'), { items: op.shown || op.ids }); chatOps[again.id] = op; drawChat(); }),
   clearChat: () => { const before = S.chat; S.chat = []; render(); toast(t('chatCleared'), async () => { S.chat = before; render(); toast(t('undone')); }); },
   copyCode: () => run(async () => { try { await navigator.clipboard.writeText(S.hh.join_code); toast(t('codeCopied')); } catch { await ask({ title: t('familyCode'), body: S.hh.join_code, ok: t('ok') }); } }),
   openRule: (d) => run(async () => { await saveOpenRule(); await settleTemplate(); S.openRule = d.id ? await ownRule(d.id) : null; render(); }),
@@ -800,6 +871,7 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target;
   if (f.id === 'item-form') saveItem();
+  if (f.id === 'chat-form') { const text = f.elements['chat-in'].value.trim(); if (!text || S.typing) return; S.chatDraft = ''; run(() => askAI({ type: 'text', text }, { text })); }
   if (f.id === 'join-form') { const el = f.elements.code; if (!el.value.trim()) { mark(el, t('errCodeFormat')); return el.focus(); } if (check(el, true)) return el.focus(); run(async () => { S.user = (await api.user()) || (await api.signInGuest()); await api.rpc('join_household', { code: el.value.trim().toLowerCase() }); await start(); }); }
   if (f.id === 'shop-form') run(async () => { const name = f.elements.name.value.trim(); if (!name) return; const linked = S.items.find((i) => i.name.toLowerCase() === name.toLowerCase()); await api.insert('shopping_entries', { household_id: S.hh.id, name, quantity: 1, unit: linked?.unit || '', item_id: linked?.id || null }); await load('shop'); render(); $('#shop-form input')?.focus(); });
 });
@@ -807,6 +879,7 @@ document.addEventListener('input', (e) => {
   const el = e.target;
   if (el.dataset.v) { if (el.dataset.v === 'date') el.value = maskDate(el.value); check(el, false); }
   if (el.dataset.native) { const box = $(`#f-${el.dataset.native}`); if (el.value) { box.value = fmtDate(el.value); check(box, true); } }
+  if (el.id === 'chat-in') S.chatDraft = el.value;
   if (e.target.id !== 'search') return;
   S.q = e.target.value;
   const r = route();
@@ -814,6 +887,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target;
+  if (el.id === 'photo-in' && el.files?.[0]) { const file = el.files[0]; el.value = ''; run(() => sendPhoto(file)); }
   if (el.dataset.shop) run(() => toggleShop(el.dataset.shop, el.checked));
   if (el.closest('form.rule')) run(async () => { try { await saveOpenRule(); render(); } catch (err) { el.closest('form.rule').querySelector('.error').textContent = err.message; } });
 });

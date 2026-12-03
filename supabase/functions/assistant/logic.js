@@ -1,0 +1,206 @@
+// The assistant's logic, kept free of any runtime API so the same file runs in Deno (the server
+// function) and in Node (the unit tests). index.ts only adds the HTTP part.
+//
+// Flow: the app sends a photo or a text (typed or spoken) plus a little context. We ask an
+// OpenAI-compatible chat model for one JSON object, then check every field before the app saves
+// anything. A field that does not pass the checks is dropped, never guessed.
+
+export const DATE_TYPES = ['expiration', 'sellBy', 'bestBefore', 'replaceBy', 'none'];
+const UPDATE_FIELDS = ['name', 'quantity', 'unit', 'location', 'notes', 'date_type', 'printed_date', 'manufactured_on', 'opened_on', 'after_opening_days', 'interval_days', 'running_out'];
+const MAX_IMAGE_CHARS = 8_000_000; // about 6 MB of picture once decoded; the app sends far less
+const MAX_TEXT = 2000;
+
+// ---------- the request from the app ----------
+
+/** Checks the app's request. Returns { error } or the cleaned request. */
+export function readRequest(body) {
+  if (!body || typeof body !== 'object') return { error: 'Body must be a JSON object' };
+  const type = body.type;
+  if (type !== 'image' && type !== 'text') return { error: 'type must be "image" or "text"' };
+  const text = typeof body.text === 'string' ? body.text.trim().slice(0, MAX_TEXT) : '';
+  const image = typeof body.image === 'string' ? body.image : '';
+  if (type === 'text' && !text) return { error: 'text is empty' };
+  if (type === 'image') {
+    if (!/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(image)) return { error: 'image must be a base64 data URL (jpeg, png, webp or gif)' };
+    if (image.length > MAX_IMAGE_CHARS) return { error: 'image is too large' };
+  }
+  const today = isDate(body.today) ? body.today : new Date().toISOString().slice(0, 10);
+  const lang = body.lang === 'en' ? 'en' : 'ko';
+  const categories = (Array.isArray(body.categories) ? body.categories : []).filter((c) => typeof c === 'string' && c.trim()).slice(0, 80).map((c) => c.trim().slice(0, 60));
+  const items = (Array.isArray(body.items) ? body.items : []).filter((i) => i && typeof i.id === 'string' && typeof i.name === 'string').slice(0, 80)
+    .map((i) => pick(i, ['id', 'name', 'category', 'quantity', 'unit', 'printed_date', 'opened_on', 'after_opening_days']));
+  const history = (Array.isArray(body.history) ? body.history : []).filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string').slice(-8)
+    .map((m) => ({ role: m.role, text: m.text.slice(0, MAX_TEXT) }));
+  return { type, text, image, today, lang, categories, items, history };
+}
+
+// ---------- what we send to the model ----------
+
+export function systemPrompt({ today, lang, categories, items }) {
+  return `You help a family keep track of household items that expire or need replacing (food, medicine, cosmetics, cleaning products, filters, batteries).
+Today is ${today}. Answer in ${lang === 'ko' ? 'Korean' : 'English'}.
+
+Reply with ONE JSON object and nothing else (no code fence, no explanation):
+{
+  "reply": string,          // short message to the user: what you added or changed, in plain words
+  "question": string|null,  // ask ONE question only when something important is missing or unreadable; otherwise null
+  "add": [ {                // new items to save
+    "name": string,
+    "quantity": number,     // 1 if not visible or not said
+    "unit": string|null,    // e.g. "팩", "ml", "개"; null if unknown
+    "category": string|null,// one of the existing categories when it fits, otherwise a short new name
+    "date_type": "expiration"|"sellBy"|"bestBefore"|"replaceBy"|"none",
+    "printed_date": "YYYY-MM-DD"|null,
+    "manufactured_on": "YYYY-MM-DD"|null,
+    "opened_on": "YYYY-MM-DD"|null,       // only when the user says it was opened
+    "after_opening_days": number|null,    // "use within N days/months of opening", in days
+    "interval_days": number|null,         // for things replaced regularly (filters, brush heads)
+    "location": string|null,
+    "raw_dates": [string],                // every date exactly as printed or said
+    "confidence": "high"|"medium"|"low"
+  } ],
+  "update": [ {             // changes to items that already exist (use their id from the list below)
+    "id": string,
+    "opened_on"?: "YYYY-MM-DD", "printed_date"?: "YYYY-MM-DD", "quantity"?: number, "running_out"?: boolean,
+    "after_opening_days"?: number, "location"?: string, "notes"?: string
+  } ]
+}
+
+Rules for dates:
+- Korean labels: 소비기한 = "expiration"; 유통기한 = "sellBy"; 품질유지기한 or "~까지" = "bestBefore"; 제조/제조일자 = manufactured_on.
+- If two dates are printed one above the other without labels, the earlier one is the manufacturing date and the later one is the deadline.
+- If a printed date has no year, use the nearest year that makes sense: deadlines are today or later, manufacturing dates are today or earlier.
+- Ignore times and lot codes printed next to a date (e.g. "07.25. 01:00 F3" means 25 July).
+- "개봉 후 6개월" = 180 days. Relative words like 어제/오늘/다음 주 are relative to today.
+- Never invent a date. If you cannot read it, use null, set confidence to "low" and ask in "question".
+- An item with no date at all uses date_type "none".
+
+Rules for changes:
+- If the user talks about something already in the list (opened it, used some, running low), put it in "update" with that item's id instead of adding it again.
+- If you are asked a question about the items, answer in "reply" and leave "add" and "update" empty.
+- If the photo or text has nothing to record, leave "add" and "update" empty and say so in "reply".
+
+Existing categories: ${categories.length ? categories.join(', ') : '(none yet)'}
+Items at home (JSON): ${JSON.stringify(items)}`;
+}
+
+export function buildMessages(req) {
+  const messages = [{ role: 'system', content: systemPrompt(req) }];
+  for (const m of req.history) messages.push({ role: m.role, content: m.text });
+  if (req.type === 'image') {
+    const ask = req.text || (req.lang === 'ko' ? '이 사진 속 물품을 기록해 줘.' : 'Please record the item in this photo.');
+    messages.push({ role: 'user', content: [{ type: 'text', text: ask }, { type: 'image_url', image_url: { url: req.image } }] });
+  } else {
+    messages.push({ role: 'user', content: req.text });
+  }
+  return messages;
+}
+
+// ---------- calling the model ----------
+
+/** env: { AI_API_KEY, AI_BASE_URL, AI_MODEL, AI_AUTH_HEADER }. Returns the model's text. */
+export async function callModel(env, messages, fetchFn = fetch) {
+  const missing = ['AI_API_KEY', 'AI_BASE_URL', 'AI_MODEL'].filter((k) => !env[k]);
+  if (missing.length) throw new Error('Server is missing settings: ' + missing.join(', '));
+  const header = (env.AI_AUTH_HEADER || 'Authorization').trim();
+  const auth = header.toLowerCase() === 'authorization' ? { Authorization: `Bearer ${env.AI_API_KEY}` } : { [header]: env.AI_API_KEY };
+  // No temperature: some models behind the same gateway refuse values below 1.
+  const res = await fetchFn(env.AI_BASE_URL.replace(/\/+$/, '') + '/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...auth },
+    body: JSON.stringify({ model: env.AI_MODEL, messages, stream: false }),
+  });
+  const raw = await res.text();
+  if (!res.ok) throw Object.assign(new Error(`AI service answered ${res.status}: ${raw.slice(0, 300)}`), { status: 502 });
+  let data;
+  try { data = JSON.parse(raw); } catch { throw Object.assign(new Error('AI service did not return JSON'), { status: 502 }); }
+  const content = data?.choices?.[0]?.message?.content;
+  const text = Array.isArray(content) ? content.map((p) => p?.text || '').join('') : content;
+  if (typeof text !== 'string' || !text.trim()) throw Object.assign(new Error('AI service returned an empty answer'), { status: 502 });
+  return text;
+}
+
+// ---------- checking the model's answer ----------
+
+/** Finds the JSON object in the model's text (it sometimes adds a code fence or a sentence). */
+export function extractJson(text) {
+  const s = String(text).replace(/```(?:json)?/gi, '');
+  const start = s.indexOf('{');
+  if (start < 0) return null;
+  let depth = 0, inStr = false, esc = false;
+  for (let i = start; i < s.length; i++) {
+    const c = s[i];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) { try { return JSON.parse(s.slice(start, i + 1)); } catch { return null; } }
+  }
+  return null;
+}
+
+/** Turns the model's text into { reply, question, add, update }, keeping only valid fields. */
+export function normalize(text, req) {
+  const obj = extractJson(text);
+  if (!obj) return { reply: String(text).trim().slice(0, 1000), question: null, add: [], update: [] };
+  const known = new Set(req.items.map((i) => i.id));
+  const add = (Array.isArray(obj.add) ? obj.add : []).map((x) => cleanItem(x, req.today)).filter(Boolean).slice(0, 30);
+  const update = (Array.isArray(obj.update) ? obj.update : []).filter((u) => u && known.has(u.id)).map((u) => {
+    const set = cleanFields(u, req.today);
+    return Object.keys(set).length ? { id: u.id, set } : null;
+  }).filter(Boolean);
+  return { reply: str(obj.reply, 1000) || '', question: str(obj.question, 300) || null, add, update };
+}
+
+function cleanItem(x, today) {
+  if (!x || typeof x !== 'object') return null;
+  const name = str(x.name, 120);
+  if (!name) return null;
+  const f = cleanFields(x, today);
+  const item = { name, quantity: 1, unit: '', date_type: 'none', ...f };
+  if (!('date_type' in f)) item.date_type = item.printed_date ? 'expiration' : 'none';
+  if (item.date_type !== 'none' && item.date_type !== 'replaceBy' && !item.printed_date && !item.after_opening_days) item.date_type = 'none';
+  item.category = str(x.category, 60) || null;
+  item.confidence = ['high', 'medium', 'low'].includes(x.confidence) ? x.confidence : 'medium';
+  item.raw_dates = (Array.isArray(x.raw_dates) ? x.raw_dates : []).map((d) => str(d, 40)).filter(Boolean).slice(0, 6);
+  return item;
+}
+
+function cleanFields(x, today) {
+  const out = {};
+  for (const k of UPDATE_FIELDS) {
+    if (!(k in x) || x[k] === null || x[k] === undefined) continue;
+    const v = x[k];
+    if (k === 'name') { const s = str(v, 120); if (s) out.name = s; }
+    else if (k === 'unit') out.unit = str(v, 20);
+    else if (k === 'location') out.location = str(v, 80);
+    else if (k === 'notes') out.notes = str(v, 1000);
+    else if (k === 'quantity') { const n = Number(v); if (Number.isFinite(n) && n >= 0 && n < 1e7) out.quantity = Math.round(n * 100) / 100; }
+    else if (k === 'date_type') { if (DATE_TYPES.includes(v)) out.date_type = v; }
+    else if (k === 'after_opening_days' || k === 'interval_days') { const n = Math.round(Number(v)); if (n >= 1 && n <= 3650) out[k] = n; }
+    else if (k === 'running_out') { if (typeof v === 'boolean') out.running_out = v; }
+    else if (isDate(v)) {
+      if ((k === 'opened_on' || k === 'manufactured_on') && v > today) continue; // cannot be in the future
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+// ---------- small helpers ----------
+
+export function isDate(v) {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const [y, m, d] = v.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return y >= 1990 && y <= 2099 && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined && o[k] !== null && o[k] !== '').map((k) => [k, o[k]]));
+
+/** The whole job: request in, checked result out. */
+export async function handle(body, env, fetchFn = fetch) {
+  const req = readRequest(body);
+  if (req.error) throw Object.assign(new Error(req.error), { status: 400 });
+  const text = await callModel(env, buildMessages(req), fetchFn);
+  return normalize(text, req);
+}

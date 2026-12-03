@@ -1,9 +1,23 @@
 // One small data interface with two back ends:
 //   - Supabase (the real one);
 //   - an in-memory mock, used with ?mock in the address for local tests.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, ASSISTANT_URL } from './config.js';
 
 const TABLES = ['items', 'categories', 'reminder_rules', 'shopping_entries', 'activity_log'];
+
+// The AI assistant: one POST with a photo or a text and some context; the answer is
+// { reply, question, add: [items], update: [{ id, set }] }, already checked on the server.
+async function callAssistant(payload, headers = {}) {
+  let res;
+  try {
+    res = await fetch(ASSISTANT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(payload) });
+  } catch {
+    throw Object.assign(new Error('assistant unreachable'), { code: 'ai_unreachable' });
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || `assistant answered ${res.status}`), { code: res.status === 404 ? 'ai_missing' : 'ai_error' });
+  return data;
+}
 
 export async function createApi() {
   return new URLSearchParams(location.search).has('mock') ? mockApi() : supabaseApi();
@@ -28,6 +42,10 @@ async function supabaseApi() {
     async remove(table, id) { ok(await sb.from(table).delete().eq('id', id)); },
     async settings(userId) { return ok(await sb.from('user_settings').select('*').eq('user_id', userId).maybeSingle()); },
     async saveSettings(userId, patch) { return ok(await sb.from('user_settings').upsert({ user_id: userId, ...patch }).select().single()); },
+    async assistant(payload) {
+      const token = (await sb.auth.getSession()).data.session?.access_token;
+      return callAssistant(payload, { apikey: SUPABASE_KEY, ...(token ? { Authorization: `Bearer ${token}` } : {}) });
+    },
   };
 }
 
@@ -71,5 +89,7 @@ function mockApi() {
     },
     async settings() { return settings; },
     async saveSettings(userId, patch) { settings = { user_id: userId, ...(settings || {}), ...patch }; return settings; },
+    // Only the data is pretend in ?mock mode; the assistant is the real one.
+    async assistant(payload) { return callAssistant(payload); },
   };
 }

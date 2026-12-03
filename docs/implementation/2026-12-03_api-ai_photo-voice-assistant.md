@@ -1,0 +1,48 @@
+---
+title: 도우미를 데모에서 실제 AI로 교체 (사진·음성·글)
+date: 2026-12-03
+author: 확인 필요
+area: api-ai
+type: implementation
+status: draft
+summary_en: Replaced the scripted assistant demo with real AI calls for photo, voice and text input, keeping the existing screen.
+related: [docs/api/assistant.md, docs/tests/2026-12-03_api-ai_assistant-checklist.md]
+---
+
+# 도우미를 데모에서 실제 AI로 교체
+
+**화면 구조는 그대로** 두고(사용자 요청), 버튼이 하는 일만 바꿨다. 예전엔 카메라·마이크가 미리 만든 예시 2개를 재생했고 입력창은 막혀 있었다.
+
+## 흐름
+```
+📷 사진 ─ 브라우저에서 1600px JPEG로 축소 ─┐
+🎤 음성 ─ Web Speech API → 글 ─────────────┼─▶ api.assistant() ─▶ 도우미 서버 ─▶ AI
+⌨ 글   ─────────────────────────────────────┘                        │
+         ◀── { reply, question, add[], update[] } (서버에서 검증) ◀───┘
+앱: add 저장(카테고리 없으면 생성) + update 적용 → 말풍선 [보기] [되돌리기]
+```
+
+## 건드린 파일
+| 파일 | 변경 |
+|---|---|
+| `supabase/functions/assistant/logic.js` | 새 파일. 요청 검사, 프롬프트(한국 날짜 표기 규칙 포함), OpenAI 호환 호출, 응답 JSON 추출·검증 |
+| `supabase/functions/assistant/index.ts` | 새 파일. HTTP(CORS, 오류 응답). 로컬은 `PORT` 가 있으면 127.0.0.1에서 실행 |
+| `.env.example` / `.gitignore` | 새 견본 / `!.env.example`, `Thumbs.db` 추가 (`.env` 는 원래 무시 중) |
+| `app/js/config.js` | `ASSISTANT_URL`: localhost면 `http://localhost:8787`, 배포 사이트면 Supabase 함수 주소 |
+| `app/js/api.js` | `assistant(payload)` 추가. Supabase 모드는 로그인 토큰을 붙이고, `?mock` 모드도 AI는 진짜로 호출 |
+| `app/js/app.js` | 데모 코드(`DEMO`, `demoPhoto/Voice/Reply`) 삭제 → `askAI`, `aiOp`(저장+되돌리기), `shrinkImage`, `toggleVoice`. 입력창 활성화 |
+| `app/js/i18n.js` | `demo*` 문구 삭제, 도우미 문구 추가(한/영) |
+| `app/styles.css` | 듣는 중일 때 마이크 버튼 강조(`.composer .round.on`) 한 줄 |
+| `app/sw.js` | 캐시 버전 v6 → v7 (새 코드가 바로 쓰이도록) |
+
+## 동작 상세
+- **자동 저장 + 되돌리기**: AI가 준 `add` 는 바로 저장. 되돌리기는 추가한 물품 삭제 + 바꾼 필드를 이전 값으로 복원. 신뢰도 `low` 인데 날짜가 있으면 `estimated=true`.
+- **되묻기**: 날짜를 못 읽으면 `question` 이 같은 말풍선에 붙는다. 사용자가 글/음성으로 답하면 대화 기록(최근 8개)과 함께 다시 보내서 기존 물품을 `update` 한다.
+- **기존 물품 수정**: 최근 물품 60개(id, 이름, 날짜)를 함께 보내 "안약 어제 열었어" 같은 말을 처리. 서버가 보낸 id 외에는 수정 불가.
+- **음성**: `SpeechRecognition`(Chrome·Edge·Safari). 듣는 동안 입력창에 중간 결과 표시, 끝나면 자동 전송. 미지원 브라우저는 안내 토스트.
+- **오류**: 서버 꺼짐(로컬) / 배포 안 됨(404) / AI 오류(502, 원인 문구 포함)를 채팅 말풍선으로 안내. 되돌리기 없음.
+
+## 확인 방법
+- `node --test tests/assistant_logic.test.mjs` : 서버 로직 12개
+- `python3 tests/e2e.py` : 앱 전체 80개 (AI 서버 자리는 테스트가 대신 응답)
+- 실제 POSTECH 호출은 키가 있는 사용자 PC에서: `docs/tests/2026-12-03_api-ai_assistant-checklist.md`

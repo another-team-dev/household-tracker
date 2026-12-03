@@ -6,3 +6,5 @@ node_modules/
 supabase/.temp/
 dist/
 .DS_Store
+!.env.example
+Thumbs.db
