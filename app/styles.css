@@ -343,6 +343,7 @@ html[lang="ko"] .join-copy { word-break: keep-all; overflow-wrap: anywhere; }
 .bub { max-width: min(89%, 432px); padding: 12px 15px; line-height: 1.52; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
 .bub.me { align-self: flex-end; background: var(--acc); color: #fff; border-radius: 17px 17px 5px 17px; }
 .bub.bot { align-self: flex-start; background: var(--soft); border-radius: 17px 17px 17px 5px; }
+.chat-photo { display: block; width: 112px; max-width: 100%; height: auto; align-self: flex-start; border-radius: 10px; background: var(--tint); }
 .bub.typing { color: var(--grey); letter-spacing: 3px; }
 .attach { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; background: #ffffff26; border-radius: 8px; padding: 5px 8px; align-self: flex-start; }
 .attach .ic { width: 16px; height: 16px; }

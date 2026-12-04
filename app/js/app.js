@@ -623,7 +623,11 @@ async function ensureCat(key) {
 }
 function vAssistant() {
   const bubble = (m) => {
-    if (m.role === 'user') return `<div class="bub me">${m.photo ? `<span class="attach">${icon('camera')}${t('demoPhotoTag')}</span>` : ''}${m.voice ? `<span class="attach">${icon('mic')}${t('demoVoiceTag')}</span>` : ''}${esc(m.text)}</div>`;
+    if (m.role === 'user') {
+      const photo = m.photo ? `<img class="chat-photo" src="${esc(m.photo)}" width="427" height="760" alt="${esc(t('demoPhotoTag'))}">` : '';
+      const voice = m.voice ? `<span class="attach">${icon('mic')}${t('demoVoiceTag')}</span>` : '';
+      return `<div class="bub me">${photo}${voice}<span>${esc(m.text)}</span></div>`;
+    }
     const op = chatOps[m.id];
     const replies = m.replies && !m.answered ? `<div class="chips wrap">${m.replies.map((k) => `<button class="chip big" data-act="demoReply" data-id="${m.id}" data-key="${k}">${t(k)}</button>`).join('')}</div>` : '';
     const acts = (m.items || []).filter(item).map((id) => `<a class="link" href="#/item/${id}">${esc(t('viewItem', { name: item(id).name }))}</a>`).join('')
@@ -875,7 +879,7 @@ const A = {
     S.scope = v === 'ask' ? null : v; render();
     await api.saveSettings(S.user.id, { template_scope: S.scope });
   }),
-  demoPhoto: () => run(async () => { if (S.typing || S.chat.some((m) => m.replies && !m.answered)) return; say('user', t('demoPhotoUser'), { photo: true }); await botSay(t('demoPhotoQ', { m: fmtDate(addDays(today(), -12)), e: fmtDate(addDays(today(), 1)) }), { replies: ['demoAns2', 'demoAnsNo'] }); }),
+  demoPhoto: () => run(async () => { if (S.typing || S.chat.some((m) => m.replies && !m.answered)) return; say('user', t('demoPhotoUser'), { photo: './assets/seoul-milk-demo.jpg' }); await botSay(t('demoPhotoQ', { m: fmtDate(addDays(today(), -12)), e: fmtDate(addDays(today(), 1)) }), { replies: ['demoAns2', 'demoAnsNo'] }); }),
   demoReply: (d) => run(async () => {
     const m = S.chat.find((x) => x.id === Number(d.id));
     if (!m || m.answered || !m.replies?.includes(d.key)) return;
