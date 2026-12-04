@@ -124,7 +124,6 @@ h2 { font-size: 19px; line-height: 1.35; font-weight: 700; letter-spacing: -.025
 .chip.dashed { color: var(--acc-t); }
 .val { color: var(--grey); font-size: 13px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ic.chev { width: 18px; height: 18px; color: var(--subtle); }
-.language-row { flex-wrap: wrap; }
 .seg { display: inline-flex; background: var(--soft); border-radius: 12px; padding: 3px; gap: 2px; flex: none; }
 .seg button { min-height: 38px; padding: 0 12px; border-radius: 9px; font-size: 14px; font-weight: 650; color: var(--grey); }
 .seg button.on { background: var(--surface); color: var(--acc-t); box-shadow: 0 1px 3px #191f2814; }
@@ -355,7 +354,28 @@ html[lang="ko"] .join-copy { word-break: keep-all; overflow-wrap: anywhere; }
 .composer input { min-height: 44px; font-size: 15px; }
 .composer .send { background: var(--acc); color: #fff; }
 #chat-end { height: 1px; scroll-margin-bottom: calc(var(--nav-height) + var(--composer-height) + 10px); }
-.home-id { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; letter-spacing: .03em; margin: 3px 0; user-select: all; overflow-wrap: anywhere; }
+/* Settings keeps descriptions below the title and actions at the trailing edge. */
+.settings-page { gap: 24px; }
+.settings-page .page-heading .sub { overflow-wrap: anywhere; }
+.settings-group h2 { color: var(--grey); font-size: 13px; letter-spacing: 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.settings-group .row { min-height: 56px; padding-block: 11px; }
+.settings-group .row-m { margin-top: 3px; }
+.settings-group .val { min-width: 1.4em; text-align: end; }
+.settings-group :is(a, button).row:focus-visible { outline-offset: -2px; border-radius: 9px; }
+.settings-group .language-row { flex-wrap: wrap; gap: 8px 12px; }
+.settings-group .language-row .grow { flex: 1 0 max-content; }
+.settings-group .home-id-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+.home-id-row > .row-m { grid-column: 1 / -1; margin: 0; }
+.home-id { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; letter-spacing: .03em; margin-top: 3px; user-select: all; overflow-wrap: anywhere; }
+.settings-footer { border-top: 1px solid var(--line); }
+.settings-footer p { padding-top: 10px; text-align: center; }
+
+.settings-switch { display: inline-flex; align-items: center; flex: none; min-width: 44px; min-height: 44px; }
+.settings-switch > span { width: 44px; height: 26px; padding: 3px; border-radius: 99px; background: var(--subtle); }
+.settings-switch > span::after { content: ""; display: block; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); }
+.settings-switch[aria-checked="true"] > span { background: var(--acc); }
+.settings-switch[aria-checked="true"] > span::after { margin-inline-start: auto; }
+
 
 .shop-row { gap: 6px; }
 .shop-check, .shop-actions { display: flex; align-items: center; }

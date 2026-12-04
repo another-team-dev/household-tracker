@@ -293,8 +293,19 @@ const ICONS = {
 // The back button always says "Back" and goes to the screen you came from.
 const top = (_label, right = '') => `<div class="top"><button class="link backlink" data-act="back">${icon('back')}${t('back')}</button>${right}</div>`;
 const h1 = (title, sub = '') => `<div class="page-heading"><h1>${esc(title)}</h1>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}</div>`;
-// A settings row: name, optional description, current value in grey, and › to show it can be tapped.
-const setRow = ({ href = '', act = '', title, sub = '', value = '' }) => { const inner = `<span class="grow"><span class="row-t">${esc(title)}</span>${sub ? `<span class="row-m">${esc(sub)}</span>` : ''}</span>${value !== '' ? `<span class="val">${esc(value)}</span>` : ''}${icon('chev', 'chev')}`; return href ? `<a class="row" href="${href}">${inner}</a>` : `<button class="row" data-act="${act}">${inner}</button>`; };
+function setRow({ href = '', act = '', title, sub = '', value = '', control = '', code = '', className = '' }) {
+  const tag = href ? 'a' : act ? 'button' : 'div';
+  const attrs = href ? `href="${esc(href)}"` : act ? `type="button" data-act="${esc(act)}"` : '';
+  const description = sub ? `<span class="row-m">${esc(sub)}</span>` : '';
+  return `<${tag} class="row ${className}" ${attrs}>
+    <span class="grow"><span class="row-t">${esc(title)}</span>
+      ${code ? `<code class="home-id" data-testid="home-id">${esc(code)}</code>` : ''}
+      ${code ? '' : description}</span>
+    ${value !== '' ? `<span class="val">${esc(value)}</span>` : ''}
+    ${href || act ? icon('chev', 'chev') : control}
+    ${code ? description : ''}
+  </${tag}>`;
+}
 // A switch between a few options, all visible; the active one is highlighted.
 const seg = (label, act, options, current) => `<div class="seg" role="radiogroup" aria-label="${esc(label)}">${options.map(([v, text, lang]) => `<button role="radio" aria-checked="${v === current}" class="${v === current ? 'on' : ''}" data-act="${act}" data-v="${v}" ${lang ? `lang="${lang}"` : ''}>${esc(text)}</button>`).join('')}</div>`;
 const langSwitch = () => seg(t('language'), 'setLang', [['en', 'English', 'en'], ['ko', '한국어', 'ko'], ['ru', 'Русский', 'ru']], getLang());
@@ -654,21 +665,41 @@ const DEMO = {
 
 function pushSettings() {
   const state = MOCK_MODE ? 'mock' : pushState();
-  const button = state === 'available'
-    ? `<button class="btn line" data-act="togglePush">${t(S.pushOn ? 'pushOff' : 'pushOn')}</button>` : '';
-  return `<section class="card pad"><h2>${t('pushTitle')}</h2><p class="sub">${t('push_' + state)}</p>${button}</section>`;
+  const control = state === 'available'
+    ? `<button type="button" class="settings-switch" role="switch" aria-label="${t('pushTitle')}" aria-checked="${Boolean(S.pushOn)}" data-act="togglePush"><span></span></button>` : '';
+  return setRow({ title: t('pushTitle'), sub: t('push_' + state), control });
 }
 
 function vMore() {
-  const guest = S.user?.is_anonymous, sec = (title) => `<p class="sec">${esc(title)}</p>`;
-  return `<main class="page">${top(t('back'))}${h1(t('settings'), `${S.hh.name} · ${guest ? t('guestMode') : t('signedIn')}`)}
-    ${sec(t('secLists'))}${card(setRow({ href: '#/shopping', title: t('shoppingList'), value: t('nToBuy', { n: S.shop.filter((x) => !x.checked).length }) }) + setRow({ href: '#/archive', title: t('archive'), sub: t('archiveSub'), value: String(S.archive.length) }))}
-    ${sec(t('secReminders'))}${card(setRow({ href: '#/reminders/default', title: t('defaultReminders'), sub: S.rules.filter((x) => !x.item_id).map(ruleSummary).join(' · ') || t('noReminders') }) + setRow({ act: 'scopeSetting', title: t('scopeSetting'), sub: t('scope_' + (S.scope || 'ask')) }))}
-    ${pushSettings()}
-    ${sec(t('secHome'))}${card(setRow({ href: '#/customize', title: t('homeScreen') }) + setRow({ href: '#/categories', title: t('categories'), value: String(S.cats.length) }) + (S.hh.role === 'owner' ? setRow({ act: 'rename', title: t('homeName'), value: S.hh.name }) : `<div class="row"><span class="grow"><span class="row-t">${t('homeName')}</span><span class="row-m">${t('ownerOnlyRename')}</span></span><span class="val">${esc(S.hh.name)}</span></div>`) + `<div class="row"><span class="grow"><span class="row-t">${t('familyCode')}</span><span class="home-id" data-testid="home-id">${esc(S.hh.join_code)}</span><span class="row-m">${t('familyCodeSub')}</span></span><button class="btn line small-btn" data-act="copyCode">${t('copy')}</button></div>`)}
-    ${sec(t('secApp'))}${card(`<div class="row language-row"><span class="row-t">${t('language')}</span>${langSwitch()}</div>` + setRow({ act: 'dateFmt', title: t('dateFormat'), value: fmtDate(today()) }))}
-    ${card(`<button class="row" data-act="signOut"><span class="row-t danger">${t('signOut')}</span></button>`)}
-    <p class="small muted center">${t('version')}</p></main>`;
+  const group = (title, rows) => `<section class="settings-group"><h2>${esc(title)}</h2><div>${rows.join('')}</div></section>`;
+  const status = t(S.user?.is_anonymous ? 'guestMode' : 'signedIn');
+  const pending = S.shop.filter((x) => !x.checked).length;
+  const canRename = S.hh.role === 'owner';
+  return `<main class="page settings-page">${top(t('back'))}${h1(t('settings'), `${S.hh.name} · ${status}`)}
+    ${group(t('secApp'), [
+      setRow({ title: t('language'), control: langSwitch(), className: 'language-row' }),
+      setRow({ act: 'dateFmt', title: t('dateFormat'), sub: fmtDate(today()) }),
+    ])}
+    ${group(t('secReminders'), [
+      setRow({ href: '#/reminders/default', title: t('defaultReminders'), sub: t('defaultRemindersSub') }),
+      setRow({ act: 'scopeSetting', title: t('scopeSetting'), sub: t('scope_' + (S.scope || 'ask')) }),
+      pushSettings(),
+    ])}
+    ${group(t('secHome'), [
+      setRow({ act: canRename ? 'rename' : '', title: t('homeName'), sub: canRename ? S.hh.name : t('ownerOnlyRename') }),
+      setRow({ title: t('familyCode'), code: S.hh.join_code, sub: t('familyCodeSub'), className: 'home-id-row',
+        control: `<button type="button" class="btn line small-btn" data-act="copyCode" aria-label="${t('copyId')}">${t('copy')}</button>` }),
+      setRow({ href: '#/customize', title: t('homeScreen') }),
+      setRow({ href: '#/categories', title: t('categories'), value: String(S.cats.length) }),
+    ])}
+    ${group(t('secLists'), [
+      setRow({ href: '#/shopping', title: t('shoppingList'), sub: t('nToBuy', { n: pending }) }),
+      setRow({ href: '#/archive', title: t('archive'), sub: t('archiveSub'), value: String(S.archive.length) }),
+    ])}
+    <footer class="settings-footer">
+      <button type="button" class="row" data-act="signOut"><span class="row-t danger">${t('signOut')}</span></button>
+      <p class="small muted">${t('version')}</p>
+    </footer></main>`;
 }
 
 function vShopping() {

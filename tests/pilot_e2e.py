@@ -135,7 +135,11 @@ def pilot(page):
     page.locator("#ask-input").fill("Pilot home")
     page.locator('#ask-form [type="submit"]').click()
     expect(page.locator("main")).to_contain_text("Pilot home")
-    code = page.get_by_test_id("home-id").inner_text()
+    home_id = page.get_by_test_id("home-id")
+    code = home_id.inner_text()
+    expect(page.get_by_role("button", name="Copy home ID")).to_be_visible()
+    expect(page.get_by_text("Device notifications are off in the local preview.")).to_be_visible()
+    expect(page.get_by_role("switch", name="Phone notifications")).to_have_count(0)
     page.get_by_role("button", name="Sign out", exact=True).click()
     page.get_by_role("dialog").get_by_role("button", name="Sign out", exact=True).click()
     page.locator("#join-form input").fill(code)
@@ -209,6 +213,13 @@ def layouts(browser):
             page.locator(f'.seg [data-v="{language}"]').click()
             expect(page.locator("html")).to_have_attribute("lang", language)
             expect(page.locator('.seg [aria-checked="true"]')).to_have_attribute("data-v", language)
+            settings = page.locator(".settings-page")
+            expect(settings.locator(".settings-group h2")).to_have_count(4)
+            assert settings.locator(".settings-group").evaluate_all("""(groups) =>
+                groups.every((group) =>
+                    [...group.querySelectorAll('.row')].every((row) => row.scrollWidth <= row.clientWidth + 1)
+                )
+            """), f"{width}-{language} settings row overflow"
             capture(page, f"{width}-{language}-settings")
             go(page, "home", ".stock-summary")
             capture(page, f"{width}-{language}-home")
