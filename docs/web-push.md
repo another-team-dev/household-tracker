@@ -27,10 +27,9 @@ $job$);
 ```
 
 5. Set the matching public key in `app/js/config.js`. On Chrome/Android and on an iPhone/iPad
-   with the web app added to the Home Screen, open More → Phone notifications and enable them.
-   Schedule a near-term fixed item reminder and close the app. Verify one notification
-   per occurrence and tap it to open the item. Builds with a shopping reminder editor
-   can also verify the shopping-list notification.
+   with the web app added to the Home Screen, open Settings → Phone notifications and turn on the switch.
+   Schedule a near-term fixed reminder and a purchase reminder. Close the app, verify one
+   notification per occurrence, and tap them to check the item or shopping list opens.
    Confirm that archive, snooze, purchase completion, and unsubscribing suppress future notices.
 
 The worker uses household-local times for the first occurrence. Repeat offsets are elapsed
