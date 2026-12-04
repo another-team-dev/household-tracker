@@ -126,6 +126,9 @@ const TEXT = {
   skip: ['Skip', '건너뛰기'],
   uncheckToEdit: ['Uncheck a purchase before editing it.', '구매 완료를 해제하면 항목을 수정할 수 있어요.'],
   editShoppingEntry: ['Edit shopping item', '장보기 항목 수정'],
+  shopQuantityMinus: ['Decrease quantity for {name}', '{name} 수량 줄이기'],
+  shopQuantityPlus: ['Increase quantity for {name}', '{name} 수량 늘리기'],
+  shopQuantityConflict: ['The shopping list changed. Try adjusting the quantity again.', '장보기 목록이 바뀌었어요. 수량을 다시 조절해 주세요.'],
   shopDecimalLimit: ['Use up to two decimal places.', '소수점 아래 두 자리까지 입력해 주세요.'],
   shoppingSub: ['Ticking an entry adds it to your stock', '체크하면 재고에 더해져요'], addToBuy: ['Add something to buy', '살 것 추가'], bought: ['Bought', '구매 완료'],
 };

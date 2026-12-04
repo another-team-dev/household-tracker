@@ -26,6 +26,9 @@ const diff = (a, b) => Math.round((parse(a) - parse(b)) / 864e5);
 const num = (v) => Number(v);
 const normalizeName = (name) => name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 const shoppingLink = (entry, source) => source && normalizeName(entry.name) === normalizeName(source.name) && entry.unit === (source.unit || '') ? source.id : null;
+const pendingShopChanges = new Set();
+const nextShopQuantity = (quantity, step) => Math.round((num(quantity) + step) * 100) / 100;
+const validShopStep = (quantity) => quantity > 0 && quantity <= 99999;
 const qty = (i) => (i.unit ? `${num(i.quantity)} ${i.unit}` : `×${num(i.quantity)}`);
 const cat = (id) => S.cats.find((c) => c.id === id);
 const catName = (id) => cat(id)?.name ?? t('uncategorized');
@@ -283,7 +286,7 @@ async function archiveItem(i, message, reason, kind, amount) {
 // ---------- views ----------
 const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 const ICONS = {
-  back: 'm14 5-7 7 7 7', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M6 18 18 6', search: 'M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
+  back: 'm14 5-7 7 7 7', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', close: 'M6 6l12 12M6 18 18 6', search: 'M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
   settings: 'M9.6 3h4.8l.5 2.3 1.4.8 2.3-.7 2.4 4.2-1.8 1.6v1.6l1.8 1.6-2.4 4.2-2.3-.7-1.4.8-.5 2.3H9.6l-.5-2.3-1.4-.8-2.3.7L3 14.4l1.8-1.6v-1.6L3 9.6l2.4-4.2 2.3.7 1.4-.8L9.6 3ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4', spark: 'm12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z', camera: 'M4 6h4l2-3h4l2 3h4v14H4ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z', mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3', send: 'm5 12 7-7 7 7M12 5v15',
   boxes: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   box: 'M4 7l8-4 8 4-8 4-8-4Zm0 0v10l8 4 8-4V7M12 11v10M8 5l8 4',
@@ -309,7 +312,7 @@ function setRow({ href = '', act = '', title, sub = '', value = '', control = ''
 // A switch between a few options, all visible; the active one is highlighted.
 const seg = (label, act, options, current) => `<div class="seg" role="radiogroup" aria-label="${esc(label)}">${options.map(([v, text, lang]) => `<button role="radio" aria-checked="${v === current}" class="${v === current ? 'on' : ''}" data-act="${act}" data-v="${v}" ${lang ? `lang="${lang}"` : ''}>${esc(text)}</button>`).join('')}</div>`;
 const langSwitch = () => seg(t('language'), 'setLang', [['en', 'English', 'en'], ['ko', '한국어', 'ko'], ['ru', 'Русский', 'ru']], getLang());
-const binBtn = (act, id, label) => `<button type="button" class="round flat" data-act="${act}" data-id="${id}" aria-label="${esc(label)}">${icon('bin')}</button>`;
+const binBtn = (act, id, label, disabled = false) => `<button type="button" class="round flat" data-act="${act}" data-id="${id}" aria-label="${esc(label)}" ${disabled ? 'disabled' : ''}>${icon('bin')}</button>`;
 const itemRow = (i, withCat = true) => `<a class="row item-row" href="#/item/${i.id}"><span class="row-icon">${icon('box')}</span><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i, withCat)}</span></span>${pill(i)}</a>`;
 const card = (inner) => `<div class="card">${inner}</div>`;
 const empty = (text, symbol = '') => `<p class="empty">${symbol ? `<span class="empty-icon">${icon(symbol)}</span>` : ''}<span>${esc(text)}</span></p>`;
@@ -722,12 +725,34 @@ function vMore() {
     </footer></main>`;
 }
 
+function lockShoppingRow(id, element) {
+  pendingShopChanges.add(id);
+  element.setAttribute('aria-busy', 'true');
+  element.querySelectorAll('button, input').forEach((control) => { control.disabled = true; });
+}
+
+function shoppingRow(x) {
+  const pending = pendingShopChanges.has(x.id);
+  const quantityId = `shop-quantity-${x.id}`;
+  const stepButton = (step, label, symbol) => `<button class="round flat" type="button" data-act="stepShop" data-id="${x.id}" data-d="${step}"
+    aria-label="${esc(t(label, { name: x.name }))}" aria-describedby="${quantityId}" ${pending || !validShopStep(nextShopQuantity(x.quantity, step)) ? 'disabled' : ''}>${icon(symbol)}</button>`;
+  const edit = x.checked ? '' : `<span class="shop-stepper">${stepButton(-1, 'shopQuantityMinus', 'minus')}${stepButton(1, 'shopQuantityPlus', 'plus')}</span>
+    <button class="round flat" type="button" data-act="editShop" data-id="${x.id}" aria-label="${esc(t('edit') + ' ' + x.name)}" ${pending ? 'disabled' : ''}>${icon('pencil')}</button>`;
+  return `<div class="row shop-row" data-shop-row="${x.id}" aria-busy="${pending}">
+    <label class="shop-check grow"><input type="checkbox" class="sw" data-shop="${x.id}" ${x.checked ? 'checked' : ''} ${pending ? 'disabled' : ''}>
+      <span class="grow ${x.checked ? 'done' : ''}"><span class="row-t">${esc(x.name)}</span>
+        <span class="row-m" id="${quantityId}">${esc(qty(x))}</span>
+        ${!x.checked && x.purchase_remind_at ? `<span class="row-m">${esc(t('purchaseReminderAt', { d: fmtDateTime(x.purchase_remind_at) }))}</span>` : ''}</span>
+    </label>
+    <span class="shop-actions">${edit}${binBtn('delShop', x.id, t('delete') + ' ' + x.name, pending)}</span>
+  </div>`;
+}
+
 function vShopping() {
-  const row = (x) => `<div class="row shop-row"><label class="shop-check grow"><input type="checkbox" class="sw" data-shop="${x.id}" ${x.checked ? 'checked' : ''}><span class="grow ${x.checked ? 'done' : ''}"><span class="row-t">${esc(x.name)}</span><span class="row-m">${esc(qty(x))}</span>${!x.checked && x.purchase_remind_at ? `<span class="row-m">${esc(t('purchaseReminderAt', { d: fmtDateTime(x.purchase_remind_at) }))}</span>` : ''}</span></label><span class="shop-actions">${x.checked ? '' : `<button class="round flat" type="button" data-act="editShop" data-id="${x.id}" aria-label="${esc(t('edit') + ' ' + x.name)}">${icon('pencil')}</button>`}${binBtn('delShop', x.id, t('delete') + ' ' + x.name)}</span></div>`;
   const open = S.shop.filter((x) => !x.checked), done = S.shop.filter((x) => x.checked);
   return `<main class="page">${top(t('back'), `<a class="link" href="#/items/all">${icon('boxes')}${t('allItems')}</a>`)}${h1(t('shoppingList'), t('shoppingSub'))}
     <form id="shop-form" class="inline" novalidate><div class="fl-wrap grow">${floating('name', t('addToBuy'), 'maxlength="120"')}</div><button class="btn pri">${t('add')}</button></form>
-    ${open.length ? card(open.map(row).join('')) : empty(t('nothingToBuy'))}${done.length ? `<div class="page-heading"><h2>${t('bought')}</h2><p class="small muted">${t('uncheckToEdit')}</p></div>${card(done.map(row).join(''))}` : ''}</main>`;
+    ${open.length ? card(open.map(shoppingRow).join('')) : empty(t('nothingToBuy'))}${done.length ? `<div class="page-heading"><h2>${t('bought')}</h2><p class="small muted">${t('uncheckToEdit')}</p></div>${card(done.map(shoppingRow).join(''))}` : ''}</main>`;
 }
 
 function vArchive() {
@@ -940,6 +965,42 @@ const A = {
   addRule: (d) => run(async () => { await saveOpenRule(); await settleTemplate(); await ownRule(null); const row = await api.insert('reminder_rules', { household_id: S.hh.id, item_id: d.id === 'default' ? null : d.id, anchor: 'due', offset_amount: 1, offset_unit: 'days', at_time: '09:00' }); await load('rules'); S.openRule = row.id; render(); }),
   delRule: (d) => run(async () => { d = { id: await ownRule(d.id) }; const { created_at, updated_at, ...row } = S.rules.find((x) => x.id === d.id); await api.remove('reminder_rules', d.id); S.openRule = null; await load('rules'); render(); toast(t('reminderDeleted'), async () => { await api.insert('reminder_rules', row); await load('rules'); render(); toast(t('undone')); }); }),
   useDefaults: (d) => run(async () => { const mine = S.rules.filter((r) => r.item_id === d.id).map(({ created_at, updated_at, ...x }) => x); for (const x of mine) await api.remove('reminder_rules', x.id); S.openRule = null; await load('rules'); render(); toast(t('backToDefaultsDone'), async () => { for (const x of mine) await api.insert('reminder_rules', x); await load('rules'); render(); toast(t('undone')); }); }),
+  stepShop: (d, button) => run(async () => {
+    const row = S.shop.find((x) => x.id === d.id && !x.checked);
+    if (!row || pendingShopChanges.has(d.id)) return;
+    const step = Number(d.d);
+    if (step !== -1 && step !== 1) return;
+    const quantity = nextShopQuantity(row.quantity, step);
+    if (!validShopStep(quantity)) return;
+
+    const selector = `[data-shop-row="${CSS.escape(row.id)}"]`;
+    const element = button.closest('.shop-row');
+    const restoreFocus = button === document.activeElement;
+    lockShoppingRow(row.id, element);
+    let changedElsewhere = false;
+    try {
+      const saved = await api.updatePendingShopping(row.id, { quantity }, row.quantity);
+      if (saved) S.shop = S.shop.map((x) => x.id === row.id ? saved : x);
+      else {
+        await load('shop');
+        changedElsewhere = true;
+        toast(t('shopQuantityConflict'));
+      }
+    } finally {
+      pendingShopChanges.delete(row.id);
+      if (changedElsewhere && route().name === 'shopping') render();
+      else {
+        const current = $(selector);
+        const latest = S.shop.find((x) => x.id === row.id);
+        if (current && latest) current.outerHTML = shoppingRow(latest);
+      }
+      if (restoreFocus && document.activeElement === document.body) {
+        const controls = $(selector);
+        const same = controls?.querySelector(`[data-act="stepShop"][data-d="${step}"]:not(:disabled)`);
+        (same || controls?.querySelector('[data-act="stepShop"]:not(:disabled)'))?.focus({ preventScroll: true });
+      }
+    }
+  }),
   editShop: (d) => run(async () => {
     const row = S.shop.find((x) => x.id === d.id && !x.checked);
     if (!row) return;
@@ -1104,7 +1165,13 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target;
-  if (el.dataset.shop) run(() => toggleShop(el.dataset.shop, el.checked));
+  if (el.dataset.shop) run(async () => {
+    const id = el.dataset.shop;
+    if (pendingShopChanges.has(id)) return;
+    lockShoppingRow(id, el.closest('.shop-row'));
+    try { await toggleShop(id, el.checked); }
+    finally { pendingShopChanges.delete(id); render(); }
+  });
   if (el.closest('form.rule')) run(async () => { try { await saveOpenRule(); render(); } catch (err) { el.closest('form.rule').querySelector('.error').textContent = err.message; } });
 });
 // Ticking adds exactly the bought quantity to stock; un-ticking takes exactly that back and never leaves an empty item behind.
@@ -1120,7 +1187,7 @@ async function toggleShop(id, checked) {
     else if (i && num(i.quantity) - n <= 0) { await api.update('shopping_entries', id, { checked: false }); await api.update('items', i.id, { archived_at: new Date().toISOString(), archive_reason: 'used' }); }
     else { if (i) await api.update('items', i.id, { quantity: num(i.quantity) - n }); await api.update('shopping_entries', id, { checked: false }); }
   }
-  await load('items', 'shop'); render();
+  await load('items', 'shop');
 }
 document.addEventListener('focusout', (e) => {
   const rule = e.target.dataset?.v;

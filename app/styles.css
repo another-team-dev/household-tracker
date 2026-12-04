@@ -382,6 +382,10 @@ html[lang="ko"] .join-copy { word-break: keep-all; overflow-wrap: anywhere; }
 .shop-check, .shop-actions { display: flex; align-items: center; }
 .shop-check { gap: 11px; min-height: 44px; cursor: pointer; }
 .shop-actions { flex: none; }
+.shop-stepper { display: flex; flex: none; border-radius: 12px; background: var(--soft); }
+.shop-stepper .round { width: 36px; color: var(--acc-t); }
+.shop-stepper .ic { width: 16px; height: 16px; }
+.shop-actions .shop-stepper .round:active { background: var(--tint); }
 .shop-actions .round:active { background: var(--soft); }
 
 .shop-preview-row { min-height: 48px; }
