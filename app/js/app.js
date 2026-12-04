@@ -634,9 +634,12 @@ function vAssistant() {
       + (op && !m.undone ? `<button class="link" data-act="chatUndo" data-id="${m.id}">${t('undo')}</button>` : '')
       + (m.redoOf && !m.redone ? `<button class="link" data-act="chatRedo" data-id="${m.id}">${t('addBack')}</button>` : '');
     const proposal = m.proposed?.length && !m.saved ? `<div class="bub-proposal"><ul>${m.proposed.map((i) => `<li>${esc(i.name)} · ${esc(qty(i))}${i.printed_date ? ' · ' + fmtDate(i.printed_date) : ''}</li>`).join('')}</ul><button class="btn pri small-btn" data-act="saveAssistant" data-id="${m.id}" ${m.saving ? 'disabled' : ''}>${t('saveSuggested')}</button></div>` : '';
-    return `<div class="bub bot">${esc(m.text)}${proposal}${acts ? `<div class="bub-acts">${acts}</div>` : ''}</div>${replies}`;
+    const voiceReview = m.voiceDay && !m.answered ? `<div class="row-btns">
+      <button type="button" class="btn line" data-act="decideDemoVoice" data-id="${m.id}" ${m.saving ? 'disabled' : ''}>${t('skip')}</button>
+      <button type="button" class="btn pri" data-act="decideDemoVoice" data-id="${m.id}" data-save="yes" ${m.saving ? 'disabled' : ''}>${t('demoConfirmSave')}</button></div>` : '';
+    return `<div class="bub bot">${esc(m.text)}${proposal}${voiceReview}${acts ? `<div class="bub-acts">${acts}</div>` : ''}</div>${replies}`;
   };
-  return `<main class="page chat">${top(t('home'), S.chat.length && !S.typing ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
+  return `<main class="page chat">${top(t('home'), S.chat.length && !S.typing && !S.chat.some((m) => m.saving) ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
     ${TEXT_ASSISTANT ? `<p class="small muted">${t(MOCK_MODE ? 'assistantMockNote' : 'assistantLiveNote')}</p>` : ''}
     <p class="notice">${t('demoNote')}</p>
     ${S.chat.length ? '' : `<section class="chat-intro"><p class="sub">${t('demoIntro')}</p><button class="row" data-act="demoPhoto"><span class="row-icon">${icon('camera')}</span><span class="row-t">${t('demoPlayPhoto')}</span>${icon('chev', 'chev')}</button><button class="row" data-act="demoVoice"><span class="row-icon">${icon('mic')}</span><span class="row-t">${t('demoPlayVoice')}</span>${icon('chev', 'chev')}</button><a class="row" href="#/edit/new"><span class="row-icon">${icon('plus')}</span><span class="row-t">${t('addManuallyBtn')}</span>${icon('chev', 'chev')}</a></section>`}
@@ -651,18 +654,31 @@ const DEMO = {
     const m = await botSay(t(opened ? 'demoPhotoDone' : 'demoPhotoDoneClosed', { o: opened && fmtDate(opened), m: fmtDate(mfg), e: fmtDate(exp) }), { items: op.ids });
     chatOps[m.id] = op; drawChat();
   },
-  voice: async () => {
-    const exp = addDays(today(), 7), yesterday = addDays(today(), -1);
+  voice: async (voiceDay) => {
+    const exp = addDays(voiceDay, 7), yesterday = addDays(voiceDay, -1), household_id = S.hh.id;
     const op = { ids: [], prev: null, do: async () => {
       const food = await ensureCat('demoFood');
-      const milk = await api.insert('items', { household_id: S.hh.id, category_id: food.id, name: t('demoMilk'), quantity: 1, unit: t('demoCarton'), date_type: 'expiration', printed_date: exp, opened_on: today() });
-      let drops = S.items.find((i) => /^(eye\s*drops?|안약)$/i.test(i.name.trim()));
-      if (drops) { op.prev = { id: drops.id, opened_on: drops.opened_on }; await api.update('items', drops.id, { opened_on: yesterday }); op.ids = [milk.id]; }
-      else { const aid = await ensureCat('demoFirstAid'); drops = await api.insert('items', { household_id: S.hh.id, category_id: aid.id, name: t('demoEyeDrops'), quantity: 1, unit: t('demoBottle'), date_type: 'none', opened_on: yesterday }); op.prev = null; op.ids = [milk.id, drops.id]; }
-      op.shown = [milk.id, drops.id]; await load('items');
+      const rows = [{ household_id, category_id: food.id, name: t('demoMilk'), quantity: 1, unit: t('demoCarton'), date_type: 'expiration', printed_date: exp, opened_on: voiceDay }];
+      const dropsName = normalizeName(t('demoEyeDrops', {}, 'ru'));
+      const drops = S.items.find((i) =>
+        /^(eye\s*drops?|안약)$/i.test(i.name.trim()) || normalizeName(i.name) === dropsName);
+      if (!drops) {
+        const aid = await ensureCat('demoFirstAid');
+        rows.push({ household_id, category_id: aid.id, name: t('demoEyeDrops'), quantity: 1, unit: t('demoBottle'), date_type: 'none', opened_on: yesterday });
+      }
+      const made = await api.insertItems(rows);
+      op.ids = made.map((i) => i.id);
+      op.prev = null;
+      if (drops) {
+        try { await api.update('items', drops.id, { opened_on: yesterday }); }
+        catch (error) { await api.remove('items', made[0].id); throw error; }
+        op.prev = { id: drops.id, opened_on: drops.opened_on };
+      }
+      op.shown = drops ? [...op.ids, drops.id] : op.ids;
+      await load('items');
     }, undo: async () => { for (const id of op.ids) await api.remove('items', id); if (op.prev) await api.update('items', op.prev.id, { opened_on: op.prev.opened_on }); await load('items'); } };
     await op.do();
-    const m = await botSay(t(op.prev ? 'demoVoiceDoneUpdated' : 'demoVoiceDoneAdded', { e: fmtDate(exp), t: fmtDate(today()), y: fmtDate(yesterday) }), { items: op.shown });
+    const m = await botSay(t(op.prev ? 'demoVoiceDoneUpdated' : 'demoVoiceDoneAdded', { e: fmtDate(exp), t: fmtDate(voiceDay), y: fmtDate(yesterday) }), { items: op.shown });
     chatOps[m.id] = op; drawChat();
   },
 };
@@ -887,8 +903,19 @@ const A = {
     m.answered = true; say('user', t(d.key)); await DEMO.photo(d.key);
   }),
   demoVoice: () => run(async () => {
-    if (S.typing || !(await ask({ title: t('demoConfirmTitle'), body: t('demoConfirmVoice'), ok: t('demoConfirmSave') }))) return;
-    say('user', t('demoVoiceUser', { e: fmtDate(addDays(today(), 7)) }), { voice: true }); await DEMO.voice();
+    if (S.typing || S.chat.some((m) => m.voiceDay && !m.answered)) return;
+    const voiceDay = today(), e = fmtDate(addDays(voiceDay, 7));
+    say('user', t('demoVoiceUser', { e }), { voice: true });
+    await botSay(t('demoVoiceReview', { e }), { voiceDay });
+  }),
+  decideDemoVoice: (d) => run(async () => {
+    const m = S.chat.find((x) => x.id === Number(d.id));
+    if (!m?.voiceDay || m.answered || m.saving) return;
+    if (d.save !== 'yes') { m.answered = true; drawChat(); return; }
+    if (S.typing) return;
+    m.saving = true; drawChat();
+    try { await DEMO.voice(m.voiceDay); }
+    finally { m.saving = false; m.answered = true; drawChat(); }
   }),
   saveAssistant: (d) => run(async () => {
     const m = S.chat.find((x) => x.id === Number(d.id));

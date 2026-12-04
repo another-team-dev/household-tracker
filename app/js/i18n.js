@@ -94,7 +94,7 @@ const TEXT = {
   saveSuggested: ['Save these items', '이 물품 저장'],
   demoConfirmTitle: ['Save the example to your inventory?', '시연 물품을 내 재고에 저장할까요?'],
   demoConfirmPhoto: ['This example adds a carton of milk to your real inventory.', '이 예시는 내 재고에 우유를 추가해요.'],
-  demoConfirmVoice: ['This example adds milk and adds or updates eye drops in your real inventory.', '이 예시는 내 재고에 우유를 추가하고 안약을 추가하거나 수정해요.'],
+  demoVoiceReview: ['I heard that you opened the milk today and it expires on {e}, and that you opened the eye drops yesterday. Save this to your inventory?', '우유는 오늘 개봉했고 소비기한은 {e}, 안약은 어제 개봉했다고 들었어요. 재고에 저장할까요?'],
   demoConfirmSave: ['Save example', '시연 물품 저장'],
   demoNote: ['Camera and microphone play prepared examples. You choose whether to save the example items.', '카메라·마이크 버튼은 미리 준비된 시연이에요. 예시 물품을 내 재고에 저장할지 선택할 수 있어요.'], demoIntro: ['See how adding by photo or by voice will work:', '사진이나 음성으로 추가하는 모습을 미리 보세요:'], demoPlayPhoto: ['Play the photo example', '사진 예시 보기'], demoPlayVoice: ['Play the voice example', '음성 예시 보기'],
   demoPhotoTag: ['Photo of a milk carton', '우유 팩 사진'], demoVoiceTag: ['Voice message', '음성 메시지'], typing: ['Assistant is typing', '도우미가 입력 중'], typingLater: ['Typing arrives with the real assistant', '직접 입력은 실제 도우미와 함께 열려요'], send: ['Send', '보내기'], clearChat: ['Clear chat', '대화 지우기'], viewItem: ['View {name}', '{name} 보기'], addBack: ['Add them back', '다시 추가'],
