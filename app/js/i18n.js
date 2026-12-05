@@ -3,6 +3,7 @@
 const TEXT = {
   aiNote: ['Tell the assistant by photo, voice or text. What it finds is saved at once; tap Undo if something is wrong.', '사진·음성·글로 알려 주면 도우미가 바로 기록해요. 잘못됐으면 되돌리기를 누르세요.'], aiIntro: ['Add things by photo or by voice, or type below:', '사진이나 음성으로 추가하거나, 아래에 바로 입력하세요:'],
   addByPhoto: ['Add by photo', '사진으로 추가'], addByVoice: ['Add by voice', '음성으로 추가'], chatPlaceholder: ['e.g. Bought milk, use by Friday', '예: 우유 샀어, 금요일까지'], listening: ['Listening… speak now', '듣고 있어요… 말씀하세요'],
+  photoAttached: ['Photo attached', '사진 첨부됨'], removePhoto: ['Remove photo', '사진 빼기'], photoPlaceholder: ['Add a note, or just send', '설명을 적거나 바로 보내세요'],
   photoTag: ['Photo', '사진'], voiceTag: ['Voice', '음성'], photoUser: ['Please record what is in this photo.', '이 사진 속 물품을 기록해 줘.'], aiNothing: ['I found nothing to record.', '기록할 내용을 찾지 못했어요.'],
   aiLocalDown: ['The assistant server on this computer is not running. Start it with Deno (see the setup guide) and try again.', '이 컴퓨터의 도우미 서버가 꺼져 있어요. Deno로 실행한 뒤(설정 안내 참고) 다시 시도해 주세요.'], aiNotDeployed: ['The assistant is not set up on this site yet. Add items by hand for now.', '이 사이트에는 아직 도우미가 설치되지 않았어요. 지금은 직접 추가해 주세요.'],
   aiFailed: ['The assistant could not answer.', '도우미가 답하지 못했어요.'], aiSaveFailed: ['I understood it, but saving failed.', '내용은 이해했지만 저장하지 못했어요.'], aiBadPhoto: ['This file could not be read as a photo.', '이 파일은 사진으로 읽을 수 없어요.'],

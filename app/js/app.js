@@ -8,7 +8,7 @@ const DEFAULT_LAYOUT = { order: SECTIONS, hidden: ['shopping', 'low'] };
 const UNITS = ['minutes', 'hours', 'days', 'weeks'];
 const SCOPES = ['new_and_empty', 'all', 'new'];
 
-const S = { chatDraft: '', user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false };
+const S = { chatDraft: '', pendingPhoto: null, user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false };
 let api;
 
 // ---------- helpers ----------
@@ -546,15 +546,24 @@ function shrinkImage(file, max = 1600) {
     img.src = url;
   });
 }
-async function sendPhoto(file) {
-  const image = await shrinkImage(file), text = (S.chatDraft || '').trim();
-  S.chatDraft = '';
-  await askAI({ type: 'image', image, text }, { text: text || t('photoUser'), extra: { photo: true } });
+// Choosing a photo only attaches it above the text box; it is sent together with what you type.
+async function attachPhoto(file) {
+  const [image, thumb] = await Promise.all([shrinkImage(file), shrinkImage(file, 480)]);
+  S.pendingPhoto = { image, thumb };
+  render(); $('#chat-in')?.focus();
+}
+async function sendChat(text) {
+  if (S.typing) return;
+  const photo = S.pendingPhoto;
+  if (!text && !photo) return;
+  S.chatDraft = ''; S.pendingPhoto = null;
+  if (photo) await askAI({ type: 'image', image: photo.image, text }, { text: text || t('photoUser'), extra: { photo: photo.thumb } });
+  else await askAI({ type: 'text', text }, { text });
 }
 // Voice: the browser turns speech into text (Web Speech API); that text goes the same way as typed text.
 function showListening() {
   document.querySelectorAll('[data-act=aiVoice]').forEach((b) => { b.classList.toggle('on', !!recognizer); b.setAttribute('aria-pressed', String(!!recognizer)); });
-  const box = $('#chat-in'); if (box) box.placeholder = recognizer ? t('listening') : t('chatPlaceholder');
+  const box = $('#chat-in'); if (box) box.placeholder = recognizer ? t('listening') : S.pendingPhoto ? t('photoPlaceholder') : t('chatPlaceholder');
 }
 function toggleVoice() {
   if (recognizer) { recognizer.stop(); return; }
@@ -572,7 +581,8 @@ function toggleVoice() {
   rec.onend = () => {
     recognizer = null; showListening();
     const text = heard.trim();
-    if (text) { S.chatDraft = ''; const box = $('#chat-in'); if (box) box.value = ''; run(() => askAI({ type: 'text', text }, { text, extra: { voice: true } })); }
+    if (text && S.pendingPhoto) { const box = $('#chat-in'); if (box) box.value = ''; run(() => sendChat(text)); }
+    else if (text) { S.chatDraft = ''; const box = $('#chat-in'); if (box) box.value = ''; run(() => askAI({ type: 'text', text }, { text, extra: { voice: true } })); }
   };
   recognizer = rec;
   try { rec.start(); } catch { recognizer = null; toast(t('voiceFailed')); }
@@ -580,18 +590,18 @@ function toggleVoice() {
 }
 function vAssistant() {
   const bubble = (m) => {
-    if (m.role === 'user') return `<div class="bub me">${m.photo ? `<span class="attach">${icon('camera')}${t('photoTag')}</span>` : ''}${m.voice ? `<span class="attach">${icon('mic')}${t('voiceTag')}</span>` : ''}${esc(m.text)}</div>`;
+    if (m.role === 'user') return `<div class="bub me">${m.photo ? `<img class="bub-img" src="${esc(m.photo)}" alt="${t('photoTag')}">` : ''}${m.voice ? `<span class="attach">${icon('mic')}${t('voiceTag')}</span>` : ''}${esc(m.text)}</div>`;
     const op = chatOps[m.id];
     const acts = (m.items || []).filter(item).map((id) => `<a class="link" href="#/item/${id}">${esc(t('viewItem', { name: item(id).name }))}</a>`).join('')
       + (op && !m.undone ? `<button class="link" data-act="chatUndo" data-id="${m.id}">${t('undo')}</button>` : '')
       + (m.redoOf && !m.redone ? `<button class="link" data-act="chatRedo" data-id="${m.id}">${t('addBack')}</button>` : '');
     return `<div class="bub bot">${esc(m.text)}${acts ? `<div class="bub-acts">${acts}</div>` : ''}</div>`;
   };
-  return `<main class="page chat">${top(t('home'), S.chat.length ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
+  return `<main class="page chat${S.pendingPhoto ? ' with-photo' : ''}">${top(t('home'), S.chat.length ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
     <p class="notice">${t('aiNote')}</p>
     ${S.chat.length ? '' : `<div class="card pad"><p>${t('aiIntro')}</p><button class="btn line" data-act="aiPhoto">${icon('camera')}${t('addByPhoto')}</button><button class="btn line" data-act="aiVoice">${icon('mic')}${t('addByVoice')}</button><a class="btn line" href="#/edit/new">${icon('plus')}${t('addManuallyBtn')}</a></div>`}
     ${S.chat.map(bubble).join('')}${S.typing ? `<div class="bub bot typing" aria-label="${t('typing')}">…</div>` : ''}<div id="chat-end"></div></main>
-    <form class="composer" id="chat-form" novalidate><input type="file" id="photo-in" accept="image/*" hidden><button type="button" class="round" data-act="aiPhoto" aria-label="${t('addByPhoto')}">${icon('camera')}</button><button type="button" class="round${recognizer ? ' on' : ''}" data-act="aiVoice" aria-pressed="${!!recognizer}" aria-label="${t('addByVoice')}">${icon('mic')}</button><input id="chat-in" value="${esc(S.chatDraft || '')}" placeholder="${recognizer ? t('listening') : t('chatPlaceholder')}" aria-label="${t('chatPlaceholder')}" autocomplete="off" enterkeyhint="send"><button type="submit" class="round send" aria-label="${t('send')}">${icon('send')}</button></form>`;
+    <form class="composer" id="chat-form" novalidate><input type="file" id="photo-in" accept="image/*" hidden>${S.pendingPhoto ? `<div class="pending-photo"><img src="${esc(S.pendingPhoto.thumb)}" alt="${t('photoAttached')}"><span class="muted">${t('photoAttached')}</span><button type="button" class="round flat" data-act="dropPhoto" aria-label="${t('removePhoto')}">${icon('close')}</button></div>` : ''}<button type="button" class="round" data-act="aiPhoto" aria-label="${t('addByPhoto')}">${icon('camera')}</button><button type="button" class="round${recognizer ? ' on' : ''}" data-act="aiVoice" aria-pressed="${!!recognizer}" aria-label="${t('addByVoice')}">${icon('mic')}</button><input id="chat-in" value="${esc(S.chatDraft || '')}" placeholder="${recognizer ? t('listening') : S.pendingPhoto ? t('photoPlaceholder') : t('chatPlaceholder')}" aria-label="${t('chatPlaceholder')}" autocomplete="off" enterkeyhint="send"><button type="submit" class="round send" aria-label="${t('send')}">${icon('send')}</button></form>`;
 }
 
 function vMore() {
@@ -765,6 +775,7 @@ const A = {
   }),
   aiPhoto: () => { if (!S.typing) $('#photo-in')?.click(); },
   aiVoice: () => { if (!S.typing) toggleVoice(); },
+  dropPhoto: () => { S.pendingPhoto = null; render(); $('#chat-in')?.focus(); },
   chatUndo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)); await chatOps[m.id].undo(); m.undone = true; say('bot', t('chatUndone'), { redoOf: m.id }); }),
   chatRedo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)), orig = S.chat.find((x) => x.id === m.redoOf), op = chatOps[orig.id]; m.redone = true; await op.do(); const again = say('bot', t('chatRedone'), { items: op.shown || op.ids }); chatOps[again.id] = op; drawChat(); }),
   clearChat: () => { const before = S.chat; S.chat = []; render(); toast(t('chatCleared'), async () => { S.chat = before; render(); toast(t('undone')); }); },
@@ -871,7 +882,7 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target;
   if (f.id === 'item-form') saveItem();
-  if (f.id === 'chat-form') { const text = f.elements['chat-in'].value.trim(); if (!text || S.typing) return; S.chatDraft = ''; run(() => askAI({ type: 'text', text }, { text })); }
+  if (f.id === 'chat-form') run(() => sendChat(f.elements['chat-in'].value.trim()));
   if (f.id === 'join-form') { const el = f.elements.code; if (!el.value.trim()) { mark(el, t('errCodeFormat')); return el.focus(); } if (check(el, true)) return el.focus(); run(async () => { S.user = (await api.user()) || (await api.signInGuest()); await api.rpc('join_household', { code: el.value.trim().toLowerCase() }); await start(); }); }
   if (f.id === 'shop-form') run(async () => { const name = f.elements.name.value.trim(); if (!name) return; const linked = S.items.find((i) => i.name.toLowerCase() === name.toLowerCase()); await api.insert('shopping_entries', { household_id: S.hh.id, name, quantity: 1, unit: linked?.unit || '', item_id: linked?.id || null }); await load('shop'); render(); $('#shop-form input')?.focus(); });
 });
@@ -887,7 +898,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target;
-  if (el.id === 'photo-in' && el.files?.[0]) { const file = el.files[0]; el.value = ''; run(() => sendPhoto(file)); }
+  if (el.id === 'photo-in' && el.files?.[0]) { const file = el.files[0]; el.value = ''; run(() => attachPhoto(file)); }
   if (el.dataset.shop) run(() => toggleShop(el.dataset.shop, el.checked));
   if (el.closest('form.rule')) run(async () => { try { await saveOpenRule(); render(); } catch (err) { el.closest('form.rule').querySelector('.error').textContent = err.message; } });
 });

@@ -42,6 +42,12 @@ related: [docs/api/assistant.md, docs/tests/2026-12-03_api-ai_assistant-checklis
 - **음성**: `SpeechRecognition`(Chrome·Edge·Safari). 듣는 동안 입력창에 중간 결과 표시, 끝나면 자동 전송. 미지원 브라우저는 안내 토스트.
 - **오류**: 서버 꺼짐(로컬) / 배포 안 됨(404) / AI 오류(502, 원인 문구 포함)를 채팅 말풍선으로 안내. 되돌리기 없음.
 
+## 2026-12-05 수정: 사진 첨부 방식
+- 사진을 고르면 **바로 보내지 않고** 입력창 위에 미리보기(썸네일 + "사진 첨부됨" + ×)로 붙는다. 사용자가 문구를 입력하고 보내기를 누르면 사진과 문구가 함께 전송된다. 문구 없이 보내면 기본 문구("이 사진 속 물품을 기록해 줘.")를 쓴다.
+- 보낸 사진은 채팅 말풍선 안에 이미지로 보인다 (화면용 480px 썸네일, AI에는 1600px 사진).
+- 사진이 첨부된 상태에서 음성으로 말하면, 말한 내용이 사진과 함께 전송된다.
+- 관련 코드: `attachPhoto()`, `sendChat()`, `dropPhoto` 동작, CSS `.pending-photo`, `.bub-img`.
+
 ## 확인 방법
 - `node --test tests/assistant_logic.test.mjs` : 서버 로직 12개
 - `python3 tests/e2e.py` : 앱 전체 80개 (AI 서버 자리는 테스트가 대신 응답)
