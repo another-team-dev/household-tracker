@@ -3,6 +3,7 @@ import RUSSIAN from './i18n-ru.js';
 // All interface text, English and Korean side by side: key: [en, ko].
 // {n}, {name} … are filled in; {s} becomes "s" when n is not 1 (English only).
 const TEXT = {
+  aiTestMode: ['The assistant is in test mode and may make mistakes. Check what it saves.', '도우미는 시험 중이라 실수할 수 있어요. 저장된 내용을 확인해 주세요.'],
   aiNote: ['Tell the assistant by photo, voice or text. What it finds is saved at once; tap Undo if something is wrong.', '사진·음성·글로 알려 주면 도우미가 바로 기록해요. 잘못됐으면 되돌리기를 누르세요.'], aiIntro: ['Add things by photo or by voice, or type below:', '사진이나 음성으로 추가하거나, 아래에 바로 입력하세요:'],
   addByPhoto: ['Add by photo', '사진으로 추가'], addByVoice: ['Add by voice', '음성으로 추가'], chatPlaceholder: ['e.g. Bought milk, use by Friday', '예: 우유 샀어, 금요일까지'], listening: ['Listening… speak now', '듣고 있어요… 말씀하세요'],
   photoAttached: ['Photo attached', '사진 첨부됨'], removePhoto: ['Remove photo', '사진 빼기'], photoPlaceholder: ['Add a note, or just send', '설명을 적거나 바로 보내세요'],

@@ -9,6 +9,9 @@ server side (your `.env` locally, Edge Function secrets on Supabase) and never r
 `app/js/config.js`) until the three checks below pass. While it is off, the chat plays the
 prepared photo and voice examples, as before.
 
+Whenever the real assistant is on, the chat shows a warning at the top: "The assistant is in test
+mode and may make mistakes. Check what it saves." (`aiTestMode` in `app/js/i18n.js`).
+
 ## Where the assistant runs
 
 | Address | Assistant | Data |

@@ -210,6 +210,7 @@ with sync_playwright() as p:
     pg.route(AI_URL, ai)
     go(pg, '#/assistant', 'text=Add by photo')
     ok(pg.locator('.chat-intro >> text=Add by voice').count() == 1 and pg.locator('#assistant-form #chat-in:not([disabled])').count() == 1 and pg.locator('text=Play the photo example').count() == 0, 'assistant with ?ai=local: photo and voice buttons, typing is open, no examples')
+    ok('test mode and may make mistakes' in pg.inner_text('.notice.test-mode'), 'the real assistant warns that it is in test mode')
     photo = [{'name': 'milk.png', 'mimeType': 'image/png', 'buffer': base64.b64decode(PNG)}]
     pg.set_input_files('#photo-in', files=photo); pg.wait_for_selector('.composer .pending-photo img')
     ok(len(calls) == 0 and pg.locator('.bub.me').count() == 0, 'choosing a photo only attaches it; nothing is sent yet')
