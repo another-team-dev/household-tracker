@@ -29,6 +29,7 @@ test('messages: image goes as an image_url part, text as plain text; history in 
   assert.equal(img[0].role, 'system');
   assert.match(img[0].content, /Today is 2026-12-03/);
   assert.match(img[0].content, /소비기한/);
+  assert.match(img[0].content, /user's value/);
   assert.equal(img.at(-1).content[1].type, 'image_url');
   assert.equal(img.at(-1).content[1].image_url.url, PNG);
   const txt = buildMessages(readRequest({ ...base, type: 'text', text: '우유 샀어', history: [{ role: 'assistant', text: '안녕하세요' }] }));

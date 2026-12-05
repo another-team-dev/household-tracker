@@ -73,6 +73,7 @@ Rules for dates:
 - Ignore times and lot codes printed next to a date (e.g. "07.25. 01:00 F3" means 25 July).
 - "개봉 후 6개월" = 180 days. Relative words like 어제/오늘/다음 주 are relative to today.
 - Never invent a date. If you cannot read it, use null, set confidence to "low" and ask in "question".
+- What the user types or says wins over the photo: if the user gives a date, quantity or name (e.g. "change the date to 2027.10.22"), use the user's value and keep the printed one only in raw_dates.
 - An item with no date at all uses date_type "none".
 
 Rules for changes:
