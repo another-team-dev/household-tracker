@@ -11,6 +11,7 @@ const TEXT = {
   voiceStart: ['Listening ({l}). Speak now; it is sent when you stop talking. Tap the microphone again to finish.', '듣고 있어요 ({l}). 말씀하시면 말이 끝날 때 자동으로 보내요. 끝내려면 마이크를 다시 누르세요.'],
   voiceNothing: ['I did not catch anything. Check the microphone and speak a little closer, then try again.', '아무 말도 인식하지 못했어요. 마이크를 확인하고 조금 더 가까이서 다시 말씀해 주세요.'], voiceNoMic: ['No microphone was found.', '마이크를 찾을 수 없어요.'],
   voiceNetwork: ['Speech recognition needs the internet (Chrome sends the sound to Google to turn it into text). Check the connection.', '음성 인식에는 인터넷이 필요해요 (Chrome은 소리를 Google에 보내 글자로 바꿔요). 연결을 확인해 주세요.'], voiceFailedWhy: ['Voice input stopped ({e}). Please try again.', '음성 입력이 중단됐어요 ({e}). 다시 시도해 주세요.'],
+  heardAs: ['Heard as: {h}', '들린 그대로: {h}'],
   chatUndone: ['Undone. What I added is removed again, and what I changed is back as it was.', '되돌렸어요. 추가한 것은 다시 빼고, 바꾼 것은 원래대로 돌려놨어요.'], chatRedone: ['Done again.', '다시 처리했어요.'],
   appName: ['Household Tracker', '집기록'], tagline: ['Know what is at home and use it before it expires.', '집에 있는 물건을 기억하고, 기한 전에 쓰도록 알려 드려요.'],
   startGuest: ['Start without an account', '계정 없이 시작하기'], guestNote: ['Your items are saved online, but tied to this device.', '물품은 온라인에 저장되지만 이 기기에 연결돼요.'],

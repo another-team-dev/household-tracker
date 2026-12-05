@@ -126,3 +126,25 @@ test('dates: real calendar days only', () => {
   assert.ok(!isDate('2027-13-01'));
   assert.ok(!isDate('27-01-01'));
 });
+
+test('speech input: marked for the model, with the other guesses; typed input is not', () => {
+  const v = readRequest({ ...base, type: 'text', text: '홍기현 3일 뒤까지 우유 추가해 줘', source: 'voice', alternatives: ['유통기한 3일 뒤까지 우유 추가해 줘', 5, ''] });
+  assert.equal(v.source, 'voice');
+  assert.deepEqual(v.alternatives, ['유통기한 3일 뒤까지 우유 추가해 줘']);
+  const msgs = buildMessages(v);
+  assert.match(msgs.at(-1).content, /^\[speech recognition\] 홍기현/);
+  assert.match(msgs.at(-1).content, /other guesses: 유통기한/);
+  assert.match(msgs[0].content, /홍기현.*유통기한/);
+  const typed = readRequest({ ...base, type: 'text', text: '우유', alternatives: ['x'] });
+  assert.equal(typed.source, 'typed');
+  assert.deepEqual(typed.alternatives, []);
+  assert.equal(buildMessages(typed).at(-1).content, '우유');
+  const photo = buildMessages(readRequest({ ...base, type: 'image', image: PNG, text: '홍기현 내일', source: 'voice' }));
+  assert.match(photo.at(-1).content[0].text, /^\[speech recognition\]/);
+});
+
+test('speech input: corrected sentence is passed on only for voice', () => {
+  const answer = JSON.stringify({ reply: '우유를 추가했어요.', corrected_text: '유통기한 3일 뒤까지 우유 추가해 줘', add: [{ name: '우유', printed_date: '2026-12-06' }] });
+  assert.equal(normalize(answer, readRequest({ ...base, type: 'text', text: 'x', source: 'voice' })).corrected_text, '유통기한 3일 뒤까지 우유 추가해 줘');
+  assert.equal(normalize(answer, readRequest({ ...base, type: 'text', text: 'x' })).corrected_text, null);
+});

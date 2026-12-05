@@ -520,12 +520,14 @@ function aiError(e) {
 async function askAI(payload, shown) {
   if (S.typing) return;
   const history = aiHistory();
-  say('user', shown.text, shown.extra || {});
+  const mine = say('user', shown.text, shown.extra || {});
   S.typing = true; drawChat();
   let res;
   try {
     res = await api.assistant({ ...payload, today: today(), lang: getLang(), categories: S.cats.map((c) => c.name), items: aiItems(), history });
   } catch (e) { console.error(e); S.typing = false; say('bot', aiError(e), { error: true }); return; }
+  // Spoken words the assistant corrected by context: show the corrected sentence, keep what was heard underneath.
+  if (res.corrected_text && res.corrected_text.trim() !== mine.text.trim()) { mine.heard = mine.text; mine.text = res.corrected_text.trim(); }
   const op = aiOp(res);
   try { await op.do(); } catch (e) { console.error(e); S.typing = false; say('bot', `${t('aiSaveFailed')} ${friendly(e)}`, { error: true }); return; }
   S.typing = false;
@@ -552,12 +554,12 @@ async function attachPhoto(file) {
   S.pendingPhoto = { image, thumb };
   render(); $('#chat-in')?.focus();
 }
-async function sendChat(text) {
+async function sendChat(text, voice = {}) {
   if (S.typing) return;
   const photo = S.pendingPhoto;
   if (!text && !photo) return;
   S.chatDraft = ''; S.pendingPhoto = null;
-  if (photo) await askAI({ type: 'image', image: photo.image, text }, { text: text || t('photoUser'), extra: { photo: photo.thumb } });
+  if (photo) await askAI({ type: 'image', image: photo.image, text, ...voice }, { text: text || t('photoUser'), extra: { photo: photo.thumb, voice: !!voice.source } });
   else await askAI({ type: 'text', text }, { text });
 }
 // Voice: the browser turns speech into text (Web Speech API); that text goes the same way as typed text.
@@ -573,12 +575,16 @@ function toggleVoice() {
   if (!SR) { toast(t('voiceUnsupported')); return; }
   const rec = new SR();
   let heard = '', interim = '', complained = false;
+  const alts = [];
   const complain = (key, vars) => { complained = true; toast(t(key, vars)); };
-  rec.lang = voiceLang(); rec.interimResults = true; rec.continuous = false;
+  rec.lang = voiceLang(); rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 3;
   rec.onstart = () => toast(t('voiceStart', { l: rec.lang === 'ko-KR' ? '한국어' : 'English' }));
   rec.onresult = (e) => {
     interim = '';
-    for (let n = e.resultIndex; n < e.results.length; n++) { if (e.results[n].isFinal) heard += e.results[n][0].transcript; else interim += e.results[n][0].transcript; }
+    for (let n = e.resultIndex; n < e.results.length; n++) {
+      const r = e.results[n];
+      if (r.isFinal) { heard += r[0].transcript; for (let k = 1; k < r.length; k++) if (r[k]?.transcript) alts.push(r[k].transcript.trim()); } else interim += r[0].transcript;
+    }
     const box = $('#chat-in'); if (box) box.value = (heard + interim).trim(); // what was heard so far shows in the text box
   };
   rec.onerror = (e) => {
@@ -596,8 +602,8 @@ function toggleVoice() {
     if (!text) { if (!complained) complain('voiceNothing'); return; }
     closeToast();
     const box = $('#chat-in'); if (box) box.value = '';
-    if (S.pendingPhoto) run(() => sendChat(text));
-    else { S.chatDraft = ''; run(() => askAI({ type: 'text', text }, { text, extra: { voice: true } })); }
+    if (S.pendingPhoto) run(() => sendChat(text, { source: 'voice', alternatives: alts }));
+    else { S.chatDraft = ''; run(() => askAI({ type: 'text', text, source: 'voice', alternatives: alts }, { text, extra: { voice: true } })); }
   };
   recognizer = rec;
   try { rec.start(); } catch (err) { recognizer = null; console.info('[voice] start failed:', err); toast(t('voiceFailed')); }
@@ -605,7 +611,7 @@ function toggleVoice() {
 }
 function vAssistant() {
   const bubble = (m) => {
-    if (m.role === 'user') return `<div class="bub me">${m.photo ? `<img class="bub-img" src="${esc(m.photo)}" alt="${t('photoTag')}">` : ''}${m.voice ? `<span class="attach">${icon('mic')}${t('voiceTag')}</span>` : ''}${esc(m.text)}</div>`;
+    if (m.role === 'user') return `<div class="bub me">${m.photo ? `<img class="bub-img" src="${esc(m.photo)}" alt="${t('photoTag')}">` : ''}${m.voice ? `<span class="attach">${icon('mic')}${t('voiceTag')}</span>` : ''}${esc(m.text)}${m.heard ? `<span class="heard">${esc(t('heardAs', { h: m.heard }))}</span>` : ''}</div>`;
     const op = chatOps[m.id];
     const acts = (m.items || []).filter(item).map((id) => `<a class="link" href="#/item/${id}">${esc(t('viewItem', { name: item(id).name }))}</a>`).join('')
       + (op && !m.undone ? `<button class="link" data-act="chatUndo" data-id="${m.id}">${t('undo')}</button>` : '')

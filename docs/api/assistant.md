@@ -27,6 +27,8 @@ related: [supabase/functions/assistant/index.ts, supabase/functions/assistant/lo
 | `lang` | `"ko"` \| `"en"` | | 답변 언어 |
 | `categories` | string[] (≤80) | | 기존 카테고리 이름 |
 | `items` | `{id,name,category,quantity,unit,printed_date,opened_on,after_opening_days}[]` (≤80) | | 최근 물품. "안약 어제 열었어" 처럼 기존 물품 수정에 사용 |
+| `source` | `"voice"` \| `"typed"` | | 음성이면 AI가 잘못 들린 단어를 문맥으로 고침 |
+| `alternatives` | string[] (≤5) | | 음성 인식기의 다른 후보 (voice일 때만 사용) |
 | `history` | `{role:"user"|"assistant", text}[]` (마지막 8개) | | 되묻기에 대한 답을 이해하기 위한 대화 |
 
 ## 응답 200
@@ -34,6 +36,7 @@ related: [supabase/functions/assistant/index.ts, supabase/functions/assistant/lo
 {
   "reply": "서울우유를 추가했어요.",
   "question": "언제 개봉하셨나요?",
+  "corrected_text": null,
   "add": [{ "name": "서울우유", "quantity": 1, "unit": "팩", "category": "식품",
             "date_type": "expiration", "printed_date": "2027-07-25",
             "confidence": "high", "raw_dates": ["07.25. 01:00 F3"] }],
@@ -41,6 +44,7 @@ related: [supabase/functions/assistant/index.ts, supabase/functions/assistant/lo
 }
 ```
 - `add[]` 필드: `name`(필수) `quantity` `unit` `category` `date_type`(expiration·sellBy·bestBefore·replaceBy·none) `printed_date` `manufactured_on` `opened_on` `after_opening_days` `interval_days` `location` `notes` `confidence` `raw_dates`
+- `corrected_text`: 음성 입력일 때 문맥으로 고친 문장, 글 입력이면 항상 null
 - `update[].set` 허용 필드: `name quantity unit location notes date_type printed_date manufactured_on opened_on after_opening_days interval_days running_out`
 
 ## 서버 검증 규칙 (logic.js)

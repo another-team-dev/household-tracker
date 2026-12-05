@@ -31,7 +31,10 @@ export function readRequest(body) {
     .map((i) => pick(i, ['id', 'name', 'category', 'quantity', 'unit', 'printed_date', 'opened_on', 'after_opening_days']));
   const history = (Array.isArray(body.history) ? body.history : []).filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string').slice(-8)
     .map((m) => ({ role: m.role, text: m.text.slice(0, MAX_TEXT) }));
-  return { type, text, image, today, lang, categories, items, history };
+  // Spoken input: speech recognition often mishears words (유통기한 → 홍기현), so the model is told and gets the other guesses.
+  const source = body.source === 'voice' ? 'voice' : 'typed';
+  const alternatives = source === 'voice' ? (Array.isArray(body.alternatives) ? body.alternatives : []).filter((a) => typeof a === 'string' && a.trim()).slice(0, 5).map((a) => a.trim().slice(0, 300)) : [];
+  return { type, text, image, today, lang, categories, items, history, source, alternatives };
 }
 
 // ---------- what we send to the model ----------
@@ -44,6 +47,7 @@ Reply with ONE JSON object and nothing else (no code fence, no explanation):
 {
   "reply": string,          // short message to the user: what you added or changed, in plain words
   "question": string|null,  // ask ONE question only when something important is missing or unreadable; otherwise null
+  "corrected_text": string|null, // only for speech input: the sentence as the user most likely said it; null for typed input
   "add": [ {                // new items to save
     "name": string,
     "quantity": number,     // 1 if not visible or not said
@@ -76,6 +80,11 @@ Rules for dates:
 - What the user types or says wins over the photo: if the user gives a date, quantity or name (e.g. "change the date to 2027.10.22"), use the user's value and keep the printed one only in raw_dates.
 - An item with no date at all uses date_type "none".
 
+Rules for speech input (the message starts with [speech recognition]):
+- Speech recognition often mishears words as similar-sounding words or names. Read the sentence in the context of recording household items and fix misheard words: e.g. "홍기현"/"유통기연" → "유통기한", "소비기란" → "소비기한", "재조일" → "제조일", "개봉해써" → "개봉했어".
+- The other recognition guesses, if given, can help. Do not change what the user clearly meant (names of products, numbers, dates).
+- Put the fixed sentence in "corrected_text" (the same sentence if nothing was wrong), and act on the fixed sentence.
+
 Rules for changes:
 - If the user talks about something already in the list (opened it, used some, running low), put it in "update" with that item's id instead of adding it again.
 - If you are asked a question about the items, answer in "reply" and leave "add" and "update" empty.
@@ -88,11 +97,13 @@ Items at home (JSON): ${JSON.stringify(items)}`;
 export function buildMessages(req) {
   const messages = [{ role: 'system', content: systemPrompt(req) }];
   for (const m of req.history) messages.push({ role: m.role, content: m.text });
+  const alts = req.alternatives.length ? `\n(other guesses: ${req.alternatives.join(' | ')})` : '';
+  const said = req.text && req.source === 'voice' ? `[speech recognition] ${req.text}${alts}` : req.text;
   if (req.type === 'image') {
-    const ask = req.text || (req.lang === 'ko' ? '이 사진 속 물품을 기록해 줘.' : 'Please record the item in this photo.');
+    const ask = said || (req.lang === 'ko' ? '이 사진 속 물품을 기록해 줘.' : 'Please record the item in this photo.');
     messages.push({ role: 'user', content: [{ type: 'text', text: ask }, { type: 'image_url', image_url: { url: req.image } }] });
   } else {
-    messages.push({ role: 'user', content: req.text });
+    messages.push({ role: 'user', content: said });
   }
   return messages;
 }
@@ -142,14 +153,15 @@ export function extractJson(text) {
 /** Turns the model's text into { reply, question, add, update }, keeping only valid fields. */
 export function normalize(text, req) {
   const obj = extractJson(text);
-  if (!obj) return { reply: String(text).trim().slice(0, 1000), question: null, add: [], update: [] };
+  if (!obj) return { reply: String(text).trim().slice(0, 1000), question: null, corrected_text: null, add: [], update: [] };
   const known = new Set(req.items.map((i) => i.id));
   const add = (Array.isArray(obj.add) ? obj.add : []).map((x) => cleanItem(x, req.today)).filter(Boolean).slice(0, 30);
   const update = (Array.isArray(obj.update) ? obj.update : []).filter((u) => u && known.has(u.id)).map((u) => {
     const set = cleanFields(u, req.today);
     return Object.keys(set).length ? { id: u.id, set } : null;
   }).filter(Boolean);
-  return { reply: str(obj.reply, 1000) || '', question: str(obj.question, 300) || null, add, update };
+  const corrected = req.source === 'voice' ? str(obj.corrected_text, 2000) || null : null;
+  return { reply: str(obj.reply, 1000) || '', question: str(obj.question, 300) || null, corrected_text: corrected, add, update };
 }
 
 function cleanItem(x, today) {

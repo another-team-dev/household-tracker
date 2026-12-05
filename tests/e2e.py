@@ -120,6 +120,8 @@ with sync_playwright() as p:
             ans = {'reply': 'Noted the opening date.', 'question': None, 'add': [], 'update': [{'id': mid, 'set': {'opened_on': d(-1, '%Y-%m-%d')}}]}
         elif 'fail' in body['text']:
             return route.fulfill(status=502, content_type='application/json', headers=CORS, body='{"error":"AI service answered 404: DeploymentNotFound"}')
+        elif body.get('source') == 'voice' and 'hong' in body['text']:
+            ans = {'reply': 'Added milk.', 'question': None, 'corrected_text': 'milk with use-by date in 3 days', 'add': [{'name': 'Milk 3', 'quantity': 1, 'date_type': 'expiration', 'printed_date': d(3, '%Y-%m-%d'), 'confidence': 'high'}], 'update': []}
         else:
             ans = {'reply': 'Added eye drops.', 'question': None, 'add': [{'name': 'Eye drops', 'quantity': 1, 'unit': '', 'category': None, 'date_type': 'none', 'confidence': 'high'}], 'update': []}
         route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps(ans))
@@ -158,6 +160,11 @@ with sync_playwright() as p:
     pg.click('.composer [data-act=aiVoice]'); pg.wait_for_function('n => document.querySelectorAll(".bub.me").length > n', arg=pg.locator('.bub.me').count())
     ok(calls[-1]['body']['text'] == 'add eye drops', 'voice: words heard but not yet final are still sent when listening stops')
     pg.wait_for_selector('.bub.typing', state='detached')
+    pg.evaluate("""() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.__maxAlt = this.maxAlternatives; setTimeout(() => { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'milk hong in 3 days' }, { transcript: 'milk use-by in 3 days' }], { isFinal: true })] }); this.onend(); }, 50); } stop() {} }; }""")
+    pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('text=View Milk 3'); sent = calls[-1]['body']
+    ok(sent['source'] == 'voice' and sent['alternatives'] == ['milk use-by in 3 days'] and pg.evaluate('window.__maxAlt') == 3, 'voice: sent marked as speech, with the other recognition guesses')
+    last = pg.locator('.bub.me').last
+    ok(last.locator('.heard').inner_text() == 'Heard as: milk hong in 3 days' and 'milk with use-by date in 3 days' in last.inner_text(), 'voice: the bubble shows the sentence corrected by context, and what was heard underneath')
     pg.evaluate("() => { delete window.webkitSpeechRecognition; delete window.SpeechRecognition; }")
     pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('.toast:has-text("cannot listen")'); ok(True, 'a browser without speech recognition says so'); pg.click('.toast-x')
     pg.fill('#chat-in', 'please fail'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=could not answer')
