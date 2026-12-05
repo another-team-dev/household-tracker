@@ -31,9 +31,15 @@ related: [docs/guides/2026-12-03_api-ai_local-assistant-setup.md, docs/implement
 
 ## main 병합 후 공개 전 확인 3가지 (2026-12-05 팀 결정)
 공개 앱의 AI는 아래 3가지가 통과할 때까지 꺼 둔다 (`LIVE_ASSISTANT = false`). 방법은 `docs/assistant-setup.md` 의 "Checks before turning it on".
-- [ ] 실제 휴대폰 사진에서 날짜를 정확히 읽는지 (흐린 날짜는 추측하지 않고 되묻는지)
-- [ ] Supabase에 저장되는지 (`?ai=local`, mock 없이 → 테이블 편집기에서 행 확인, 되돌리기 확인)
-- [ ] Supabase 함수에서 POSTECH 호출이 되는지 (배포 후 `?ai=supabase`)
+- [ ] 실제 휴대폰 사진에서 날짜를 정확히 읽는지 (흐린 날짜는 추측하지 않고 되묻는지) — **2026-12-05 사용자 결정으로 생략**. 실제 사용 중 틀린 날짜가 보이면 사진·저장값·실제값을 모아 프롬프트를 고친다.
+- [x] Supabase에 저장되는지 — 2026-12-05 `?ai=supabase` 로 확인: 글·음성·사진으로 `items` 행 추가, 되돌리기로 행 삭제, "우유 오늘 개봉했어" 는 새 행 없이 기존 행 `opened_on` 만 변경되고 되돌리기로 복원
+- [x] Supabase 함수에서 POSTECH 호출이 되는지 — 2026-12-05 통과: 내 PC 서버를 끈 상태에서 글·음성·사진 모두 답변. "금요일까지" → 2026-12-11(금) 정확. `assistant_request_counts` 에 사용자·global 카운트 기록 확인
+
+### 배포 기록 (2026-12-05)
+- Edge Function Secrets: `AI_API_KEY`, `AI_BASE_URL`, `AI_AUTH_HEADER`, `AI_MODEL` (사용자가 대시보드에서 직접 입력)
+- `npx supabase functions deploy assistant` (feat/ai-api 코드, `index.ts` + `logic.js`)
+- 사용 한도 마이그레이션 `20261203072919` 은 DB에 없어서 SQL Editor로 이 파일만 실행. 테이블·함수 생성 확인
+- 주의: 원격 DB의 마이그레이션 적용 기록에 `20261125000001`~`04`, `20261203072919` 이 빠져 있음 (실제 테이블은 있음). `supabase db push` 는 쓰지 말고, 팀과 상의 후 `supabase migration repair --status applied ... --remote` 로 기록만 맞출 것
 
 ## 병합 후 자동 확인 (2026-12-05)
 - [x] 단위 테스트 17개 (`node --test tests/assistant_logic.test.mjs`)
@@ -44,5 +50,5 @@ related: [docs/guides/2026-12-03_api-ai_local-assistant-setup.md, docs/implement
 
 ## 아직 확인 안 됨 (TO VERIFY)
 - 실제 POSTECH 모델로 개선된 프롬프트의 날짜 인식 정확도
-- `?mock` 없이 실제 Supabase DB에 저장되는 흐름 (이 세션은 Supabase 접속 불가)
+- 실제 휴대폰 사진의 날짜 인식 정확도 (생략하기로 함)
 - iPhone Safari 음성 인식
