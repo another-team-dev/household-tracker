@@ -35,6 +35,12 @@ related: [docs/decisions/2026-12-03_api-ai_postech-openai-compatible.md, docs/de
 | 시험 프롬프트에서 우유 날짜를 못 읽음 | 연도 없는 날짜 규칙, 한국 포장 표기, 위/아래 날짜 관례를 프롬프트에 추가 |
 | 기존 `.gitignore` 를 실수로 덮어씀 | 즉시 원래 내용으로 복구하고 두 줄만 추가 |
 
+## 2026-12-05: main 병합
+- 팀 결정에 따라 `origin/main`(디자인 개편, 웹 푸시, 러시아어, 장보기 수량)을 `feat/ai-api` 에 병합. 충돌 7개 파일 해결.
+- 서버 함수 = main의 안전장치 + POSTECH + 사진. 공개 앱은 `LIVE_ASSISTANT = false` 로 시연만. 개발자 확인용 `?ai=local`, `?ai=supabase`.
+- 테스트 전부 통과 (단위 17, e2e 102, pilot 전부, push).
+- 다음: 브랜치를 main에 병합한 뒤, 도우미 담당 개발자가 확인 3가지 수행 → 통과하면 `LIVE_ASSISTANT = true` → 사용자가 main에서 화면 검토.
+
 ## 미해결 / 다음 할 일
 - 사용자 PC에서 실제 POSTECH 키로 체크리스트 수행 (`docs/tests/2026-12-03_api-ai_assistant-checklist.md`)
 - 사용자가 지시하면 GitHub 브랜치에 push → PR

@@ -14,7 +14,8 @@ related: [supabase/functions/assistant/index.ts, supabase/functions/assistant/lo
 앱이 사진 또는 글(직접 입력·음성 변환)을 보내면, 서버 함수가 AI에 물어보고 **검증된** 결과만 돌려줍니다. 저장은 앱이 합니다.
 
 - 로컬: `POST http://localhost:8787` (Deno, `.env` 에서 키를 읽음)
-- 배포(예정): `POST {SUPABASE_URL}/functions/v1/assistant` (Supabase Edge Function, 키는 Secrets). 헤더 `Authorization: Bearer <로그인 토큰>`, `apikey: <publishable key>`
+- 배포: `POST {SUPABASE_URL}/functions/v1/assistant` (Supabase Edge Function, 키는 Secrets). 앱은 `sb.functions.invoke('assistant')` 로 호출(로그인 토큰 자동 포함). 공개 사이트는 `LIVE_ASSISTANT = true` 일 때만 호출
+- 배포 모드 추가 검사: 로그인 확인 → `householdId` 의 구성원인지 확인 → **물품·카테고리는 서버가 DB에서 읽음**(앱이 보낸 `items` 무시) → 하루 사용량 예약(`reserve_assistant_request`, 사용자당 12회, 전체 100회)
 - 브라우저는 **AI 키를 보내지 않습니다.**
 
 ## 요청 (JSON)
@@ -23,8 +24,9 @@ related: [supabase/functions/assistant/index.ts, supabase/functions/assistant/lo
 | `type` | `"image"` \| `"text"` | ✅ | 입력 종류에 따른 분기 |
 | `image` | `data:image/jpeg;base64,...` | type=image | 브라우저에서 긴 변 1600px로 줄인 JPEG. 최대 약 8MB 문자열 |
 | `text` | string (≤2000자) | type=text | 사진과 함께 보낼 땐 선택 |
+| `householdId` | uuid | 배포 시 ✅ | 집 id. 로컬 서버는 무시 |
 | `today` | `YYYY-MM-DD` | | 연도 없는 날짜·"어제" 해석 기준. 없으면 서버 날짜 |
-| `lang` | `"ko"` \| `"en"` | | 답변 언어 |
+| `lang` | `"ko"` \| `"en"` \| `"ru"` | | 답변 언어 (그 외는 영어) |
 | `categories` | string[] (≤80) | | 기존 카테고리 이름 |
 | `items` | `{id,name,category,quantity,unit,printed_date,opened_on,after_opening_days}[]` (≤80) | | 최근 물품. "안약 어제 열었어" 처럼 기존 물품 수정에 사용 |
 | `source` | `"voice"` \| `"typed"` | | 음성이면 AI가 잘못 들린 단어를 문맥으로 고침 |
@@ -59,7 +61,10 @@ related: [supabase/functions/assistant/index.ts, supabase/functions/assistant/lo
 |---|---|---|
 | 400 | `{"error":"type must be ..."}` | 잘못된 요청 |
 | 502 | `{"error":"AI service answered 404: ...DeploymentNotFound..."}` | AI 서비스 오류 (모델 이름·키 문제 등). 키 값은 포함되지 않음 |
-| 500 | `{"error":"Server is missing settings: AI_API_KEY"}` | 서버 설정 누락 |
+| 500 | `{"error":"Server is missing settings: AI_API_KEY"}` | 서버 설정 누락 (로컬) |
+
+배포 모드는 자세한 원인 대신 짧은 코드를 돌려주고, 원인은 Supabase 함수 로그에 남김:
+`401 session` (로그인 없음) · `403 forbidden` (그 집 구성원 아님) · `400 request` · `429 limit` (하루 한도) · `503 unavailable` (Secrets 누락 등) · `502 inventory` / `502 provider` (DB 읽기 / AI 호출 실패)
 
 ## 부작용
-없음. 서버는 DB에 쓰지 않습니다. 저장·되돌리기는 앱(`app/js/app.js` 의 `aiOp`)이 합니다.
+서버는 물품 DB에 쓰지 않습니다 (배포 모드는 사용량 카운트만 기록). 저장·되돌리기는 앱(`app/js/app.js` 의 `aiOp`)이 합니다.

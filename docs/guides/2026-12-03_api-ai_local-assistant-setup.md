@@ -59,14 +59,17 @@ deno run --allow-net --allow-env --allow-read --env-file=.env supabase/functions
 
 **창 ② 앱 화면**
 ```powershell
-cd $HOME\household-tracker\app
-python -m http.server 8000
+cd $HOME\household-tracker
+python scripts/serve-local.py
 ```
 
 ## 4. 브라우저에서 시험
-Chrome에서 `http://localhost:8000/?mock` 을 엽니다.
-- `?mock` : 물품 데이터는 브라우저 안에 임시 저장(새로고침하면 사라짐), **AI만 진짜**로 호출합니다.
-- `?mock` 없이 열면 실제 Supabase DB에 저장됩니다.
+Chrome에서 `http://127.0.0.1:8000/?mock&ai=local` 을 엽니다. (2026-12-05 main 병합 후 `ai=local` 이 필요해졌습니다.)
+- `?mock&ai=local` : 물품 데이터는 브라우저 안에 임시 저장(새로고침하면 사라짐), **AI만 진짜**(내 PC의 도우미 서버)로 호출합니다.
+- `?ai=local` (mock 없이) : AI는 내 PC 서버, 저장은 **실제 Supabase DB**.
+- `?ai=supabase` : 배포된 Supabase 함수 + 실제 Supabase DB (배포 후 확인용).
+- `?mock` 만 쓰면 AI 없이 준비된 예시(시연)가 나옵니다. 공개 사이트도 확인이 끝날 때까지 시연만 나옵니다(`LIVE_ASSISTANT = false`).
+- 전체 설명(영문): `docs/assistant-setup.md`
 - 하단 **도우미** → 📷(사진) / 🎤(음성) / 글 입력. 휴대폰 화면처럼 보려면 F12 → 기기 모드.
 
 ## 5. 자주 나는 문제
@@ -76,7 +79,7 @@ Chrome에서 `http://localhost:8000/?mock` 을 엽니다.
 | "도우미가 답하지 못했어요 (… 401 …)" | 키가 틀림. `.env` 의 `AI_API_KEY` 확인 |
 | "(… DeploymentNotFound …)" | 모델 이름이 틀림. `AI_MODEL` 을 POSTECH README 표의 이름 그대로 |
 | 🎤 누르면 "음성 인식을 지원하지 않아요" | Chrome/Edge 사용. Firefox는 미지원 |
-| 휴대폰에서 `http://PC주소:8000` 접속 시 음성이 안 됨 | 마이크는 HTTPS 또는 localhost에서만 동작. Android는 USB 연결 후 PC Chrome `chrome://inspect` → Port forwarding(8000, 8787) |
+| 휴대폰에서 `http://PC주소:8000` 접속 시 음성이 안 됨 | 마이크는 HTTPS 또는 localhost에서만 동작. Android는 USB 연결 후 PC Chrome `chrome://inspect` → Port forwarding(8000, 8787) 후 휴대폰에서 `localhost:8000/?mock&ai=local` |
 | `deno` 를 찾을 수 없음 | PowerShell 창을 새로 열기 |
 
 ## 6. 안전 수칙

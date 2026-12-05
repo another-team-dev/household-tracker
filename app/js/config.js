@@ -3,9 +3,28 @@
 export const SUPABASE_URL = 'https://dafoowdybpgyuxzodgir.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_zplrSxfs8yHNX-lvtnKyGQ_nbgdcSbt';
 
-// Where the AI assistant runs. Opened from your own computer (localhost), the app talks to the
-// assistant server you started with Deno, which reads the AI key from your .env file. On the
-// published site it talks to the Supabase Edge Function of the same name. The key is never here.
+// Public VAPID key only. The matching private key belongs in Edge Function secrets.
+export const PUSH_PUBLIC_KEY = 'BPE5sSjsI9H53Gp_krSOcNzCYxQWh2iTP83N_-VjW-TUQ5DEwawHFMWBlmS_qQZ0vjDrDxlL2creQxUZeJdEvs4';
+
+// The real AI assistant stays off on the published site until the checks in
+// docs/assistant-setup.md pass (dates from real phone photos, saving to Supabase,
+// POSTECH reachable from the Supabase function). Until then the chat plays the examples.
+export const LIVE_ASSISTANT = false;
+
+// Where the assistant runs. The AI key is never in the browser; it lives on the server side.
+//   published site:  the Supabase Edge Function, only when LIVE_ASSISTANT is true
+//   localhost, for developers (fixed choices, no free-form URLs):
+//     ?ai=local     the Deno server on this computer (http://localhost:8787, key in your .env);
+//                   works with ?mock data or with the real Supabase data
+//     ?ai=supabase  the deployed Edge Function, with the real Supabase data (not with ?mock)
+//     ?mock&assistant  in-page sample answers, no AI at all (UI tests)
+const params = new URLSearchParams(location.search);
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
-export const ASSISTANT_URL = LOCAL ? 'http://localhost:8787' : `${SUPABASE_URL}/functions/v1/assistant`;
-export const ASSISTANT_IS_LOCAL = LOCAL;
+const MOCK = params.has('mock');
+export const LOCAL_ASSISTANT_URL = 'http://localhost:8787';
+export const ASSISTANT_TARGET =
+  LOCAL && params.get('ai') === 'local' ? 'local'
+  : LOCAL && params.get('ai') === 'supabase' && !MOCK ? 'supabase'
+  : LOCAL && MOCK && params.has('assistant') ? 'sample'
+  : !LOCAL && LIVE_ASSISTANT && !MOCK ? 'supabase'
+  : null;

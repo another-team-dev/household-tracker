@@ -1,11 +1,12 @@
 # End-to-end check of the app against the in-memory back end.
-# Run:  (cd app && python3 -m http.server 8000) &   then   python3 tests/e2e.py
+# Run python3 scripts/serve-local.py, then python3 tests/e2e.py.
+# The real-AI part uses ?ai=local and answers in place of the assistant server, so no key is needed.
 # Needs: pip install playwright && playwright install chromium
 from playwright.sync_api import sync_playwright
-import datetime, sys, json, re, base64
+import datetime, os, sys, json, re, base64
 CORS = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS'}
 PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
-URL = 'http://localhost:8000/?mock=1'
+URL = os.environ.get('HT_URL', 'http://127.0.0.1:8000/') + '?mock=1'
 errs, fails = [], []
 def ok(c, msg):
     print(('PASS ' if c else 'FAIL ') + msg)
@@ -18,7 +19,7 @@ def add(pg, name, date=None, pao=None):
     if pao: pg.click('[data-act=toggleMore]'); pg.fill('[name=after_opening_days]', pao)
     pg.click('button[type=submit]'); pg.wait_for_selector(f'.toast:has-text("{name}")'); pg.wait_for_selector('#item-form', state='detached')
 with sync_playwright() as p:
-    b = p.chromium.launch(); pg = b.new_page(viewport={'width': 390, 'height': 844}, locale='en-GB')
+    b = p.chromium.launch(channel=os.environ.get('HT_BROWSER_CHANNEL')); pg = b.new_page(viewport={'width': 390, 'height': 844}, locale='en-GB')
     pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
     pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
     pg.goto(URL); pg.wait_for_selector('text=Start without an account')
@@ -27,12 +28,20 @@ with sync_playwright() as p:
     pg.fill('[name=code]', 'abc123'); ok(pg.get_attribute('[name=code]', 'aria-invalid') == 'false', 'home ID: valid characters so far are not flagged')
     pg.click('#join-form button.btn'); ok('18 characters' in pg.inner_text('#join-form .msg'), 'home ID: too short is refused on submit')
     pg.fill('[name=code]', '')
-    # sign-in options that are not built yet: marked, tinted, explain themselves, change nothing
-    soon = pg.locator('.signin-soon .btn.off')
-    ok(soon.count() == 3 and all(soon.nth(i).get_attribute('aria-disabled') == 'true' for i in range(3)) and 'Coming soon' in pg.inner_text('.signin-soon'), 'Google, Kakao and e-mail sign-in are shown as not available yet')
-    pg.click('text=Continue with Kakao', force=True); pg.wait_for_selector('.toast:has-text("not available")')
-    ok(pg.locator('button:has-text("Start without an account")').count() == 1, 'tapping a sign-in that is not ready says so and stays on the first screen')
-    pg.click('.toast-x')
+    # Google is the only alternate sign-in, and its status is explained before use.
+    welcome_buttons = pg.locator(".welcome-actions button")
+    guest, google = welcome_buttons.nth(0), welcome_buttons.nth(1)
+    ok(welcome_buttons.count() == 2 and google.is_disabled() and pg.get_by_text("Google sign-in is coming soon.").is_visible(), 'Google is the only alternate sign-in')
+    ok(all(guest.bounding_box()[key] == google.bounding_box()[key] for key in ('width', 'height')), 'both sign-in buttons have the same dimensions')
+    ok(google.locator('img').evaluate('(img) => img.complete && img.naturalWidth > 0'), 'the Google logo loads')
+    help_toggle = pg.get_by_text('What is a home ID?', exact=True)
+    help_copy = pg.locator('.join-copy')
+    ok(not help_copy.is_visible(), 'home ID instructions are collapsed by default')
+    pg.fill('[name=code]', 'abc123')
+    help_toggle.click()
+    ok(help_copy.is_visible() and 'Home ID' in help_copy.inner_text() and 'share it only' in help_copy.inner_text(), 'home ID instructions explain where to find it and how to share it')
+    help_toggle.click()
+    ok(not help_copy.is_visible() and pg.input_value('[name=code]') == 'abc123', 'closing the instructions keeps the entered home ID')
     pg.click('text=Start without an account'); pg.wait_for_selector('text=My home')
     ok('0 items in total' in pg.inner_text('body'), 'home shows total count on empty start')
     ok(pg.locator('a.btn:has-text("Add item by hand")').count() == 1, 'Home has a visible "add by hand" button')
@@ -94,12 +103,12 @@ with sync_playwright() as p:
     ok(one == 1 and pg.locator('#results a.row').count() == 3 and 'on' in pg.get_attribute('.chip:has-text("All")', 'class'), 'filter resets when the list is opened again')
     pg.fill('#search', 'soy'); pg.wait_for_timeout(100); ok(pg.locator('#results a.row').count() == 1 and pg.evaluate("document.activeElement.id") == 'search', 'search filters without losing focus')
     # shopping
-    go(pg, '#/shopping', '#shop-form'); pg.fill('#shop-form input', 'Tea'); pg.click('#shop-form button'); pg.wait_for_selector('label.row:has-text("Tea")')
-    pg.check('label.row:has-text("Tea") input'); pg.wait_for_selector('text=Bought'); go(pg, '#/items/all', '.chips'); n1 = pg.locator('#results a.row').count()
-    go(pg, '#/shopping', '#shop-form'); pg.uncheck('label.row:has-text("Tea") input'); pg.wait_for_timeout(300); go(pg, '#/items/all', '.chips')
+    go(pg, '#/shopping', '#shop-form'); pg.fill('#shop-form input', 'Tea'); pg.click('#shop-form button'); pg.wait_for_selector('.shop-row:has-text("Tea")')
+    pg.check('.shop-row:has-text("Tea") input'); pg.wait_for_selector('text=Bought'); go(pg, '#/items/all', '.chips'); n1 = pg.locator('#results a.row').count()
+    go(pg, '#/shopping', '#shop-form'); pg.uncheck('.shop-row:has-text("Tea") input'); pg.wait_for_timeout(300); go(pg, '#/items/all', '.chips')
     ok(n1 == 4 and pg.locator('#results a.row').count() == 3, 'un-ticking a purchase leaves no empty item behind')
     # used up goes to the archive; restore; delete forever needs a confirmation
-    pg.click('a.row:has-text("Milk")'); pg.click('text=Used up'); pg.wait_for_selector('text=moved to the archive'); pg.wait_for_selector('.chips')
+    pg.click('a.row:has-text("Milk")'); pg.click('text=Used up'); pg.get_by_role('button', name='Skip').click(); pg.wait_for_selector('text=moved to the archive'); pg.wait_for_selector('.chips')
     ok(pg.locator('#results a.row:has-text("Milk")').count() == 0, 'used-up item leaves the list')
     go(pg, '#/home', '.assist-card'); ok('2 items in total' in pg.inner_text('#app'), 'total count does not include archived items')
     go(pg, '#/archive', 'text=Put back'); ok('Milk' in pg.inner_text('#app') and 'used up' in pg.inner_text('#app'), 'the archive lists it with the reason')
@@ -107,6 +116,78 @@ with sync_playwright() as p:
     go(pg, '#/items/all', '.chips'); pg.click('a.row:has-text("Rice")'); pg.click('text=Move to archive'); pg.wait_for_selector('text=moved to the archive')
     go(pg, '#/archive', 'text=Put back'); pg.click('button:has-text("Delete forever")'); pg.wait_for_selector('text=cannot be undone'); pg.click('[data-ask]'); ok('Rice' in pg.inner_text('#app'), 'delete forever asks first; Cancel keeps the item')
     pg.click('button:has-text("Delete forever")'); pg.click('#ask-form button[type=submit]'); pg.wait_for_selector('text=The archive is empty'); ok(True, 'confirmed "Delete forever" removes it')
+    # assistant demo
+    go(pg, '#/assistant', 'text=Play the photo example'); pg.click('text=Play the photo example'); pg.wait_for_selector('text=When did you open it?'); pg.click('text=I opened it two days ago'); pg.get_by_role('button', name='Save example').click(); pg.wait_for_selector('text=View Seoul Milk')
+    photo = pg.get_by_role('img', name='Photo of a milk carton')
+    photo.wait_for()
+    pg.wait_for_function('document.querySelector(".chat-photo")?.naturalWidth > 0')
+    ok(photo.bounding_box()['width'] <= 112, 'the user photo appears as a compact thumbnail')
+    ok(pg.locator('.bub-acts button:has-text("Undo")').count() == 1, 'the assistant answer carries an Undo button straight away')
+    go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Seoul Milk")').count() == 1, 'photo demo adds a real item after the follow-up question')
+    go(pg, '#/assistant', 'text=View Seoul Milk'); pg.click('.bub-acts button:has-text("Undo")'); pg.wait_for_selector('text=Add them back'); ok('#/assistant' in pg.url and pg.locator('text=View Seoul Milk').count() == 0, 'Undo stays in the chat and the assistant says what it undid')
+    ok(photo.is_visible(), 'the photo stays in the conversation after changing tabs')
+    pg.click('.composer [data-act=demoVoice]')
+    voice = pg.locator('.bub.me .attach').filter(has_text='Voice message')
+    ok(voice.is_visible() and voice.locator('svg').count() == 1, 'the microphone starts the voice example and shows its caption')
+    save_example = pg.locator('.bub.bot').get_by_role('button', name='Save example')
+    save_example.wait_for()
+    ok(pg.get_by_role('dialog').count() == 0, 'the voice example asks for confirmation inside chat')
+    save_example.click()
+    pg.wait_for_selector('text=View Eye drops')
+    pg.get_by_role('button', name='Clear chat').click()
+    ok(photo.count() == 0 and voice.count() == 0, 'clearing chat also clears photo and voice entries')
+    pg.locator('.toast [data-act=undo]').click()
+    ok(photo.is_visible() and voice.is_visible(), 'undo restores photo and voice entries')
+    go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Eye drops")').count() == 1 and pg.locator('#results a.row:has-text("Milk")').count() == 2, 'voice demo adds milk and eye drops')
+    # customise home
+    go(pg, '#/customize', 'text=Customize Home'); pg.click('.row:has-text("Recently added") [data-act=toggleSec]'); pg.wait_for_timeout(200)
+    ok(pg.inner_text('.row:has-text("Recently added") [data-act=toggleSec]') == 'Show', 'Customize: each section has a labelled Hide / Show button')
+    go(pg, '#/home', '.assist-card'); h = pg.inner_text('#app'); ok('Shopping list' in h and 'Recently added' not in h, 'Home customisation')
+    # date format and language
+    go(pg, '#/more', 'text=Date format'); pg.click('button:has-text("Date format")'); pg.click(f'button:has-text("YYYY.MM.DD")'); pg.wait_for_timeout(200)
+    go(pg, '#/items/all', '.chips'); pg.click('a.row:has-text("Soy sauce")'); pg.wait_for_selector('text=Use by'); ok('2027.06.30' in pg.inner_text('#app'), 'date format can be changed (YYYY.MM.DD)')
+    go(pg, '#/more', 'text=Language'); ok(pg.locator('.seg [data-v=en][aria-checked=true]').count() == 1 and pg.locator('.seg [data-v=ko]').inner_text() == '한국어', 'language switch keeps the current language selected')
+    pg.click('.seg [data-v=en]'); ok('Settings' in pg.inner_text('h1'), 'tapping the language already in use changes nothing')
+    pg.click('.seg [data-v=ko]'); pg.wait_for_selector('text=설정'); go(pg, '#/home', '.assist-card'); ok('도우미' in pg.inner_text('#app'), 'Korean interface')
+    go(pg, '#/more', '.seg'); pg.click('.seg [data-v=en]'); pg.wait_for_selector('text=Language')
+    # 3C: back button, settings rows, Undo everywhere, dialogs, discard prompt
+    ok(pg.locator('.row .ic.chev').count() >= 6, 'settings rows that can be tapped end in a chevron')
+    go(pg, '#/items/all', '.chips'); pg.click('a.row:has-text("Soy sauce")'); pg.wait_for_selector('text=Change reminders')
+    ok(pg.inner_text('.backlink').strip() == 'Back', 'the back button always says Back')
+    go(pg, '#/shopping', '#shop-form'); pg.fill('#shop-form input', 'Coffee'); pg.click('#shop-form button'); pg.wait_for_selector('.shop-row:has-text("Coffee")')
+    pg.click('.shop-row:has-text("Coffee") [data-act=delShop]'); pg.wait_for_selector('.toast:has-text("Coffee")'); ok(pg.locator('.shop-row:has-text("Coffee")').count() == 0, 'deleting a shopping entry happens at once')
+    pg.click('.toast [data-act=undo]'); pg.wait_for_selector('.shop-row:has-text("Coffee")'); ok(True, '... and Undo brings it back')
+    go(pg, '#/categories', 'text=+ New category'); pg.click('.row:has-text("Fridge") [data-act=delCat]'); pg.wait_for_selector('.toast:has-text("Fridge")')
+    pg.click('.toast [data-act=undo]'); pg.wait_for_timeout(500); go(pg, '#/items/all', '.chips'); ok('Fridge' in pg.inner_text('a.row:has-text("Soy sauce")'), 'deleting a category can be undone, and its items go back into it')
+    go(pg, '#/more', 'text=Name of your home'); pg.click('button:has-text("Name of your home")'); pg.wait_for_selector('#ask-input'); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    ok(pg.locator('#ask-form').count() == 0, 'Escape closes a dialog without changes')
+    pg.click('button:has-text("Name of your home")'); pg.wait_for_selector('#ask-input'); pg.mouse.click(195, 40); pg.wait_for_timeout(200); ok(pg.locator('#ask-form').count() == 0, 'a tap outside the dialog closes it')
+    go(pg, '#/edit/new', '#item-form'); pg.fill('[name=name]', 'Half typed'); pg.click('[data-act=back]'); pg.wait_for_selector('text=Discard your changes?')
+    pg.click('[data-ask]'); ok(pg.input_value('[name=name]') == 'Half typed', '"Keep editing" keeps what was typed')
+    pg.click('[data-act=back]'); pg.click('#ask-form button[type=submit]'); pg.wait_for_timeout(300); ok(pg.locator('#item-form').count() == 0, '"Discard" leaves the form')
+    go(pg, '#/edit/new', '#item-form'); pg.click('[data-act=back]'); pg.wait_for_timeout(300); ok(pg.locator('#item-form').count() == 0 and pg.locator('#ask-form').count() == 0, 'an untouched form closes without asking')
+    # snooze: minutes and own time
+    # the date format was switched to YYYY.MM.DD above
+    add(pg, 'Bread', d(0, '%Y.%m.%d')); go(pg, '#/alerts', '[data-act=snooze]'); pg.click('.card:has-text("Bread") [data-act=snooze]'); pg.wait_for_selector('.sheet')
+    labels = pg.locator('.sheet button').all_inner_texts(); ok('In 5 minutes' in labels and 'In 15 minutes' in labels and 'Other time…' in labels, 'Remind me later offers 5 and 15 minutes and "Other time"')
+    pg.click('.sheet button:has-text("Other time")'); pg.wait_for_selector('#later-n'); pg.fill('#later-n', '2x'); ok(pg.get_attribute('#later-n', 'aria-invalid') == 'true', 'own time: letters are flagged while typing')
+    pg.fill('#later-n', '400'); pg.select_option('#later-u', 'days'); ok(pg.get_attribute('#later-n', 'aria-invalid') == 'true', 'own time: more than 365 days is refused')
+    pg.fill('#later-n', '2'); pg.select_option('#later-u', 'hours'); ok('Comes back' in pg.inner_text('#later-preview'), 'own time: shows when it comes back')
+    pg.click('#later-form button[type=submit]'); pg.wait_for_selector('text=COMING BACK LATER'); ok(True, 'own time: snoozes the item')
+    # Undo bar does not follow you around
+    pg.click('[data-act=wake]'); pg.wait_for_selector('.toast'); go(pg, '#/home', '.assist-card'); go(pg, '#/more', 'text=Language'); ok(pg.locator('.toast').count() == 0, 'the Undo bar disappears after you move on')
+    # guest can sign out and come back with the home ID
+    go(pg, '#/more', 'text=Language'); ok(pg.inner_text('[data-testid=home-id]') == 'a1b2c3d4e5f6a7b8c9', 'the home ID is visible in More without signing out'); pg.click('[data-act=signOut]'); pg.wait_for_selector('.sheet')
+    ok('a1b2c3d4e5f6a7b8c9' in pg.inner_text('.sheet') and pg.locator('.sheet button:has-text("Copy home ID")').count() == 1, 'guest sign-out shows the home ID with a Copy button')
+    pg.click('.sheet button.danger-t'); pg.wait_for_selector('button:has-text("Start without an account")'); pg.wait_for_timeout(300)
+    pg.fill('[name=code]', 'a1b2c3d4e5f6a7b8c9'); pg.click('#join-form button.btn'); pg.wait_for_selector('.nav')
+    go(pg, '#/items/all', '.page'); ok('Soy sauce' in pg.inner_text('#app'), 'entering the home ID after signing out opens the same items again')
+    # assistant: the real flow, turned on for developers with ?ai=local. The test stands in for the
+    # AI server at localhost:8787, so no key and no network are needed.
+    pg = b.new_page(viewport={'width': 390, 'height': 844}, locale='en-GB')
+    pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+    pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
+    pg.goto(URL + '&ai=local'); pg.click('text=Start without an account'); pg.wait_for_selector('text=My home')
     # assistant: the real flow. The test stands in for the AI server at localhost:8787, so no key and no network are needed.
     calls = []
     def ai(route):
@@ -128,7 +209,7 @@ with sync_playwright() as p:
     AI_URL = re.compile(r'^http://localhost:8787')
     pg.route(AI_URL, ai)
     go(pg, '#/assistant', 'text=Add by photo')
-    ok(pg.locator('.card.pad >> text=Add by voice').count() == 1 and pg.locator('.composer #chat-in:not([disabled])').count() == 1, 'assistant: same screen, photo and voice buttons, typing is open')
+    ok(pg.locator('.chat-intro >> text=Add by voice').count() == 1 and pg.locator('#assistant-form #chat-in:not([disabled])').count() == 1 and pg.locator('text=Play the photo example').count() == 0, 'assistant with ?ai=local: photo and voice buttons, typing is open, no examples')
     photo = [{'name': 'milk.png', 'mimeType': 'image/png', 'buffer': base64.b64decode(PNG)}]
     pg.set_input_files('#photo-in', files=photo); pg.wait_for_selector('.composer .pending-photo img')
     ok(len(calls) == 0 and pg.locator('.bub.me').count() == 0, 'choosing a photo only attaches it; nothing is sent yet')
@@ -137,7 +218,7 @@ with sync_playwright() as p:
     pg.fill('#chat-in', 'milk from the fridge'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=View Seoul Milk')
     sent = calls[-1]
     ok(sent['body']['text'] == 'milk from the fridge' and pg.locator('.composer .pending-photo').count() == 0, 'the typed text is sent together with the photo, and the preview clears')
-    ok(pg.locator('.bub.me img.bub-img').count() == 1 and pg.get_attribute('.bub.me img.bub-img', 'src').startswith('data:image/jpeg') and 'milk from the fridge' in pg.inner_text('.bub.me'), 'the photo shows in the chat bubble with the typed text')
+    ok(pg.locator('.bub.me img.chat-photo').count() == 1 and pg.get_attribute('.bub.me img.chat-photo', 'src').startswith('data:image/jpeg') and 'milk from the fridge' in pg.inner_text('.bub.me'), 'the photo shows in the chat bubble with the typed text')
     ok(sent['body']['type'] == 'image' and sent['body']['image'].startswith('data:image/jpeg;base64,') and sent['body']['today'] == d(0, '%Y-%m-%d'), 'photo is made smaller in the browser and sent as an image with today\'s date')
     ok(not any(k.lower() in ('x-api-key', 'authorization') for k in sent['headers']), 'no key leaves the browser')
     ok('When did you open it?' in pg.inner_text('.bub.bot'), 'the answer and the follow-up question show in one bubble')
@@ -174,49 +255,6 @@ with sync_playwright() as p:
     pg.unroute(AI_URL)
     errs[:] = [e for e in errs if not re.search(r'502 \(Bad Gateway\)|DeploymentNotFound|net::ERR_FAILED|assistant unreachable', e)]  # caused on purpose above
     go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Eye drops")').count() == 2 and pg.locator('#results a.row:has-text("Seoul Milk")').count() == 1, 'items from the assistant are in the list')
-    # customise home
-    go(pg, '#/customize', 'text=Customize Home'); pg.click('.row:has-text("Shopping list") [data-act=toggleSec]'); pg.wait_for_timeout(200); pg.click('.row:has-text("Recently added") [data-act=toggleSec]'); pg.wait_for_timeout(200)
-    ok(pg.inner_text('.row:has-text("Recently added") [data-act=toggleSec]') == 'Show', 'Customize: each section has a labelled Hide / Show button')
-    go(pg, '#/home', '.assist-card'); h = pg.inner_text('#app'); ok('Shopping list' in h and 'Recently added' not in h, 'Home customisation')
-    # date format and language
-    go(pg, '#/more', 'text=Date format'); pg.click('button:has-text("Date format")'); pg.click(f'button:has-text("YYYY.MM.DD")'); pg.wait_for_timeout(200)
-    go(pg, '#/items/all', '.chips'); pg.click('a.row:has-text("Soy sauce")'); pg.wait_for_selector('text=Use by'); ok('2027.06.30' in pg.inner_text('#app'), 'date format can be changed (YYYY.MM.DD)')
-    go(pg, '#/more', 'text=Language'); ok(pg.locator('.seg [data-v=en][aria-checked=true]').count() == 1 and pg.locator('.seg [data-v=ko]').inner_text() == '한국어', 'language switch shows both languages, the current one selected')
-    pg.click('.seg [data-v=en]'); ok('More' in pg.inner_text('h1'), 'tapping the language already in use changes nothing')
-    pg.click('.seg [data-v=ko]'); pg.wait_for_selector('text=더보기'); go(pg, '#/home', '.assist-card'); ok('도우미' in pg.inner_text('#app'), 'Korean interface')
-    go(pg, '#/more', '.seg'); pg.click('.seg [data-v=en]'); pg.wait_for_selector('text=Language')
-    # 3C: back button, settings rows, Undo everywhere, dialogs, discard prompt
-    ok(pg.locator('.row .ic.chev').count() >= 6, 'settings rows that can be tapped end in a chevron')
-    go(pg, '#/items/all', '.chips'); pg.click('a.row:has-text("Soy sauce")'); pg.wait_for_selector('text=Change reminders')
-    ok(pg.inner_text('.backlink').strip() == 'Back', 'the back button always says Back')
-    go(pg, '#/shopping', '#shop-form'); pg.fill('#shop-form input', 'Coffee'); pg.click('#shop-form button'); pg.wait_for_selector('label.row:has-text("Coffee")')
-    pg.click('label.row:has-text("Coffee") [data-act=delShop]'); pg.wait_for_selector('.toast:has-text("Coffee")'); ok(pg.locator('label.row:has-text("Coffee")').count() == 0, 'deleting a shopping entry happens at once')
-    pg.click('.toast [data-act=undo]'); pg.wait_for_selector('label.row:has-text("Coffee")'); ok(True, '... and Undo brings it back')
-    go(pg, '#/categories', 'text=+ New category'); pg.click('.row:has-text("Fridge") [data-act=delCat]'); pg.wait_for_selector('.toast:has-text("Fridge")')
-    pg.click('.toast [data-act=undo]'); pg.wait_for_timeout(500); go(pg, '#/items/all', '.chips'); ok('Fridge' in pg.inner_text('a.row:has-text("Soy sauce")'), 'deleting a category can be undone, and its items go back into it')
-    go(pg, '#/more', 'text=Name of your home'); pg.click('button:has-text("Name of your home")'); pg.wait_for_selector('#ask-input'); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
-    ok(pg.locator('#ask-form').count() == 0, 'Escape closes a dialog without changes')
-    pg.click('button:has-text("Name of your home")'); pg.wait_for_selector('#ask-input'); pg.mouse.click(195, 40); pg.wait_for_timeout(200); ok(pg.locator('#ask-form').count() == 0, 'a tap outside the dialog closes it')
-    go(pg, '#/edit/new', '#item-form'); pg.fill('[name=name]', 'Half typed'); pg.click('[data-act=back]'); pg.wait_for_selector('text=Discard your changes?')
-    pg.click('[data-ask]'); ok(pg.input_value('[name=name]') == 'Half typed', '"Keep editing" keeps what was typed')
-    pg.click('[data-act=back]'); pg.click('#ask-form button[type=submit]'); pg.wait_for_timeout(300); ok(pg.locator('#item-form').count() == 0, '"Discard" leaves the form')
-    go(pg, '#/edit/new', '#item-form'); pg.click('[data-act=back]'); pg.wait_for_timeout(300); ok(pg.locator('#item-form').count() == 0 and pg.locator('#ask-form').count() == 0, 'an untouched form closes without asking')
-    # snooze: minutes and own time
-    # the date format was switched to YYYY.MM.DD above
-    add(pg, 'Bread', d(0, '%Y.%m.%d')); go(pg, '#/alerts', '[data-act=snooze]'); pg.click('.card:has-text("Bread") [data-act=snooze]'); pg.wait_for_selector('.sheet')
-    labels = pg.locator('.sheet button').all_inner_texts(); ok('In 5 minutes' in labels and 'In 15 minutes' in labels and 'Other time…' in labels, 'Remind me later offers 5 and 15 minutes and "Other time"')
-    pg.click('.sheet button:has-text("Other time")'); pg.wait_for_selector('#later-n'); pg.fill('#later-n', '2x'); ok(pg.get_attribute('#later-n', 'aria-invalid') == 'true', 'own time: letters are flagged while typing')
-    pg.fill('#later-n', '400'); pg.select_option('#later-u', 'days'); ok(pg.get_attribute('#later-n', 'aria-invalid') == 'true', 'own time: more than 365 days is refused')
-    pg.fill('#later-n', '2'); pg.select_option('#later-u', 'hours'); ok('Comes back' in pg.inner_text('#later-preview'), 'own time: shows when it comes back')
-    pg.click('#later-form button[type=submit]'); pg.wait_for_selector('text=COMING BACK LATER'); ok(True, 'own time: snoozes the item')
-    # Undo bar does not follow you around
-    pg.click('[data-act=wake]'); pg.wait_for_selector('.toast'); go(pg, '#/home', '.assist-card'); go(pg, '#/more', 'text=Language'); ok(pg.locator('.toast').count() == 0, 'the Undo bar disappears after you move on')
-    # guest can sign out and come back with the home ID
-    go(pg, '#/more', 'text=Language'); ok(pg.inner_text('[data-testid=home-id]') == 'a1b2c3d4e5f6a7b8c9', 'the home ID is visible in More without signing out'); pg.click('[data-act=signOut]'); pg.wait_for_selector('.sheet')
-    ok('a1b2c3d4e5f6a7b8c9' in pg.inner_text('.sheet') and pg.locator('.sheet button:has-text("Copy home ID")').count() == 1, 'guest sign-out shows the home ID with a Copy button')
-    pg.click('.sheet button.danger-t'); pg.wait_for_selector('button:has-text("Start without an account")'); pg.wait_for_timeout(300)
-    pg.fill('[name=code]', 'a1b2c3d4e5f6a7b8c9'); pg.click('#join-form button.btn'); pg.wait_for_selector('.nav')
-    go(pg, '#/items/all', '.page'); ok('Soy sauce' in pg.inner_text('#app'), 'entering the home ID after signing out opens the same items again')
     b.close()
 print('console errors:', errs)
 sys.exit(1 if fails or errs else 0)

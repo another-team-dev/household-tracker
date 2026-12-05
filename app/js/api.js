@@ -1,16 +1,17 @@
 // One small data interface with two back ends:
 //   - Supabase (the real one);
 //   - an in-memory mock, used with ?mock in the address for local tests.
-import { SUPABASE_URL, SUPABASE_KEY, ASSISTANT_URL } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, ASSISTANT_TARGET, LOCAL_ASSISTANT_URL } from './config.js';
 
 const TABLES = ['items', 'categories', 'reminder_rules', 'shopping_entries', 'activity_log'];
 
 // The AI assistant: one POST with a photo or a text and some context; the answer is
-// { reply, question, add: [items], update: [{ id, set }] }, already checked on the server.
-async function callAssistant(payload, headers = {}) {
+// { reply, question, corrected_text, add: [items], update: [{ id, set }] }, already checked on the server.
+// Errors carry a code the chat explains: ai_unreachable, ai_missing (not deployed), ai_error, or assistantLimit.
+async function callLocalAssistant(payload) {
   let res;
   try {
-    res = await fetch(ASSISTANT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(payload) });
+    res = await fetch(LOCAL_ASSISTANT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   } catch {
     throw Object.assign(new Error('assistant unreachable'), { code: 'ai_unreachable' });
   }
@@ -23,6 +24,17 @@ export async function createApi() {
   return new URLSearchParams(location.search).has('mock') ? mockApi() : supabaseApi();
 }
 
+// ?mock&assistant: a fixed, offline answer in the real format, for UI tests. No AI is contacted.
+//   "add Pineapple" adds an item; "opened <name>" marks an existing item opened today; a photo adds Seoul Milk.
+function sampleAnswer({ type, text = '', items = [], today }) {
+  if (type === 'image') return { reply: 'Added Seoul Milk.', question: null, corrected_text: null, add: [{ name: 'Seoul Milk', quantity: 1, unit: 'carton', category: 'Food', date_type: 'expiration', printed_date: today, confidence: 'high' }], update: [] };
+  const add = /^add (.+)$/i.exec(text), opened = /^opened (.+)$/i.exec(text);
+  const found = opened && items.find((i) => i.name.toLowerCase() === opened[1].trim().toLowerCase());
+  if (add) return { reply: `Added ${add[1]}.`, question: null, corrected_text: null, add: [{ name: add[1], quantity: 1, unit: '', date_type: 'none' }], update: [] };
+  if (found) return { reply: `Marked ${found.name} as opened today.`, question: null, corrected_text: null, add: [], update: [{ id: found.id, set: { opened_on: today } }] };
+  return { reply: text, question: null, corrected_text: null, add: [], update: [] };
+}
+
 async function supabaseApi() {
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
   const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -32,20 +44,38 @@ async function supabaseApi() {
     async signInGuest() { return ok(await sb.auth.signInAnonymously()).user; },
     async signOut() { ok(await sb.auth.signOut()); },
     async households() {
-      return ok(await sb.from('household_members').select('joined_at, households(*)').order('joined_at', { ascending: false }))
-        .map((m) => m.households).filter(Boolean);
+      return ok(await sb.from('household_members').select('role, joined_at, households(*)').eq('user_id', (await this.user())?.id).order('joined_at', { ascending: false }))
+        .filter((m) => m.households).map((m) => ({ ...m.households, role: m.role }));
     },
     async rpc(name, args) { return ok(await sb.rpc(name, args)); },
     async select(table, householdId) { return ok(await sb.from(table).select('*').eq('household_id', householdId)); },
     async insert(table, row) { return ok(await sb.from(table).insert(row).select().single()); },
     async update(table, id, patch) { return ok(await sb.from(table).update(patch).eq('id', id).select().single()); },
     async remove(table, id) { ok(await sb.from(table).delete().eq('id', id)); },
+    async updatePendingShopping(id, patch, expectedQuantity) {
+      let query = sb.from('shopping_entries').update(patch).eq('id', id).eq('checked', false);
+      if (expectedQuantity !== undefined) query = query.eq('quantity', expectedQuantity);
+      return ok(await query.select().maybeSingle());
+    },
+    async removePendingShopping(id) {
+      return ok(await sb.from('shopping_entries').delete().eq('id', id).eq('checked', false).select('id').maybeSingle());
+    },
+    async insertItems(rows) { return ok(await sb.from('items').insert(rows).select()); },
+    async askAssistant(payload) {
+      if (ASSISTANT_TARGET === 'local') return callLocalAssistant(payload);
+      if (ASSISTANT_TARGET !== 'supabase') throw Object.assign(new Error('assistant is off'), { code: 'ai_missing' });
+      // The deployed function checks the session and household itself; invoke() sends the session token.
+      const { data, error } = await sb.functions.invoke('assistant', { body: payload });
+      if (!error) return data;
+      const status = error.context?.status;
+      if (!status) throw Object.assign(new Error(error.message), { code: 'ai_unreachable' });
+      const body = await error.context.json?.().catch(() => ({})) ?? {};
+      throw Object.assign(new Error(body.error || `assistant answered ${status}`), { code: status === 404 ? 'ai_missing' : 'ai_error', assistantLimit: status === 429 });
+    },
+    async savePushSubscription(row) { ok(await sb.from('push_subscriptions').upsert(row, { onConflict: 'endpoint' })); },
+    async removePushSubscription(userId, endpoint) { ok(await sb.from('push_subscriptions').delete().eq('user_id', userId).eq('endpoint', endpoint)); },
     async settings(userId) { return ok(await sb.from('user_settings').select('*').eq('user_id', userId).maybeSingle()); },
     async saveSettings(userId, patch) { return ok(await sb.from('user_settings').upsert({ user_id: userId, ...patch }).select().single()); },
-    async assistant(payload) {
-      const token = (await sb.auth.getSession()).data.session?.access_token;
-      return callAssistant(payload, { apikey: SUPABASE_KEY, ...(token ? { Authorization: `Bearer ${token}` } : {}) });
-    },
   };
 }
 
@@ -68,10 +98,10 @@ function mockApi() {
     async user() { return user; },
     async signInGuest() { user = { id: uid(), is_anonymous: true }; return user; },
     async signOut() { user = null; },
-    async households() { return household && user && household.members.includes(user.id) ? [household] : []; },
+    async households() { return household && user && household.members.includes(user.id) ? [{ ...household, role: household.owner === user.id ? 'owner' : 'member' }] : []; },
     async rpc(name, args) {
       if (name === 'create_household') {
-        household = { id: uid(), name: args.household_name, join_code: 'a1b2c3d4e5f6a7b8c9', timezone: 'Asia/Seoul', members: [user.id] };
+        household = { id: uid(), name: args.household_name, join_code: 'a1b2c3d4e5f6a7b8c9', timezone: 'Asia/Seoul', members: [user.id], owner: user.id };
         db.reminder_rules.push({ ...defaults.reminder_rules, id: uid(), household_id: household.id, item_id: null, offset_amount: 7 });
         db.reminder_rules.push({ ...defaults.reminder_rules, id: uid(), household_id: household.id, item_id: null, repeat_every_amount: 1, repeat_every_unit: 'days' });
         return household.id;
@@ -81,15 +111,34 @@ function mockApi() {
     },
     async select(table) { return db[table].map((r) => ({ ...r })); },
     async insert(table, row) { const r = derive(table, { ...(defaults[table] || {}), id: uid(), created_at: now(), updated_at: now(), ...row }); db[table].push(r); return { ...r }; },
-    async update(table, id, patch) { const r = db[table].find((x) => x.id === id); if (!r) throw new Error('Not found'); Object.assign(r, patch, { updated_at: now() }); derive(table, r); return { ...r }; },
+    async update(table, id, patch) {
+      if (table === 'households') {
+        if (!household || household.id !== id || household.owner !== user?.id) throw new Error('Only the owner may update the household');
+        Object.assign(household, patch);
+        return { ...household };
+      }
+      const r = db[table].find((x) => x.id === id); if (!r) throw new Error('Not found'); Object.assign(r, patch, { updated_at: now() }); derive(table, r); return { ...r }; },
     async remove(table, id) {
       db[table] = db[table].filter((x) => x.id !== id);
       if (table === 'items') db.reminder_rules = db.reminder_rules.filter((x) => x.item_id !== id);
       if (table === 'categories') db.items.forEach((i) => { if (i.category_id === id) i.category_id = null; });
     },
+    async updatePendingShopping(id, patch, expectedQuantity) {
+      const row = db.shopping_entries.find((x) => x.id === id && !x.checked);
+      if (!row || (expectedQuantity !== undefined && Number(row.quantity) !== Number(expectedQuantity))) return null;
+      return this.update('shopping_entries', id, patch);
+    },
+    async removePendingShopping(id) {
+      if (!db.shopping_entries.some((x) => x.id === id && !x.checked)) return null;
+      await this.remove('shopping_entries', id);
+      return { id };
+    },
+    async insertItems(rows) { return Promise.all(rows.map((row) => this.insert('items', row))); },
+    async askAssistant(payload) {
+      if (ASSISTANT_TARGET === 'local') return callLocalAssistant(payload); // only the data is pretend; the AI is real
+      return sampleAnswer(payload);
+    },
     async settings() { return settings; },
     async saveSettings(userId, patch) { settings = { user_id: userId, ...(settings || {}), ...patch }; return settings; },
-    // Only the data is pretend in ?mock mode; the assistant is the real one.
-    async assistant(payload) { return callAssistant(payload); },
   };
 }

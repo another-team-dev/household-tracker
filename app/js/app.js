@@ -1,14 +1,21 @@
-import { t, setLang, getLang, fmtDate, fmtDateTime, dateState, maskDate, datePlaceholder, getDateFormat, setDateFormat, DATE_FORMATS } from './i18n.js';
+import { t, setLang, getLang, getLocale, SUPPORTED_LANGUAGES, fmtDate, fmtDateTime, dateState, maskDate, datePlaceholder, getDateFormat, setDateFormat, DATE_FORMATS } from './i18n.js';
 import { createApi } from './api.js';
-import { ASSISTANT_IS_LOCAL } from './config.js';
+import { ASSISTANT_TARGET } from './config.js';
+import { existingSubscription, pushState, subscribeToPush, unsubscribeFromPush } from './push.js';
+const PARAMS = new URLSearchParams(location.search);
+const MOCK_MODE = PARAMS.has('mock');
+// The real AI assistant (photo, voice, text). Off on the published site until LIVE_ASSISTANT is set
+// in config.js; developers turn it on from localhost with ?ai=local or ?ai=supabase. When it is off,
+// the chat plays the prepared examples.
+const AI_ON = Boolean(ASSISTANT_TARGET);
 
 const SOON_DAYS = 7; // "needs attention" window; deliberately independent of reminder settings
-const SECTIONS = ['attention', 'categories', 'recent', 'shopping', 'low'];
-const DEFAULT_LAYOUT = { order: SECTIONS, hidden: ['shopping', 'low'] };
+const SECTIONS = ['attention', 'shopping', 'categories', 'recent', 'low'];
+const DEFAULT_LAYOUT = { order: SECTIONS, hidden: ['low'] };
 const UNITS = ['minutes', 'hours', 'days', 'weeks'];
 const SCOPES = ['new_and_empty', 'all', 'new'];
 
-const S = { chatDraft: '', pendingPhoto: null, user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false };
+const S = { user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false, assistantDraft: '', pendingPhoto: null };
 let api;
 
 // ---------- helpers ----------
@@ -20,6 +27,11 @@ const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Da
 const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
 const diff = (a, b) => Math.round((parse(a) - parse(b)) / 864e5);
 const num = (v) => Number(v);
+const normalizeName = (name) => name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+const shoppingLink = (entry, source) => source && normalizeName(entry.name) === normalizeName(source.name) && entry.unit === (source.unit || '') ? source.id : null;
+const pendingShopChanges = new Set();
+const nextShopQuantity = (quantity, step) => Math.round((num(quantity) + step) * 100) / 100;
+const validShopStep = (quantity) => quantity > 0 && quantity <= 99999;
 const qty = (i) => (i.unit ? `${num(i.quantity)} ${i.unit}` : `×${num(i.quantity)}`);
 const cat = (id) => S.cats.find((c) => c.id === id);
 const catName = (id) => cat(id)?.name ?? t('uncategorized');
@@ -37,6 +49,10 @@ function info(i) {
 const snoozed = (i) => !!i.snoozed_until && new Date(i.snoozed_until) > new Date();
 const dueSoon = (i) => ['expired', 'soon'].includes(info(i).status);
 const needsAttention = (i) => dueSoon(i) && !snoozed(i);
+const purchaseReminders = () => S.shop.filter((x) => !x.checked && x.purchase_remind_at)
+  .sort((a, b) => a.purchase_remind_at.localeCompare(b.purchase_remind_at));
+const duePurchases = () => purchaseReminders().filter((x) => +new Date(x.purchase_remind_at) <= Date.now());
+const tomorrowAtNine = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d; };
 function pill(i) {
   const { left, status } = info(i);
   if (status === 'nodate') return `<span class="muted small">${t('noDate')}</span>`;
@@ -93,10 +109,11 @@ function friendly(e) {
 }
 // Small in-page dialog: resolves to true / the typed text, or null when cancelled.
 function ask({ title, body = '', input = null, ok = t('ok'), cancel = t('cancel'), danger = false, v = '', max = '', placeholder = '' }) {
+  const trigger = document.activeElement;
   return new Promise((resolve) => {
     const field = input === null ? '' : `<div class="field"><input id="ask-input" value="${esc(input)}" ${v ? `data-v="${v}"` : ''} ${max ? `data-max="${max}"` : ''} ${v === 'date' || v === 'days' ? 'inputmode="numeric"' : ''} placeholder="${esc(placeholder)}" maxlength="60" autocomplete="off" aria-label="${esc(title)}"><p class="msg" role="alert"></p></div>`;
-    $('#modal').innerHTML = `<div class="backdrop"><form class="sheet" id="ask-form" novalidate><h2>${esc(title)}</h2>${body ? `<p class="muted">${esc(body)}</p>` : ''}${field}<div class="row-btns"><button type="button" class="btn soft" data-ask="cancel">${esc(cancel)}</button><button type="submit" class="btn ${danger ? 'danger' : 'pri'}">${esc(ok)}</button></div></form></div>`;
-    const done = (val) => { $('#modal').innerHTML = ''; resolve(val); };
+    $('#modal').innerHTML = `<div class="backdrop"><form class="sheet" id="ask-form" role="dialog" aria-modal="true" aria-labelledby="ask-title" novalidate><h2 id="ask-title">${esc(title)}</h2>${body ? `<p class="muted">${esc(body)}</p>` : ''}${field}<div class="row-btns"><button type="button" class="btn soft" data-ask="cancel">${esc(cancel)}</button><button type="submit" class="btn ${danger ? 'danger' : 'pri'}">${esc(ok)}</button></div></form></div>`;
+    const done = (val) => { closeDialog(trigger); resolve(val); };
     $('#ask-form').addEventListener('submit', (e) => {
       e.preventDefault();
       if (input === null) return done(true);
@@ -111,33 +128,51 @@ function ask({ title, body = '', input = null, ok = t('ok'), cancel = t('cancel'
   });
 }
 // A short list of choices; resolves to the chosen value or null.
-function choose({ title, body = '', options, remember = '' }) {
+function choose({ title, body = '', options, remember = '', cancel = t('cancel') }) {
+  const trigger = document.activeElement;
   return new Promise((resolve) => {
-    $('#modal').innerHTML = `<div class="backdrop"><div class="sheet" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${body ? `<p class="muted">${esc(body)}</p>` : ''}${options.map((o, n) => `<button class="btn ${o.on ? 'pri' : o.danger ? 'line danger-t' : 'line'}" data-choice="${n}">${esc(o.label)}</button>`).join('')}${remember ? `<label class="check"><input type="checkbox" id="choose-remember">${esc(remember)}</label>` : ''}<button class="btn soft" data-choice="-1">${t('cancel')}</button></div></div>`;
-    $('#modal').querySelectorAll('[data-choice]').forEach((b) => b.addEventListener('click', () => { choose.remembered = !!$('#choose-remember')?.checked; $('#modal').innerHTML = ''; resolve(options[b.dataset.choice]?.value ?? null); }));
-    dismissable(() => { $('#modal').innerHTML = ''; resolve(null); });
+    $('#modal').innerHTML = `<div class="backdrop"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${body ? `<p class="muted">${esc(body)}</p>` : ''}${options.map((o, n) => `<button class="btn ${o.on ? 'pri' : o.danger ? 'line danger-t' : 'line'}" data-choice="${n}">${esc(o.label)}</button>`).join('')}${remember ? `<label class="check"><input type="checkbox" id="choose-remember">${esc(remember)}</label>` : ''}<button class="btn soft" data-choice="-1">${esc(cancel)}</button></div></div>`;
+    const done = (value) => { closeDialog(trigger); resolve(value); };
+    $('#modal').querySelectorAll('[data-choice]').forEach((b) => b.addEventListener('click', () => { choose.remembered = !!$('#choose-remember')?.checked; done(options[b.dataset.choice]?.value ?? null); }));
+    dismissable(() => done(null));
     $('#modal').querySelector('[data-choice]').focus();
   });
 }
 
-// Escape, or a tap on the dimmed area outside the dialog, cancels it.
+function closeDialog(trigger) {
+  $('#modal').replaceChildren();
+  $('#app').inert = false;
+  if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+}
+
+// Keep focus inside the active sheet; Escape and the backdrop cancel.
 function dismissable(cancel) {
   const bd = $('#modal .backdrop');
+  $('#app').inert = true;
   bd.addEventListener('click', (e) => { if (e.target === bd) cancel(); });
-  bd.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } });
+  bd.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); cancel(); return; }
+    if (e.key !== 'Tab') return;
+    const controls = [...bd.querySelectorAll('button, input, select, textarea, a[href]')]
+      .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+    const first = controls[0], last = controls.at(-1);
+    if (e.shiftKey && e.target === first) { e.preventDefault(); last?.focus(); }
+    if (!e.shiftKey && e.target === last) { e.preventDefault(); first?.focus(); }
+  });
 }
 // "Remind me later" with your own number of minutes, hours or days. Resolves to a Date or null.
 function askLater(name) {
+  const trigger = document.activeElement;
   return new Promise((resolve) => {
     const units = ['minutes', 'hours', 'days'];
-    $('#modal').innerHTML = `<div class="backdrop"><form class="sheet" id="later-form" novalidate><h2>${esc(t('remindLaterQ', { name }))}</h2>
+    $('#modal').innerHTML = `<div class="backdrop"><form class="sheet" id="later-form" role="dialog" aria-modal="true" aria-labelledby="later-title" novalidate><h2 id="later-title">${esc(t('remindLaterQ', { name }))}</h2>
       <div class="field"><div class="inline"><input id="later-n" data-v="later" inputmode="numeric" value="30" maxlength="4" class="tiny" aria-label="${t('amount')}"><select id="later-u" aria-label="${t('unit')}">${units.map((u) => `<option value="${u}" ${u === 'minutes' ? 'selected' : ''}>${t('u_' + u, { n: 2 })}</option>`).join('')}</select></div><p class="msg" role="alert"></p></div>
       <p class="hint" id="later-preview"></p>
       <div class="row-btns"><button type="button" class="btn soft" data-ask="cancel">${t('cancel')}</button><button type="submit" class="btn pri">${t('remindLater')}</button></div></form></div>`;
     const n = $('#later-n'), u = $('#later-u'), ms = { minutes: 6e4, hours: 36e5, days: 864e5 };
     const when = () => new Date(Date.now() + Number(n.value) * ms[u.value]);
     const preview = () => { $('#later-preview').textContent = check(n, false) || !n.value ? '' : t('comesBackAt', { d: fmtDateTime(when()) }); };
-    const done = (v) => { $('#modal').innerHTML = ''; resolve(v); };
+    const done = (v) => { closeDialog(trigger); resolve(v); };
     n.addEventListener('input', preview); u.addEventListener('change', () => { check(n, false); preview(); });
     $('#later-form').addEventListener('submit', (e) => { e.preventDefault(); if (check(n, true)) return n.focus(); done(when()); });
     $('#modal').querySelector('[data-ask]').addEventListener('click', () => done(null));
@@ -221,45 +256,99 @@ async function archiveItem(i, message, reason, kind, amount) {
   if (kind) log(i, kind, amount);
   await load('items');
   if (route().name === 'item' && route().id === i.id) back(); else render();
-  toast(message, async () => { await api.update('items', i.id, { archived_at: null, archive_reason: null }); await load('items'); render(); toast(t('undone')); });
+  const undoArchive = async () => { await api.update('items', i.id, { archived_at: null, archive_reason: null }); await load('items'); render(); toast(t('undone')); };
+  if (reason === 'used') {
+    const existing = S.shop.find((x) => x.item_id === i.id && !x.checked);
+    const decision = await choose({ title: t('rebuyTitle', { name: i.name }), body: message,
+      cancel: t('skip'), options: [
+        { value: 'shopping', label: t(existing ? 'openShopping' : 'addToShopping'), on: true },
+        { value: 'remind', label: t('buyTomorrow') },
+      ] });
+    if (decision && existing) {
+      if (decision === 'remind') {
+        const old = existing.purchase_remind_at || null;
+        const updated = await api.updatePendingShopping(existing.id, { purchase_remind_at: tomorrowAtNine().toISOString() });
+        await load('shop'); render();
+        if (updated) return toast(t('purchaseScheduled'), async () => {
+          await api.updatePendingShopping(existing.id, { purchase_remind_at: old }); await load('shop'); await undoArchive();
+        });
+      } else go('#/shopping');
+    } else if (decision) {
+      const entry = await shopDialog({ ...i, rebuy: true, purchase_remind_at: decision === 'remind' ? tomorrowAtNine().toISOString() : null });
+      if (entry) {
+        const row = await addShopping(entry, shoppingLink(entry, i));
+        return toast(t('addedToShopping', { name: entry.name }), async () => {
+          await api.removePendingShopping(row.id); await load('shop'); await undoArchive();
+        });
+      }
+    }
+  }
+  toast(message, undoArchive);
 }
 
 // ---------- views ----------
 const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 const ICONS = {
-  back: 'm14 5-7 7 7 7', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M6 18 18 6', search: 'M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
-  more: 'M5 12h.01M12 12h.01M19 12h.01', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4', spark: 'm12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z', camera: 'M4 6h4l2-3h4l2 3h4v14H4ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z', mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3', send: 'm5 12 7-7 7 7M12 5v15',
+  back: 'm14 5-7 7 7 7', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', close: 'M6 6l12 12M6 18 18 6', search: 'M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
+  settings: 'M9.6 3h4.8l.5 2.3 1.4.8 2.3-.7 2.4 4.2-1.8 1.6v1.6l1.8 1.6-2.4 4.2-2.3-.7-1.4.8-.5 2.3H9.6l-.5-2.3-1.4-.8-2.3.7L3 14.4l1.8-1.6v-1.6L3 9.6l2.4-4.2 2.3.7 1.4-.8L9.6 3ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4', spark: 'm12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z', camera: 'M4 6h4l2-3h4l2 3h4v14H4ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z', mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3', send: 'm5 12 7-7 7 7M12 5v15',
+  boxes: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  box: 'M4 7l8-4 8 4-8 4-8-4Zm0 0v10l8 4 8-4V7M12 11v10M8 5l8 4',
+  check: 'm5 12 4 4L19 6', pencil: 'm4 16-1 5 5-1L20 8l-4-4ZM14 6l4 4', basket: 'M3 9h18l-2 11H5ZM8 9l4-6 4 6M9 13v3m6-3v3',
   home: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z', cal: 'M4 6h16v15H4ZM4 10h16M8 3v5M16 3v5', down: 'm6 9 6 6 6-6', up: 'm6 15 6-6 6 6', chev: 'm9 6 6 6-6 6', bin: 'M4 7h16M10 11v6M14 11v6M9 7V4h6v3M6 7l1 13h10l1-13',
 };
 // The back button always says "Back" and goes to the screen you came from.
 const top = (_label, right = '') => `<div class="top"><button class="link backlink" data-act="back">${icon('back')}${t('back')}</button>${right}</div>`;
-const h1 = (title, sub = '') => `<div><h1>${esc(title)}</h1>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}</div>`;
-const rowLink = (href, title, sub, end = '') => `<a class="row" href="${href}"><span class="grow"><span class="row-t">${esc(title)}</span>${sub ? `<span class="row-m">${sub}</span>` : ''}</span>${end}</a>`;
-// A settings row: name, optional description, current value in grey, and › to show it can be tapped.
-const setRow = ({ href = '', act = '', title, sub = '', value = '' }) => { const inner = `<span class="grow"><span class="row-t">${esc(title)}</span>${sub ? `<span class="row-m">${esc(sub)}</span>` : ''}</span>${value !== '' ? `<span class="val">${esc(value)}</span>` : ''}${icon('chev', 'chev')}`; return href ? `<a class="row" href="${href}">${inner}</a>` : `<button class="row" data-act="${act}">${inner}</button>`; };
+const h1 = (title, sub = '') => `<div class="page-heading"><h1>${esc(title)}</h1>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}</div>`;
+function setRow({ href = '', act = '', title, sub = '', value = '', control = '', code = '', className = '' }) {
+  const tag = href ? 'a' : act ? 'button' : 'div';
+  const attrs = href ? `href="${esc(href)}"` : act ? `type="button" data-act="${esc(act)}"` : '';
+  const description = sub ? `<span class="row-m">${esc(sub)}</span>` : '';
+  return `<${tag} class="row ${className}" ${attrs}>
+    <span class="grow"><span class="row-t">${esc(title)}</span>
+      ${code ? `<code class="home-id" data-testid="home-id">${esc(code)}</code>` : ''}
+      ${code ? '' : description}</span>
+    ${value !== '' ? `<span class="val">${esc(value)}</span>` : ''}
+    ${href || act ? icon('chev', 'chev') : control}
+    ${code ? description : ''}
+  </${tag}>`;
+}
 // A switch between a few options, all visible; the active one is highlighted.
 const seg = (label, act, options, current) => `<div class="seg" role="radiogroup" aria-label="${esc(label)}">${options.map(([v, text, lang]) => `<button role="radio" aria-checked="${v === current}" class="${v === current ? 'on' : ''}" data-act="${act}" data-v="${v}" ${lang ? `lang="${lang}"` : ''}>${esc(text)}</button>`).join('')}</div>`;
-const langSwitch = () => seg(t('language'), 'setLang', [['en', 'English', 'en'], ['ko', '한국어', 'ko']], getLang());
-const binBtn = (act, id, label) => `<button type="button" class="round flat" data-act="${act}" data-id="${id}" aria-label="${esc(label)}">${icon('bin')}</button>`;
-const itemRow = (i, withCat = true) => rowLink(`#/item/${i.id}`, i.name, meta(i, withCat), pill(i));
+const langSwitch = () => seg(t('language'), 'setLang', [['en', 'English', 'en'], ['ko', '한국어', 'ko'], ['ru', 'Русский', 'ru']], getLang());
+const binBtn = (act, id, label, disabled = false) => `<button type="button" class="round flat" data-act="${act}" data-id="${id}" aria-label="${esc(label)}" ${disabled ? 'disabled' : ''}>${icon('bin')}</button>`;
+const itemRow = (i, withCat = true) => `<a class="row item-row" href="#/item/${i.id}"><span class="row-icon">${icon('box')}</span><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i, withCat)}</span></span>${pill(i)}</a>`;
 const card = (inner) => `<div class="card">${inner}</div>`;
-const empty = (text) => `<p class="empty">${esc(text)}</p>`;
+const empty = (text, symbol = '') => `<p class="empty">${symbol ? `<span class="empty-icon">${icon(symbol)}</span>` : ''}<span>${esc(text)}</span></p>`;
 
 function nav(active) {
-  const n = S.items.filter(needsAttention).length;
-  const tab = (name, href, ic, label, dot = '') => `<a class="tab ${active === name ? 'on' : ''}" href="${href}" ${active === name ? 'aria-current="page"' : ''}>${icon(ic)}${esc(label)}${dot}</a>`;
-  return `<nav class="nav" aria-label="${t('mainNav')}">${tab('home', '#/home', 'home', t('home'))}<a class="assist" href="#/assistant">${icon('spark')}${t('assistant')}</a>${tab('alerts', '#/alerts', 'bell', t('reminders'), n ? `<span class="dot">${n}</span>` : '')}</nav>`;
+  const n = S.items.filter(needsAttention).length + duePurchases().length;
+  const tab = (name, href, ic, label, dot = '') => `<a class="tab ${active === name ? 'on' : ''}" href="${href}" ${active === name ? 'aria-current="page"' : ''}>${icon(ic)}<span>${esc(label)}</span>${dot}</a>`;
+  return `<nav class="nav" aria-label="${t('mainNav')}">${tab('home', '#/home', 'home', t('home'))}${tab('assistant', '#/assistant', 'spark', t('assistant'))}${tab('alerts', '#/alerts', 'bell', t('reminders'), n ? `<span class="dot">${n}</span>` : '')}</nav>`;
 }
 
 function vWelcome() {
-  return `<main class="page welcome"><div class="lang-top">${langSwitch()}</div><h1 class="brand">${t('appName')}</h1><p class="sub center">${t('tagline')}</p>
-    <button class="btn pri big" data-act="guest">${t('startGuest')}</button>
-    <p class="small muted center">${t('guestNote')}</p>
-    <section class="signin-soon" aria-labelledby="soon-h"><p id="soon-h" class="soon-h"><span>${t('otherSignIn')}</span><span class="soon-tag">${t('comingSoon')}</span></p>
-      ${[['google', t('withGoogle')], ['kakao', t('withKakao')], ['mail', t('withEmail')]].map(([k, label]) => `<button type="button" class="btn big off ${k}" aria-disabled="true" data-act="notYet">${esc(label)}</button>`).join('')}
+  return `<main class="page welcome"><div class="lang-top">${langSwitch()}</div>
+    <header class="welcome-head"><span class="brand-mark">${icon('home')}</span><div class="page-heading"><h1 class="brand">${t('appName')}</h1><p class="sub">${t('tagline')}</p></div></header>
+    <div class="welcome-actions">
+      <div class="welcome-option">
+        <button type="button" class="btn pri big" data-act="guest" aria-describedby="guest-note">${t('startGuest')}</button>
+        <p id="guest-note" class="small muted">${t(MOCK_MODE ? 'guestMockNote' : 'guestNote')}</p>
+      </div>
+      <div class="welcome-option">
+        <button type="button" class="btn big google-signin" aria-describedby="google-status" disabled><img src="./icons/google-g.png" width="20" height="20" alt="">${t('withGoogle')}</button>
+        <p id="google-status" class="small muted">${t('googleSoon')}</p>
+      </div>
+    </div>
+    <section class="join" aria-labelledby="join-title">
+      <h2 id="join-title">${t('haveCode')}</h2>
+      <form id="join-form" class="field" novalidate>
+        <div class="inline start"><div class="fl-wrap grow">${floating('code', t('codePlaceholder'), 'data-v="code" maxlength="24" autocapitalize="off" spellcheck="false"')}<p class="msg" role="alert"></p></div><button class="btn soft">${t('join')}</button></div>
+      </form>
+      <details class="join-help">
+        <summary>${t('homeIdHelp')}${icon('down', 'chev')}</summary>
+        <div class="join-copy"><p>${t('tip_code', { settings: t('settings') })}</p><p>${t('homeIdPrivacy')}</p></div>
+      </details>
     </section>
-    <form id="join-form" class="join field" novalidate><div class="lab-row"><span>${t('haveCode')}</span>${infoBtn()}</div><p class="tip" hidden>${t('tip_code')}</p>
-      <div class="inline start"><div class="fl-wrap grow">${floating('code', t('codePlaceholder'), 'data-v="code" maxlength="24" autocapitalize="off" spellcheck="false"')}<p class="msg" role="alert"></p></div><button class="btn line">${t('join')}</button></div></form>
     </main>`;
 }
 // Input whose label starts inside the box and moves up onto its top edge once you type, so it never disappears.
@@ -269,15 +358,15 @@ const infoBtn = () => `<button type="button" class="info" data-act="tip" aria-ex
 const SECTION_VIEW = {
   attention() {
     const list = S.items.filter(needsAttention).sort(urgency);
-    return `<section><div class="h2"><h2>${t('needsAttention')}</h2>${list.length > 3 ? `<a class="link" href="#/alerts">${t('seeAll', { n: list.length })}</a>` : ''}</div>${list.length ? card(list.slice(0, 3).map((i) => itemRow(i)).join('')) : empty(t('nothingDue'))}</section>`;
+    return `<section><div class="h2"><h2>${t('needsAttention')}</h2>${list.length > 3 ? `<a class="link" href="#/alerts">${t('seeAll', { n: list.length })}</a>` : ''}</div>${list.length ? card(list.slice(0, 3).map((i) => itemRow(i)).join('')) : empty(t('nothingDue'), 'check')}</section>`;
   },
   categories() {
     const tile = (href, name, list, dark = '') => {
       const due = list.filter(needsAttention).length;
-      return `<a class="tile ${dark}" href="${href}"><span class="tile-n">${esc(name)}</span><span class="tile-m">${t('nItems', { n: list.length })}${due ? `<br><b class="warn">${t('nDue', { n: due })}</b>` : ''}</span></a>`;
+      return `<a class="tile ${dark}" href="${href}"><span class="tile-icon">${icon(dark ? 'boxes' : 'box')}</span><span class="tile-n">${esc(name)}</span><span class="tile-m">${t('nItems', { n: list.length })}${due ? `<br><b class="warn">${t('nDue', { n: due })}</b>` : ''}</span></a>`;
     };
     const uncategorized = S.items.filter((i) => !i.category_id);
-    return `<section><div class="h2"><h2>${t('categories')}</h2><a class="link" href="#/categories">${t('edit')}</a></div><div class="tiles">${tile('#/items/all', t('allItems'), S.items, 'all')}${S.cats.map((c) => tile(`#/items/${c.id}`, c.name, S.items.filter((i) => i.category_id === c.id))).join('')}${uncategorized.length ? tile('#/items/none', t('uncategorized'), uncategorized) : ''}<button class="tile add" data-act="newCat">${t('newCategory')}</button></div></section>`;
+    return `<section><div class="h2"><h2>${t('categories')}</h2><a class="link" href="#/categories">${t('edit')}</a></div><div class="tiles">${tile('#/items/all', t('allItems'), S.items, 'all')}${S.cats.map((c) => tile(`#/items/${c.id}`, c.name, S.items.filter((i) => i.category_id === c.id))).join('')}${uncategorized.length ? tile('#/items/none', t('uncategorized'), uncategorized) : ''}<button class="tile add" data-act="newCat"><span class="tile-n">${t('newCategory')}</span></button></div></section>`;
   },
   recent() {
     const list = [...S.items].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
@@ -285,7 +374,8 @@ const SECTION_VIEW = {
   },
   shopping() {
     const list = S.shop.filter((x) => !x.checked);
-    return `<section><div class="h2"><h2>${t('shoppingList')}</h2><a class="link" href="#/shopping">${t('seeAllPlain')}</a></div>${list.length ? card(list.slice(0, 3).map((x) => `<div class="row"><span class="row-t">${esc(x.name)}</span><span class="muted small">${num(x.quantity)} ${esc(x.unit)}</span></div>`).join('')) : empty(t('nothingToBuy'))}</section>`;
+    return `<section><div class="h2"><h2>${t('shoppingList')}</h2><a class="link" href="#/shopping">${t('viewShopping')}${icon('chev', 'chev')}</a></div>
+      ${list.length ? `<div class="card">${list.slice(0, 3).map((x) => `<a class="row shop-preview-row" href="#/shopping"><span class="row-t grow">${esc(x.name)}</span><span class="muted small">${esc(qty(x))}</span></a>`).join('')}${list.length > 3 ? `<p class="small muted shop-extra">${esc(t('andMoreItems', { n: list.length - 3 }))}</p>` : ''}</div>` : empty(t('nothingToBuy'), 'basket')}</section>`;
   },
   low() {
     const list = S.items.filter((i) => i.running_out);
@@ -294,11 +384,14 @@ const SECTION_VIEW = {
 };
 
 function vHome() {
-  const date = new Date().toLocaleDateString(getLang() === 'ko' ? 'ko-KR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = new Date().toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
   const sections = S.layout.order.filter((x) => !S.layout.hidden.includes(x)).map((x) => SECTION_VIEW[x]()).join('');
-  return `<main class="page with-nav"><div class="top"><div><p class="sub">${esc(date)}</p><h1>${esc(S.hh.name)}</h1><p class="sub">${t('totalItems', { n: S.items.length, c: S.cats.length })}</p></div><div class="inline"><a class="round" href="#/items/all?focus=1" aria-label="${t('search')}">${icon('search')}</a><a class="round" href="#/more" aria-label="${t('more')}">${icon('more', 'bold')}</a></div></div>
-    <a class="assist-card" href="#/assistant"><span class="assist-h">${icon('spark')}${t('assistCard')}</span><span class="assist-in">${t('assistExample')}</span></a>
-    <a class="btn line" href="#/edit/new">${icon('plus')}${t('addManuallyBtn')}</a>
+  return `<main class="page home-page with-nav"><header class="home-head"><div class="page-heading"><p class="home-date">${esc(date)}</p><h1>${esc(S.hh.name)}</h1></div><div class="inline"><a class="round" href="#/items/all?focus=1" aria-label="${t('search')}">${icon('search')}</a><a class="round" href="#/more" aria-label="${t('settings')}">${icon('settings')}</a></div></header>
+    <section class="home-stock" aria-label="${t('allItems')}">
+      <a class="stock-summary" href="#/items/all"><span class="stock-icon">${icon('boxes')}</span><span class="stock-label">${t('viewAllInventory')}</span><span class="stock-count">${esc(t('totalItems', { n: S.items.length }))}</span>${icon('chev', 'stock-chevron')}</a>
+      <a class="btn stock-add" href="#/edit/new">${icon('plus')}${t('addManuallyBtn')}</a>
+    </section>
+    <a class="assist-card" href="#/assistant"><span class="assist-icon">${icon('spark')}</span><span class="grow"><span class="assist-h">${t('assistant')}</span><span class="assist-in">${t('assistCard')}</span></span>${icon('chev', 'chev')}</a>
     ${sections}<a class="link center" href="#/customize">${t('customizeHome')}</a></main>${nav('home')}`;
 }
 
@@ -320,6 +413,48 @@ function resultsHtml(id) {
 function expandedRow(i) {
   return `<div class="row col"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i)}</span></span>${pill(i)}</a>${quickBtns(i)}</div>`;
 }
+// The shopping quantity is a purchase target. Stock changes only when the entry is checked.
+async function addShopping(entry, itemId = null) {
+  const row = await api.insert('shopping_entries', { ...entry, household_id: S.hh.id, item_id: itemId });
+  await load('shop'); render();
+  toast(t('addedToShopping', { name: entry.name }), async () => {
+    const removed = await api.removePendingShopping(row.id);
+    await load('shop'); render(); toast(t(removed ? 'undone' : 'uncheckToEdit'));
+  });
+  return row;
+}
+
+function shopDialog(source, edit = false) {
+  const trigger = document.activeElement;
+  return new Promise((resolve) => {
+    const title = edit ? t('editShoppingEntry') : t('addToShopping');
+    $('#modal').innerHTML = `<div class="backdrop"><form class="sheet" id="shop-edit" role="dialog" aria-modal="true" aria-labelledby="shop-title" novalidate>
+      <h2 id="shop-title">${title}</h2>
+      ${field('shop-name', t('name'), textCtl('shop-name', source.name, 'maxlength="120" data-v="name"'), { req: true })}
+      <div class="grid2">${field('shop-qty', t('howMany'), textCtl('shop-qty', source.quantity, 'inputmode="decimal" data-v="qty"'), { req: true })}
+      ${field('shop-unit', t('unit'), textCtl('shop-unit', source.unit, 'maxlength="20"'))}</div>
+      ${source.rebuy || edit ? `<label class="check"><input type="checkbox" name="remind" ${source.purchase_remind_at ? 'checked' : ''}>${source.purchase_remind_at ? esc(t('purchaseReminderAt', { d: fmtDateTime(source.purchase_remind_at) })) : t('buyTomorrow')}</label>` : ''}
+      <div class="row-btns"><button type="button" class="btn soft" data-ask="cancel">${t('cancel')}</button><button type="submit" class="btn pri">${t(edit ? 'save' : 'add')}</button></div></form></div>`;
+    const form = $('#shop-edit');
+    const done = (value) => { closeDialog(trigger); resolve(value); };
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const invalid = [...form.querySelectorAll('[data-v]')].filter((el) => check(el, true));
+      if (invalid.length) return invalid[0].focus();
+      const quantity = Number(form.elements['shop-qty'].value.replace(',', '.'));
+      if (Number(quantity.toFixed(2)) !== quantity) {
+        const el = form.elements['shop-qty']; mark(el, t('shopDecimalLimit')); return el.focus();
+      }
+      const remind = form.elements.remind;
+      const reminder = remind ? { purchase_remind_at: remind.checked ? source.purchase_remind_at || tomorrowAtNine().toISOString() : null } : {};
+      done({ name: form.elements['shop-name'].value.trim(), quantity, unit: form.elements['shop-unit'].value.trim(), ...reminder });
+    });
+    form.querySelector('[data-ask]').addEventListener('click', () => done(null));
+    dismissable(() => done(null));
+    form.elements[edit ? 'shop-name' : 'shop-qty'].focus();
+  });
+}
+
 const quickBtns = (i) => `<div class="row-btns"><button class="btn line" data-act="usedOne" data-id="${i.id}">${t('usedOne')}</button><button class="btn line" data-act="usedUp" data-id="${i.id}">${t('usedUp')}</button><button class="btn line" data-act="threw" data-id="${i.id}">${t('threwAway')}</button></div>`;
 
 function vItems(r) {
@@ -328,11 +463,11 @@ function vItems(r) {
   const count = (key, fn) => base.filter(fn).length;
   const chips = [['all', t('fAll'), base.length], ['soon', t('fSoon'), count('soon', needsAttention)], ['opened', t('fOpened'), count('o', (i) => !!i.opened_on)], ['low', t('fLow'), count('l', (i) => i.running_out)], ['nodate', t('fNoDate'), count('n', (i) => !i.due_date)]];
   const title = S.q ? t('searchResults') : id === 'all' ? t('allItems') : id === 'none' ? t('uncategorized') : catName(id);
-  return `<main class="page with-nav with-fab">${top(t('home'))}${h1(title, S.q ? t('searchingAll') : t('sortedByDue', { n: base.length }))}
+  return `<main class="page with-nav with-fab">${top(t('home'), `<a class="link" href="#/shopping">${icon('basket')}${t('shoppingList')}</a>`)}${h1(title, S.q ? t('searchingAll') : t('sortedByDue', { n: base.length }))}
     <label class="search">${icon('search')}<input id="search" type="search" value="${esc(S.q)}" placeholder="${t('searchPlaceholder')}" aria-label="${t('search')}"></label>
     <div class="chips" role="group" aria-label="${t('filter')}">${chips.map(([k, label, n]) => `<button class="chip ${S.filter === k ? 'on' : ''}" aria-pressed="${S.filter === k}" data-act="filter" data-f="${k}">${esc(label)} ${n}</button>`).join('')}</div>
     <div id="results">${resultsHtml(id)}</div></main>
-    <a class="fab" href="#/edit/new${cat(id) ? `?cat=${id}` : ''}">${icon('plus')}${cat(id) ? t('addTo', { c: catName(id) }) : t('addItem')}</a>${nav('')}`;
+    <a class="fab" href="#/edit/new${cat(id) ? `?cat=${id}` : ''}">${icon('plus')}${cat(id) ? t('addTo', { c: catName(id) }) : t('addItem')}</a>${nav('home')}`;
 }
 
 function vItem(r) {
@@ -347,10 +482,12 @@ function vItem(r) {
   const own = ownRules(i), effective = rulesFor(i);
   return `<main class="page">${top(catName(i.category_id), `<a class="link" href="#/edit/${i.id}">${t('edit')}</a>`)}
     <div class="top">${h1(i.name, `${catName(i.category_id)} · ${qty(i)}${i.location ? ' · ' + i.location : ''}`)}${pill(i)}</div>
-    <div class="card pad">${i.date_type !== 'none' ? kv(t('dt_' + i.date_type), i.printed_date ? fmtDate(i.printed_date) + (i.estimated ? ` (${t('estimated')})` : '') : t('notSet')) : kv(t('date'), t('noDate'))}${i.after_opening_days ? kv(t('afterOpening'), t('withinDays', { n: i.after_opening_days })) : ''}${openBlock}</div>
+    <div class="card pad">${i.date_type !== 'none' ? kv(t('dt_' + i.date_type), i.printed_date ? fmtDate(i.printed_date) + (i.estimated ? ` (${t('estimated')})` : '') : t('notSet')) : kv(t('date'), t('noDate'))}${i.planned_install_on ? kv(t('plannedInstall'), fmtDate(i.planned_install_on)) : ''}${i.after_opening_days ? kv(t('afterOpening'), t('withinDays', { n: i.after_opening_days })) : ''}${openBlock}</div>
     ${quickBtns(i)}
     ${i.interval_days ? `<button class="btn line" data-act="replaced" data-id="${i.id}">${t('replacedToday', { n: i.interval_days })}</button>` : ''}
-    <div class="card pad"><div class="kv"><span>${t('remindersN', { n: effective.length })}</span><b>${own.length ? t('ownReminders') : t('usingDefaults')}</b></div><p class="small muted">${esc(effective.map(ruleSummary).join(' · ') || t('noReminders'))}</p><a class="btn line" href="#/reminders/${i.id}">${icon('bell')}${t('changeReminders')}</a></div>
+    <div class="card pad"><div class="kv"><span>${t('remindersN', { n: effective.length })}</span><b>${own.length ? t('ownReminders') : t('usingDefaults')}</b></div><p class="small muted">${esc(effective.map(ruleSummary).join(' · ') || t('noReminders'))}</p><a class="btn line" href="#/reminders/${i.id}">${icon('bell')}${t('changeReminders')}</a>
+      ${snoozed(i) ? `<p class="small muted">${esc(t('snoozedUntil', { d: fmtDateTime(i.snoozed_until) }))}</p><button class="btn line" data-act="wake" data-id="${i.id}">${t('remindNow')}</button>`
+        : dueSoon(i) ? `<button class="btn soft" data-act="snooze" data-id="${i.id}">${t('remindLater')}</button>` : ''}</div>
     <button class="btn line" data-act="toShop" data-id="${i.id}">${t('addToShopping')}</button>
     ${i.notes ? `<p class="notes">${esc(i.notes)}</p>` : ''}
     <button class="btn line" data-act="toArchive" data-id="${i.id}">${t('moveToArchive')}</button>
@@ -358,15 +495,15 @@ function vItem(r) {
 }
 
 function blankDraft(r) {
-  return { id: null, name: S.q || '', category_id: cat(r.q.get('cat')) ? r.q.get('cat') : '', quantity: '1', unit: '', printed_date: '', after_opening_days: '', date_type: 'expiration', estimated: false, location: '', notes: '', manufactured_on: '', interval_days: '', opened_on: '', running_out: false };
+  return { id: null, name: S.q || '', category_id: cat(r.q.get('cat')) ? r.q.get('cat') : '', quantity: '1', unit: '', printed_date: '', after_opening_days: '', date_type: 'expiration', estimated: false, location: '', notes: '', manufactured_on: '', planned_install_on: '', interval_days: '', opened_on: '', running_out: false };
 }
-const DATE_FIELDS = ['printed_date', 'opened_on', 'manufactured_on'];
+const DATE_FIELDS = ['printed_date', 'opened_on', 'manufactured_on', 'planned_install_on'];
 // One labelled field: label (with * when required), an (i) button that shows what the field is for, the control, and a line for the red message.
 function field(name, label, control, { tipKey = '', req = false } = {}) {
   return `<div class="field"><div class="lab-row"><label for="f-${name}">${label}${req ? ` <span class="req" title="${t('required')}">*</span>` : ''}</label>${tipKey ? infoBtn() : ''}</div>${tipKey ? `<p class="tip" hidden>${t(tipKey)}</p>` : ''}${control}<p class="msg" role="alert"></p></div>`;
 }
 const textCtl = (name, value, attrs = '') => `<input id="f-${name}" name="${name}" value="${esc(value ?? '')}" autocomplete="off" ${attrs}>`;
-// Dates are typed in the format chosen under More → Date format; the calendar button opens the phone's own picker.
+// Dates are typed in the format chosen under Settings → Date format; the calendar button opens the phone's own picker.
 const dateCtl = (name, value, max = '') => `<div class="datebox"><input id="f-${name}" name="${name}" value="${esc(value ?? '')}" data-v="date" ${max ? `data-max="${max}"` : ''} inputmode="numeric" autocomplete="off" placeholder="${datePlaceholder()}" maxlength="10"><button type="button" class="round flat" data-act="pick" data-for="${name}" aria-label="${t('calendar')}">${icon('cal')}</button><input type="date" class="native-date" tabindex="-1" aria-hidden="true" data-native="${name}" min="1990-01-01" max="${max === 'today' ? today() : '2099-12-31'}"></div>`;
 
 function vEdit(r) {
@@ -375,7 +512,7 @@ function vEdit(r) {
     if (!src) return `<main class="page">${top(t('back'))}${empty(t('itemGone'))}</main>`;
     S.draft = { ...src, _for: r.id, quantity: String(num(src.quantity)) };
     DATE_FIELDS.forEach((k) => { S.draft[k] = src[k] ? fmtDate(src[k]) : ''; });
-    S.more = !!(src.after_opening_days || src.opened_on);
+    S.more = !!(src.after_opening_days || src.opened_on || src.planned_install_on);
     S.draftStart = JSON.stringify(S.draft);
   }
   const d = S.draft;
@@ -394,6 +531,7 @@ function vEdit(r) {
       <div class="field"><div class="lab-row"><label class="check"><input type="checkbox" name="estimated" ${d.estimated ? 'checked' : ''}>${t('dateEstimated')}</label>${infoBtn()}</div><p class="tip" hidden>${t('tip_estimated')}</p></div>
       ${field('manufactured_on', t('madeOn'), dateCtl('manufactured_on', d.manufactured_on, 'today'), { tipKey: 'tip_madeOn' })}
       ${field('interval_days', t('replaceEvery'), `<div class="inline">${textCtl('interval_days', d.interval_days, 'data-v="days" inputmode="numeric" class="tiny"')}<span>${t('days')}</span></div>`, { tipKey: 'tip_replace' })}
+      ${field('planned_install_on', t('plannedInstall'), dateCtl('planned_install_on', d.planned_install_on), { tipKey: 'tipInstall' })}
       ${field('location', t('location'), textCtl('location', d.location, `maxlength="80" placeholder="${t('locationPlaceholder')}"`), { tipKey: 'tip_location' })}
       <div class="field"><div class="lab-row"><label class="check"><input type="checkbox" name="running_out" ${d.running_out ? 'checked' : ''}>${t('markLow')}</label>${infoBtn()}</div><p class="tip" hidden>${t('tip_low')}</p></div>
       ${field('notes', t('notes'), `<textarea id="f-notes" name="notes" maxlength="1000" rows="3">${esc(d.notes ?? '')}</textarea>`)}` : ''}
@@ -450,7 +588,7 @@ function vReminders(r) {
   const shownRules = inherited ? defaults : own;
   const body = `${inherited ? `<p class="hint">${t('usingDefaultsLong')}</p>` : ''}${shownRules.map((x, n) => box(x, n + 1)).join('') || empty(t('noReminders'))}<button class="btn dashed" data-act="addRule" data-id="${r.id}">${t('addReminder')}</button>${!isDefault && own.length ? `<button class="link center" data-act="useDefaults" data-id="${r.id}">${t('backToDefaults')}</button>` : ''}`;
   return `<main class="page">${top(t('back'))}${h1(isDefault ? t('defaultReminders') : t('reminderSettings'), isDefault ? t('defaultRemindersSub') : `${i.name}${i.due_date ? ' · ' + t('dueOn', { d: fmtDate(i.due_date) }) : ''}`)}
-    <p class="small muted">${t('autoSaved')}</p><p class="notice">${t('pushLater')}</p>${body}</main>`;
+    <p class="small muted">${t('autoSaved')}</p><p class="notice">${t('inAppNotice')}</p>${body}</main>`;
 }
 const localInput = (isoStr) => { const d = new Date(isoStr); return `${iso(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function fireText(x, i) {
@@ -459,41 +597,63 @@ function fireText(x, i) {
   return t('firesAt', { d: fmtDateTime(f) }) + (x.repeat_every_amount ? ', ' + t('thenEvery', { n: x.repeat_every_amount, u: t('u_' + x.repeat_every_unit, { n: x.repeat_every_amount }) }) + (x.repeat_count ? ', ' + t('nMoreTimes', { n: x.repeat_count }) : ', ' + t('untilDone')) : '') + '.';
 }
 
+function purchaseRow(x) {
+  return setRow({ href: '#/shopping', title: x.name, sub: t('purchaseReminderAt', { d: fmtDateTime(x.purchase_remind_at) }), value: qty(x) });
+}
+
 function vAlerts() {
+  const purchases = duePurchases(), upcoming = purchaseReminders().filter((x) => +new Date(x.purchase_remind_at) > Date.now());
   const list = S.items.filter(needsAttention).sort(urgency), later = S.items.filter((i) => dueSoon(i) && snoozed(i)).sort(urgency);
-  return `<main class="page with-nav">${h1(t('reminders'), list.length ? t('toDealWith', { n: list.length }) : t('allClear'))}<p class="notice">${t('pushLater')}</p>
-    ${list.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i)}</span></span>${pill(i)}</a>${quickBtns(i)}<button class="btn line" data-act="snooze" data-id="${i.id}">${t('remindLater')}</button></div>`).join('') || empty(t('nothingDue'))}
+  return `<main class="page with-nav">${h1(t('reminders'), list.length + purchases.length ? t('toDealWith', { n: list.length + purchases.length }) : t('allClear'))}<p class="notice">${t('inAppNotice')}</p>
+    ${list.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i)}</span></span>${pill(i)}</a>${quickBtns(i)}<button class="btn line" data-act="snooze" data-id="${i.id}">${t('remindLater')}</button></div>`).join('') || (!purchases.length ? empty(t('nothingDue'), 'check') : '')}
+    ${purchases.length ? `<section><div class="h2"><h2>${t('purchaseReminders')}</h2></div>${card(purchases.map(purchaseRow).join(''))}</section>` : ''}
+    ${upcoming.length ? `<section><div class="h2"><h2>${t('plannedPurchases')}</h2></div>${card(upcoming.map(purchaseRow).join(''))}</section>` : ''}
     ${later.length ? `<p class="sec">${t('snoozedSection')}</p>${later.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${esc(t('snoozedUntil', { d: fmtDateTime(i.snoozed_until) }))}</span></span>${pill(i)}</a><button class="btn line" data-act="wake" data-id="${i.id}">${t('remindNow')}</button></div>`).join('')}` : ''}</main>${nav('alerts')}`;
 }
 
-// ---------- assistant ----------
-// A photo, a spoken sentence or a typed one goes to the AI assistant (supabase/functions/assistant), which
-// answers with items to add or change. They are saved at once; every answer carries Undo, so a wrong guess
-// costs one tap. The screen is the same as before; only what the buttons do has changed.
+// ---------- assistant: scripted demo ----------
+// Camera and microphone play scripted examples. Saving them changes real inventory only after confirmation.
 const chatOps = {};
-let chatSeq = 0, recognizer = null;
+let chatSeq = 0;
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 function say(role, text, extra = {}) { const m = { id: ++chatSeq, role, text, ...extra }; S.chat.push(m); drawChat(); return m; }
+async function botSay(text, extra) { S.typing = true; drawChat(); await pause(700); S.typing = false; return say('bot', text, extra); }
 function drawChat() { if (route().name !== 'assistant') return; render(); $('#chat-end')?.scrollIntoView({ block: 'end' }); }
+async function ensureCat(key) {
+  const names = SUPPORTED_LANGUAGES.map((l) => t(key, {}, l)).map((x) => x.toLowerCase());
+  const found = S.cats.find((c) => names.includes(c.name.toLowerCase()));
+  if (found) return found;
+  const made = await api.insert('categories', { household_id: S.hh.id, name: t(key), sort_order: S.cats.length });
+  await load('cats');
+  return made;
+}
+
+// ---------- assistant: real AI ----------
+// A photo, a spoken sentence or a typed one goes to the assistant function (supabase/functions/assistant),
+// which answers with items to add or change. They are saved at once; every answer carries Undo, so a
+// wrong guess costs one tap.
+let recognizer = null;
 async function catNamed(name) {
   if (!name) return null;
-  const found = S.cats.find((c) => c.name.toLowerCase() === name.toLowerCase());
+  const found = S.cats.find((c) => normalizeName(c.name) === normalizeName(name));
   if (found) return found;
   const made = await api.insert('categories', { household_id: S.hh.id, name, sort_order: S.cats.length });
   await load('cats');
   return made;
 }
 // What the assistant may know: category names, recent items (so "I opened the eye drops" finds them) and the last turns.
-const aiItems = () => [...S.items].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 60)
+// On Supabase the function loads the items itself; these are used by the local development server.
+const aiItems = () => [...S.items].sort((a, b) => String(b.updated_at || b.created_at).localeCompare(String(a.updated_at || a.created_at))).slice(0, 60)
   .map((i) => ({ id: i.id, name: i.name, category: cat(i.category_id)?.name, quantity: num(i.quantity), unit: i.unit, printed_date: i.printed_date, opened_on: i.opened_on, after_opening_days: i.after_opening_days }));
-const aiHistory = () => S.chat.filter((m) => m.text && !m.error).slice(-8).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', text: (m.photo ? `[${t('photoTag')}] ` : '') + m.text }));
+const aiHistory = () => S.chat.filter((m) => m.live && m.text && !m.error).slice(-8).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', text: (m.photo ? `[${t('photoTag')}] ` : '') + m.text }));
 const ITEM_FIELDS = ['printed_date', 'manufactured_on', 'opened_on', 'after_opening_days', 'interval_days', 'location', 'notes'];
-function aiOp(res) {
+function aiOp(res, household_id) {
   const op = { ids: [], prev: [], shown: [],
     do: async () => {
       op.ids = []; op.prev = []; op.shown = [];
       for (const x of res.add || []) {
         const c = await catNamed(x.category);
-        const row = { household_id: S.hh.id, category_id: c?.id ?? null, name: x.name, quantity: x.quantity ?? 1, unit: x.unit || '', date_type: x.date_type || 'none' };
+        const row = { household_id, category_id: c?.id ?? null, name: x.name, quantity: x.quantity ?? 1, unit: x.unit || '', date_type: x.date_type || 'none' };
         ITEM_FIELDS.forEach((k) => { if (x[k] !== null && x[k] !== undefined && x[k] !== '') row[k] = x[k]; });
         if (x.confidence === 'low' && row.printed_date) row.estimated = true;
         const made = await api.insert('items', row);
@@ -513,25 +673,33 @@ function aiOp(res) {
   return op;
 }
 function aiError(e) {
-  if (e.code === 'ai_unreachable') return ASSISTANT_IS_LOCAL ? t('aiLocalDown') : t('errOffline');
+  if (e.assistantLimit) return t('assistantLimit');
+  if (e.code === 'ai_unreachable') return ASSISTANT_TARGET === 'local' ? t('aiLocalDown') : t('errOffline');
   if (e.code === 'ai_missing') return t('aiNotDeployed');
   return `${t('aiFailed')} (${String(e.message).slice(0, 160)})`;
 }
 async function askAI(payload, shown) {
   if (S.typing) return;
+  const home = S.hh.id, userId = S.user.id;
+  const sameSession = () => S.user?.id === userId && S.hh?.id === home;
   const history = aiHistory();
-  const mine = say('user', shown.text, shown.extra || {});
+  const mine = say('user', shown.text, { live: true, ...(shown.extra || {}) });
   S.typing = true; drawChat();
   let res;
   try {
-    res = await api.assistant({ ...payload, today: today(), lang: getLang(), categories: S.cats.map((c) => c.name), items: aiItems(), history });
-  } catch (e) { console.error(e); S.typing = false; say('bot', aiError(e), { error: true }); return; }
+    res = await api.askAssistant({ ...payload, householdId: home, today: today(), lang: getLang(), categories: S.cats.map((c) => c.name), items: aiItems(), history });
+  } catch (e) {
+    console.error(e);
+    if (sameSession()) { S.typing = false; say('bot', aiError(e), { error: true }); }
+    return;
+  }
+  if (!sameSession()) return;
   // Spoken words the assistant corrected by context: show the corrected sentence, keep what was heard underneath.
   if (res.corrected_text && res.corrected_text.trim() !== mine.text.trim()) { mine.heard = mine.text; mine.text = res.corrected_text.trim(); }
-  const op = aiOp(res);
+  const op = aiOp(res, home);
   try { await op.do(); } catch (e) { console.error(e); S.typing = false; say('bot', `${t('aiSaveFailed')} ${friendly(e)}`, { error: true }); return; }
   S.typing = false;
-  const m = say('bot', [res.reply, res.question].filter(Boolean).join(' ') || t('aiNothing'), { items: op.shown });
+  const m = say('bot', [res.reply, res.question].filter(Boolean).join(' ') || t('aiNothing'), { live: true, items: op.shown });
   if (op.ids.length || op.prev.length) { chatOps[m.id] = op; drawChat(); }
 }
 // Photos are made smaller in the browser first: the date stays readable and the upload is small.
@@ -548,44 +716,48 @@ function shrinkImage(file, max = 1600) {
     img.src = url;
   });
 }
+const chatBox = () => $('#assistant-form input[name=message]');
 // Choosing a photo only attaches it above the text box; it is sent together with what you type.
 async function attachPhoto(file) {
   const [image, thumb] = await Promise.all([shrinkImage(file), shrinkImage(file, 480)]);
   S.pendingPhoto = { image, thumb };
-  render(); $('#chat-in')?.focus();
+  render(); chatBox()?.focus({ preventScroll: true });
 }
 async function sendChat(text, voice = {}) {
   if (S.typing) return;
   const photo = S.pendingPhoto;
   if (!text && !photo) return;
-  S.chatDraft = ''; S.pendingPhoto = null;
+  S.assistantDraft = ''; S.pendingPhoto = null;
   if (photo) await askAI({ type: 'image', image: photo.image, text, ...voice }, { text: text || t('photoUser'), extra: { photo: photo.thumb, voice: !!voice.source } });
-  else await askAI({ type: 'text', text }, { text });
+  else await askAI({ type: 'text', text, ...voice }, { text, extra: { voice: !!voice.source } });
+  if (route().name === 'assistant') chatBox()?.focus({ preventScroll: true });
 }
 // Voice: the browser turns speech into text (Web Speech API); that text goes the same way as typed text.
+const chatHint = () => t(recognizer ? 'listening' : S.pendingPhoto ? 'photoPlaceholder' : 'chatPlaceholder');
 function showListening() {
   document.querySelectorAll('[data-act=aiVoice]').forEach((b) => { b.classList.toggle('on', !!recognizer); b.setAttribute('aria-pressed', String(!!recognizer)); });
-  const box = $('#chat-in'); if (box) box.placeholder = recognizer ? t('listening') : S.pendingPhoto ? t('photoPlaceholder') : t('chatPlaceholder');
+  const box = chatBox(); if (box) box.placeholder = chatHint();
 }
-// Speech language: Korean when the screen or the browser is Korean, so Korean speech is understood even on an English screen.
-const voiceLang = () => (getLang() === 'ko' || /^ko/i.test(navigator.language || '') ? 'ko-KR' : 'en-US');
+// Speech language: the screen language, or Korean when the browser is Korean, so Korean speech is understood on an English screen too.
+const VOICE_LANGS = { ko: ['ko-KR', '한국어'], ru: ['ru-RU', 'Русский'], en: ['en-US', 'English'] };
+const voiceLang = () => VOICE_LANGS[getLang() === 'en' && /^ko/i.test(navigator.language || '') ? 'ko' : getLang()] || VOICE_LANGS.en;
 function toggleVoice() {
   if (recognizer) { recognizer.stop(); return; }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toast(t('voiceUnsupported')); return; }
-  const rec = new SR();
+  const rec = new SR(), [code, label] = voiceLang();
   let heard = '', interim = '', complained = false;
   const alts = [];
   const complain = (key, vars) => { complained = true; toast(t(key, vars)); };
-  rec.lang = voiceLang(); rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 3;
-  rec.onstart = () => toast(t('voiceStart', { l: rec.lang === 'ko-KR' ? '한국어' : 'English' }));
+  rec.lang = code; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 3;
+  rec.onstart = () => toast(t('voiceStart', { l: label }));
   rec.onresult = (e) => {
     interim = '';
     for (let n = e.resultIndex; n < e.results.length; n++) {
       const r = e.results[n];
       if (r.isFinal) { heard += r[0].transcript; for (let k = 1; k < r.length; k++) if (r[k]?.transcript) alts.push(r[k].transcript.trim()); } else interim += r[0].transcript;
     }
-    const box = $('#chat-in'); if (box) box.value = (heard + interim).trim(); // what was heard so far shows in the text box
+    const box = chatBox(); if (box) box.value = (heard + interim).trim(); // what was heard so far shows in the text box
   };
   rec.onerror = (e) => {
     console.info('[voice] error:', e.error);
@@ -601,47 +773,147 @@ function toggleVoice() {
     console.info('[voice] heard:', JSON.stringify(text));
     if (!text) { if (!complained) complain('voiceNothing'); return; }
     closeToast();
-    const box = $('#chat-in'); if (box) box.value = '';
-    if (S.pendingPhoto) run(() => sendChat(text, { source: 'voice', alternatives: alts }));
-    else { S.chatDraft = ''; run(() => askAI({ type: 'text', text, source: 'voice', alternatives: alts }, { text, extra: { voice: true } })); }
+    const box = chatBox(); if (box) box.value = '';
+    run(() => sendChat(text, { source: 'voice', alternatives: alts }));
   };
   recognizer = rec;
   try { rec.start(); } catch (err) { recognizer = null; console.info('[voice] start failed:', err); toast(t('voiceFailed')); }
   showListening();
 }
+function aiComposer() {
+  const photo = S.pendingPhoto ? `<div class="pending-photo"><img src="${esc(S.pendingPhoto.thumb)}" alt="${t('photoAttached')}"><span class="muted">${t('photoAttached')}</span><button type="button" class="round" data-act="dropPhoto" aria-label="${t('removePhoto')}">${icon('close')}</button></div>` : '';
+  return `<input type="file" id="photo-in" accept="image/*" hidden><form id="assistant-form" class="composer">${photo}<button type="button" class="round" data-act="aiPhoto" ${S.typing ? 'disabled' : ''} aria-label="${t('addByPhoto')}">${icon('camera')}</button><button type="button" class="round${recognizer ? ' on' : ''}" data-act="aiVoice" aria-pressed="${!!recognizer}" ${S.typing ? 'disabled' : ''} aria-label="${t('addByVoice')}">${icon('mic')}</button><input name="message" id="chat-in" autocomplete="off" maxlength="2000" enterkeyhint="send" value="${esc(S.assistantDraft || '')}" placeholder="${chatHint()}" aria-label="${t('chatPlaceholder')}"><button class="round send" type="submit" ${S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>`;
+}
 function vAssistant() {
   const bubble = (m) => {
-    if (m.role === 'user') return `<div class="bub me">${m.photo ? `<img class="bub-img" src="${esc(m.photo)}" alt="${t('photoTag')}">` : ''}${m.voice ? `<span class="attach">${icon('mic')}${t('voiceTag')}</span>` : ''}${esc(m.text)}${m.heard ? `<span class="heard">${esc(t('heardAs', { h: m.heard }))}</span>` : ''}</div>`;
+    if (m.role === 'user') {
+      const photo = !m.photo ? '' : m.live ? `<img class="chat-photo" src="${esc(m.photo)}" alt="${esc(t('photoTag'))}">`
+        : `<img class="chat-photo" src="${esc(m.photo)}" width="427" height="760" alt="${esc(t('demoPhotoTag'))}">`;
+      const voice = m.voice ? `<span class="attach">${icon('mic')}${t(m.live ? 'voiceTag' : 'demoVoiceTag')}</span>` : '';
+      const heard = m.heard ? `<span class="heard">${esc(t('heardAs', { h: m.heard }))}</span>` : '';
+      return `<div class="bub me">${photo}${voice}<span>${esc(m.text)}</span>${heard}</div>`;
+    }
     const op = chatOps[m.id];
+    const replies = m.replies && !m.answered ? `<div class="chips wrap">${m.replies.map((k) => `<button class="chip big" data-act="demoReply" data-id="${m.id}" data-key="${k}">${t(k)}</button>`).join('')}</div>` : '';
     const acts = (m.items || []).filter(item).map((id) => `<a class="link" href="#/item/${id}">${esc(t('viewItem', { name: item(id).name }))}</a>`).join('')
       + (op && !m.undone ? `<button class="link" data-act="chatUndo" data-id="${m.id}">${t('undo')}</button>` : '')
       + (m.redoOf && !m.redone ? `<button class="link" data-act="chatRedo" data-id="${m.id}">${t('addBack')}</button>` : '');
-    return `<div class="bub bot">${esc(m.text)}${acts ? `<div class="bub-acts">${acts}</div>` : ''}</div>`;
+    const voiceReview = m.voiceDay && !m.answered ? `<div class="row-btns">
+      <button type="button" class="btn line" data-act="decideDemoVoice" data-id="${m.id}" ${m.saving ? 'disabled' : ''}>${t('skip')}</button>
+      <button type="button" class="btn pri" data-act="decideDemoVoice" data-id="${m.id}" data-save="yes" ${m.saving ? 'disabled' : ''}>${t('demoConfirmSave')}</button></div>` : '';
+    return `<div class="bub bot">${esc(m.text)}${voiceReview}${acts ? `<div class="bub-acts">${acts}</div>` : ''}</div>${replies}`;
   };
-  return `<main class="page chat${S.pendingPhoto ? ' with-photo' : ''}">${top(t('home'), S.chat.length ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
-    <p class="notice">${t('aiNote')}</p>
-    ${S.chat.length ? '' : `<div class="card pad"><p>${t('aiIntro')}</p><button class="btn line" data-act="aiPhoto">${icon('camera')}${t('addByPhoto')}</button><button class="btn line" data-act="aiVoice">${icon('mic')}${t('addByVoice')}</button><a class="btn line" href="#/edit/new">${icon('plus')}${t('addManuallyBtn')}</a></div>`}
+  return `<main class="page chat${AI_ON && S.pendingPhoto ? ' with-photo' : ''}">${top(t('home'), S.chat.length && !S.typing && !S.chat.some((m) => m.saving) ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
+    ${AI_ON ? `<p class="small muted">${t({ sample: 'assistantMockNote', local: 'assistantLocalNote' }[ASSISTANT_TARGET] || 'assistantLiveNote')}</p>` : ''}
+    <p class="notice">${t(AI_ON ? 'aiNote' : 'demoNote')}</p>
+    ${S.chat.length ? '' : AI_ON ? `<section class="chat-intro"><p class="sub">${t('aiIntro')}</p><button class="row" data-act="aiPhoto"><span class="row-icon">${icon('camera')}</span><span class="row-t">${t('addByPhoto')}</span>${icon('chev', 'chev')}</button><button class="row" data-act="aiVoice"><span class="row-icon">${icon('mic')}</span><span class="row-t">${t('addByVoice')}</span>${icon('chev', 'chev')}</button><a class="row" href="#/edit/new"><span class="row-icon">${icon('plus')}</span><span class="row-t">${t('addManuallyBtn')}</span>${icon('chev', 'chev')}</a></section>` : `<section class="chat-intro"><p class="sub">${t('demoIntro')}</p><button class="row" data-act="demoPhoto"><span class="row-icon">${icon('camera')}</span><span class="row-t">${t('demoPlayPhoto')}</span>${icon('chev', 'chev')}</button><button class="row" data-act="demoVoice"><span class="row-icon">${icon('mic')}</span><span class="row-t">${t('demoPlayVoice')}</span>${icon('chev', 'chev')}</button><a class="row" href="#/edit/new"><span class="row-icon">${icon('plus')}</span><span class="row-t">${t('addManuallyBtn')}</span>${icon('chev', 'chev')}</a></section>`}
     ${S.chat.map(bubble).join('')}${S.typing ? `<div class="bub bot typing" aria-label="${t('typing')}">…</div>` : ''}<div id="chat-end"></div></main>
-    <form class="composer" id="chat-form" novalidate><input type="file" id="photo-in" accept="image/*" hidden>${S.pendingPhoto ? `<div class="pending-photo"><img src="${esc(S.pendingPhoto.thumb)}" alt="${t('photoAttached')}"><span class="muted">${t('photoAttached')}</span><button type="button" class="round flat" data-act="dropPhoto" aria-label="${t('removePhoto')}">${icon('close')}</button></div>` : ''}<button type="button" class="round" data-act="aiPhoto" aria-label="${t('addByPhoto')}">${icon('camera')}</button><button type="button" class="round${recognizer ? ' on' : ''}" data-act="aiVoice" aria-pressed="${!!recognizer}" aria-label="${t('addByVoice')}">${icon('mic')}</button><input id="chat-in" value="${esc(S.chatDraft || '')}" placeholder="${recognizer ? t('listening') : S.pendingPhoto ? t('photoPlaceholder') : t('chatPlaceholder')}" aria-label="${t('chatPlaceholder')}" autocomplete="off" enterkeyhint="send"><button type="submit" class="round send" aria-label="${t('send')}">${icon('send')}</button></form>`;
+    ${AI_ON ? aiComposer() : `<form id="assistant-form" class="composer"><button type="button" class="round" data-act="demoPhoto" aria-label="${t('demoPlayPhoto')}">${icon('camera')}</button><button type="button" class="round" data-act="demoVoice" aria-label="${t('demoPlayVoice')}">${icon('mic')}</button><input name="message" autocomplete="off" disabled placeholder="${t('typingLater')}" aria-label="${t('typingLater')}"><button class="round send" type="submit" disabled aria-label="${t('send')}">${icon('send')}</button></form>`}${nav('assistant')}`;
+}
+const DEMO = {
+  photo: async (key) => {
+    const opened = key === 'demoAns2' ? addDays(today(), -2) : null, exp = addDays(today(), 1), mfg = addDays(today(), -12);
+    const op = { ids: [], do: async () => { const c = await ensureCat('demoFood'); const made = await api.insert('items', { household_id: S.hh.id, category_id: c.id, name: t('demoSeoulMilk'), quantity: 1, unit: t('demoCarton'), date_type: 'expiration', printed_date: exp, manufactured_on: mfg, opened_on: opened }); op.ids = [made.id]; await load('items'); }, undo: async () => { for (const id of op.ids) await api.remove('items', id); await load('items'); } };
+    await op.do();
+    const m = await botSay(t(opened ? 'demoPhotoDone' : 'demoPhotoDoneClosed', { o: opened && fmtDate(opened), m: fmtDate(mfg), e: fmtDate(exp) }), { items: op.ids });
+    chatOps[m.id] = op; drawChat();
+  },
+  voice: async (voiceDay) => {
+    const exp = addDays(voiceDay, 7), yesterday = addDays(voiceDay, -1), household_id = S.hh.id;
+    const op = { ids: [], prev: null, do: async () => {
+      const food = await ensureCat('demoFood');
+      const rows = [{ household_id, category_id: food.id, name: t('demoMilk'), quantity: 1, unit: t('demoCarton'), date_type: 'expiration', printed_date: exp, opened_on: voiceDay }];
+      const dropsName = normalizeName(t('demoEyeDrops', {}, 'ru'));
+      const drops = S.items.find((i) =>
+        /^(eye\s*drops?|안약)$/i.test(i.name.trim()) || normalizeName(i.name) === dropsName);
+      if (!drops) {
+        const aid = await ensureCat('demoFirstAid');
+        rows.push({ household_id, category_id: aid.id, name: t('demoEyeDrops'), quantity: 1, unit: t('demoBottle'), date_type: 'none', opened_on: yesterday });
+      }
+      const made = await api.insertItems(rows);
+      op.ids = made.map((i) => i.id);
+      op.prev = null;
+      if (drops) {
+        try { await api.update('items', drops.id, { opened_on: yesterday }); }
+        catch (error) { await api.remove('items', made[0].id); throw error; }
+        op.prev = { id: drops.id, opened_on: drops.opened_on };
+      }
+      op.shown = drops ? [...op.ids, drops.id] : op.ids;
+      await load('items');
+    }, undo: async () => { for (const id of op.ids) await api.remove('items', id); if (op.prev) await api.update('items', op.prev.id, { opened_on: op.prev.opened_on }); await load('items'); } };
+    await op.do();
+    const m = await botSay(t(op.prev ? 'demoVoiceDoneUpdated' : 'demoVoiceDoneAdded', { e: fmtDate(exp), t: fmtDate(voiceDay), y: fmtDate(yesterday) }), { items: op.shown });
+    chatOps[m.id] = op; drawChat();
+  },
+};
+
+function pushSettings() {
+  const state = MOCK_MODE ? 'mock' : pushState();
+  const control = state === 'available'
+    ? `<button type="button" class="settings-switch" role="switch" aria-label="${t('pushTitle')}" aria-checked="${Boolean(S.pushOn)}" data-act="togglePush"><span></span></button>` : '';
+  return setRow({ title: t('pushTitle'), sub: t('push_' + state), control });
 }
 
 function vMore() {
-  const guest = S.user?.is_anonymous, sec = (title) => `<p class="sec">${esc(title)}</p>`;
-  return `<main class="page">${top(t('back'))}${h1(t('more'), `${S.hh.name} · ${guest ? t('guestMode') : t('signedIn')}`)}
-    ${sec(t('secLists'))}${card(setRow({ href: '#/shopping', title: t('shoppingList'), value: t('nToBuy', { n: S.shop.filter((x) => !x.checked).length }) }) + setRow({ href: '#/archive', title: t('archive'), sub: t('archiveSub'), value: String(S.archive.length) }))}
-    ${sec(t('secReminders'))}${card(setRow({ href: '#/reminders/default', title: t('defaultReminders'), sub: S.rules.filter((x) => !x.item_id).map(ruleSummary).join(' · ') || t('noReminders') }) + setRow({ act: 'scopeSetting', title: t('scopeSetting'), sub: t('scope_' + (S.scope || 'ask')) }))}
-    ${sec(t('secHome'))}${card(setRow({ href: '#/customize', title: t('homeScreen') }) + setRow({ href: '#/categories', title: t('categories'), value: String(S.cats.length) }) + setRow({ act: 'rename', title: t('homeName'), value: S.hh.name }) + `<div class="row"><span class="grow"><span class="row-t">${t('familyCode')}</span><span class="home-id" data-testid="home-id">${esc(S.hh.join_code)}</span><span class="row-m">${t('familyCodeSub')}</span></span><button class="btn line small-btn" data-act="copyCode">${t('copy')}</button></div>`)}
-    ${sec(t('secApp'))}${card(`<div class="row"><span class="row-t">${t('language')}</span>${langSwitch()}</div>` + setRow({ act: 'dateFmt', title: t('dateFormat'), value: fmtDate(today()) }))}
-    ${card(`<button class="row" data-act="signOut"><span class="row-t danger">${t('signOut')}</span></button>`)}
-    <p class="small muted center">${t('version')}</p></main>`;
+  const group = (title, rows) => `<section class="settings-group"><h2>${esc(title)}</h2><div>${rows.join('')}</div></section>`;
+  const status = t(S.user?.is_anonymous ? 'guestMode' : 'signedIn');
+  const pending = S.shop.filter((x) => !x.checked).length;
+  const canRename = S.hh.role === 'owner';
+  return `<main class="page settings-page">${top(t('back'))}${h1(t('settings'), `${S.hh.name} · ${status}`)}
+    ${group(t('secApp'), [
+      setRow({ title: t('language'), control: langSwitch(), className: 'language-row' }),
+      setRow({ act: 'dateFmt', title: t('dateFormat'), sub: fmtDate(today()) }),
+    ])}
+    ${group(t('secReminders'), [
+      setRow({ href: '#/reminders/default', title: t('defaultReminders'), sub: t('defaultRemindersSub') }),
+      setRow({ act: 'scopeSetting', title: t('scopeSetting'), sub: t('scope_' + (S.scope || 'ask')) }),
+      pushSettings(),
+    ])}
+    ${group(t('secHome'), [
+      setRow({ act: canRename ? 'rename' : '', title: t('homeName'), sub: canRename ? S.hh.name : t('ownerOnlyRename') }),
+      setRow({ title: t('familyCode'), code: S.hh.join_code, sub: t('familyCodeSub'), className: 'home-id-row',
+        control: `<button type="button" class="btn line small-btn" data-act="copyCode" aria-label="${t('copyId')}">${t('copy')}</button>` }),
+      setRow({ href: '#/customize', title: t('homeScreen') }),
+      setRow({ href: '#/categories', title: t('categories'), value: String(S.cats.length) }),
+    ])}
+    ${group(t('secLists'), [
+      setRow({ href: '#/shopping', title: t('shoppingList'), sub: t('nToBuy', { n: pending }) }),
+      setRow({ href: '#/archive', title: t('archive'), sub: t('archiveSub'), value: String(S.archive.length) }),
+    ])}
+    <footer class="settings-footer">
+      <button type="button" class="row" data-act="signOut"><span class="row-t danger">${t('signOut')}</span></button>
+      <p class="small muted">${t('version')}</p>
+    </footer></main>`;
+}
+
+function lockShoppingRow(id, element) {
+  pendingShopChanges.add(id);
+  element.setAttribute('aria-busy', 'true');
+  element.querySelectorAll('button, input').forEach((control) => { control.disabled = true; });
+}
+
+function shoppingRow(x) {
+  const pending = pendingShopChanges.has(x.id);
+  const quantityId = `shop-quantity-${x.id}`;
+  const stepButton = (step, label, symbol) => `<button class="round flat" type="button" data-act="stepShop" data-id="${x.id}" data-d="${step}"
+    aria-label="${esc(t(label, { name: x.name }))}" aria-describedby="${quantityId}" ${pending || !validShopStep(nextShopQuantity(x.quantity, step)) ? 'disabled' : ''}>${icon(symbol)}</button>`;
+  const edit = x.checked ? '' : `<span class="shop-stepper">${stepButton(-1, 'shopQuantityMinus', 'minus')}${stepButton(1, 'shopQuantityPlus', 'plus')}</span>
+    <button class="round flat" type="button" data-act="editShop" data-id="${x.id}" aria-label="${esc(t('edit') + ' ' + x.name)}" ${pending ? 'disabled' : ''}>${icon('pencil')}</button>`;
+  return `<div class="row shop-row" data-shop-row="${x.id}" aria-busy="${pending}">
+    <label class="shop-check grow"><input type="checkbox" class="sw" data-shop="${x.id}" ${x.checked ? 'checked' : ''} ${pending ? 'disabled' : ''}>
+      <span class="grow ${x.checked ? 'done' : ''}"><span class="row-t">${esc(x.name)}</span>
+        <span class="row-m" id="${quantityId}">${esc(qty(x))}</span>
+        ${!x.checked && x.purchase_remind_at ? `<span class="row-m">${esc(t('purchaseReminderAt', { d: fmtDateTime(x.purchase_remind_at) }))}</span>` : ''}</span>
+    </label>
+    <span class="shop-actions">${edit}${binBtn('delShop', x.id, t('delete') + ' ' + x.name, pending)}</span>
+  </div>`;
 }
 
 function vShopping() {
-  const row = (x) => `<label class="row"><input type="checkbox" class="sw" data-shop="${x.id}" ${x.checked ? 'checked' : ''}><span class="grow ${x.checked ? 'done' : ''}"><span class="row-t">${esc(x.name)}</span><span class="row-m">${num(x.quantity)} ${esc(x.unit)}</span></span>${binBtn('delShop', x.id, t('delete') + ' ' + x.name)}</label>`;
   const open = S.shop.filter((x) => !x.checked), done = S.shop.filter((x) => x.checked);
-  return `<main class="page">${top(t('back'))}${h1(t('shoppingList'), t('shoppingSub'))}
+  return `<main class="page">${top(t('back'), `<a class="link" href="#/items/all">${icon('boxes')}${t('allItems')}</a>`)}${h1(t('shoppingList'), t('shoppingSub'))}
     <form id="shop-form" class="inline" novalidate><div class="fl-wrap grow">${floating('name', t('addToBuy'), 'maxlength="120"')}</div><button class="btn pri">${t('add')}</button></form>
-    ${open.length ? card(open.map(row).join('')) : empty(t('nothingToBuy'))}${done.length ? `<div class="h2"><h2>${t('bought')}</h2></div>${card(done.map(row).join(''))}` : ''}</main>`;
+    ${open.length ? card(open.map(shoppingRow).join('')) : empty(t('nothingToBuy'))}${done.length ? `<div class="page-heading"><h2>${t('bought')}</h2><p class="small muted">${t('uncheckToEdit')}</p></div>${card(done.map(shoppingRow).join(''))}` : ''}</main>`;
 }
 
 function vArchive() {
@@ -670,6 +942,8 @@ let lastRoute = '';
 function render() {
   const r = route();
   document.documentElement.lang = getLang();
+  document.title = t('appName');
+  $('#offline').textContent = t('offline');
   if (!S.user) { $('#app').innerHTML = vWelcome(); return; }
   if (!S.ready) { $('#app').innerHTML = `<main class="page"><p class="empty">${t('loading')}</p></main>`; return; }
   const key = location.hash;
@@ -703,7 +977,6 @@ const A = {
   undo: () => { const u = S.undo; closeToast(); if (u) run(u); },
   closeToast,
   setLang: (d) => run(async () => { if (d.v === getLang()) return; setLang(d.v); render(); if (S.user) await api.saveSettings(S.user.id, { language: getLang() }).catch(() => {}); }),
-  notYet: () => toast(t('notAvailable')),
   guest: () => run(async () => { S.user = await api.signInGuest(); await start(); }),
   signOut: () => run(async () => {
     const guest = S.user?.is_anonymous;
@@ -712,11 +985,26 @@ const A = {
       if (c === 'copy') { try { await navigator.clipboard.writeText(S.hh.join_code); toast(t('codeCopied')); } catch { toast(S.hh.join_code); } return; }
       if (c !== 'out') return;
     } else if (!(await ask({ title: t('signOutQ'), body: '', ok: t('signOut') }))) return;
-    await api.signOut(); Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, scope: null }); go('#/home'); render();
+    if (!MOCK_MODE) {
+      try { await unsubscribeFromPush(api, S.user.id); } catch { /* the browser subscription is already stopped */ }
+      S.pushOn = false;
+    }
+    await api.signOut();
+    Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], chat: [], typing: false, assistantDraft: '', pendingPhoto: null, layout: DEFAULT_LAYOUT, scope: null });
+    if (location.hash === '#/home') render();
+    else go('#/home'); // hashchange renders once, so a freshly typed home ID is not cleared.
   }),
   filter: (d) => { S.filter = d.f; render(); },
   tip: (d, el) => { const p = el.closest('.field').querySelector('.tip'); p.hidden = !p.hidden; el.setAttribute('aria-expanded', String(!p.hidden)); },
   pick: (d) => { const n = $(`[data-native="${d.for}"]`), cur = toIso($(`#f-${d.for}`).value); if (cur) n.value = cur; try { n.showPicker(); } catch { n.focus(); } },
+  togglePush: () => run(async () => {
+    if (MOCK_MODE || pushState() !== 'available') return;
+    try {
+      if (S.pushOn) { await unsubscribeFromPush(api, S.user.id); S.pushOn = false; }
+      else S.pushOn = await subscribeToPush(api, S.user.id);
+      render();
+    } catch { S.pushOn = Boolean(await existingSubscription().catch(() => null)); render(); toast(t('pushError')); }
+  }),
   dateFmt: () => run(async () => { const v = await choose({ title: t('dateFormat'), body: t('dateFormatQ'), options: Object.keys(DATE_FORMATS).map((k) => ({ value: k, on: k === getDateFormat(), label: fmtDate(today(), k) + '  ·  ' + datePlaceholder(k) })) }); if (!v) return; setDateFormat(v); render(); await api.saveSettings(S.user.id, { date_format: v }).catch(() => {}); }),
   snooze: (d) => run(async () => {
     const i = item(d.id), now = Date.now(), at = (days, h) => { const x = new Date(); x.setDate(x.getDate() + days); x.setHours(h, 0, 0, 0); return x; };
@@ -734,13 +1022,12 @@ const A = {
   openOther: (d) => run(async () => { const i = item(d.id); const v = await ask({ title: t('whenOpened'), input: fmtDate(today()), v: 'date', max: 'today', placeholder: datePlaceholder(), ok: t('save') }); const day = v && toIso(v); if (!day) return; await patchItem(i, { opened_on: day }, t('openedDone', { d: fmtDate(addDays(day, i.after_opening_days)) }), 'opened', 0); }),
   unopen: (d) => run(async () => { await patchItem(item(d.id), { opened_on: null }, t('markedUnopened')); }),
   setPao: (d) => run(async () => { const v = await ask({ title: t('afterOpeningUse'), body: t('afterOpeningHint'), input: '', v: 'days', placeholder: t('days'), ok: t('save') }); if (!v) return; await patchItem(item(d.id), { after_opening_days: Number(v) }, t('saved')); }),
-  replaced: (d) => run(async () => { const i = item(d.id); await patchItem(i, { date_type: 'replaceBy', printed_date: addDays(today(), i.interval_days), acquired_on: today(), opened_on: null, quantity: Math.max(1, num(i.quantity)), running_out: false, estimated: false }, t('replacedDone', { d: fmtDate(addDays(today(), i.interval_days)) })); }),
+  replaced: (d) => run(async () => { const i = item(d.id); await patchItem(i, { date_type: 'replaceBy', printed_date: addDays(today(), i.interval_days), acquired_on: today(), opened_on: null, planned_install_on: null, quantity: Math.max(1, num(i.quantity)), running_out: false, estimated: false }, t('replacedDone', { d: fmtDate(addDays(today(), i.interval_days)) })); }),
   toShop: (d) => run(async () => {
     const i = item(d.id);
     if (S.shop.some((x) => x.item_id === i.id && !x.checked)) return toast(t('alreadyOnList'));
-    const row = await api.insert('shopping_entries', { household_id: S.hh.id, item_id: i.id, name: i.name, quantity: 1, unit: i.unit || '' });
-    await load('shop'); render();
-    toast(t('addedToShopping', { name: i.name }), async () => { await api.remove('shopping_entries', row.id); await load('shop'); render(); toast(t('undone')); });
+    const entry = await shopDialog(i);
+    if (entry) await addShopping(entry, shoppingLink(entry, i));
   }),
   toArchive: (d) => run(async () => { const i = item(d.id); await archiveItem(i, t('archivedDone', { name: i.name }), 'removed'); }),
   restore: (d) => run(async () => { const i = S.archive.find((x) => x.id === d.id), before = { archived_at: i.archived_at, archive_reason: i.archive_reason, quantity: i.quantity }; await api.update('items', i.id, { archived_at: null, archive_reason: null, quantity: num(i.quantity) > 0 ? num(i.quantity) : 1 }); await load('items'); render(); toast(t('restoredDone', { name: i.name }), async () => { await api.update('items', i.id, before); await load('items'); render(); toast(t('undone')); }); }),
@@ -768,7 +1055,7 @@ const A = {
     await api.remove('categories', c.id); await load('cats', 'items'); render();
     toast(inside.length ? t('deletedCatKept', { name: c.name, n: inside.length }) : t('deletedDone', { name: c.name }), async () => { await api.insert('categories', row); for (const id of inside) await api.update('items', id, { category_id: c.id }); await load('cats', 'items'); render(); toast(t('undone')); });
   }),
-  rename: () => run(async () => { const old = S.hh.name, v = await ask({ title: t('homeName'), input: old, ok: t('save') }); if (!v || v === old) return; const name = v.slice(0, 40); await api.update('households', S.hh.id, { name }); S.hh.name = name; render(); toast(t('renamedDone', { name }), async () => { await api.update('households', S.hh.id, { name: old }); S.hh.name = old; render(); toast(t('undone')); }); }),
+  rename: () => run(async () => { if (S.hh.role !== 'owner') return toast(t('ownerOnlyRename')); const old = S.hh.name, v = await ask({ title: t('homeName'), input: old, ok: t('save') }); if (!v || v === old) return; const name = v.slice(0, 40); await api.update('households', S.hh.id, { name }); S.hh.name = name; render(); toast(t('renamedDone', { name }), async () => { await api.update('households', S.hh.id, { name: old }); S.hh.name = old; render(); toast(t('undone')); }); }),
   makeDefault: (d) => run(async () => {
     await saveOpenRule();
     const src = S.rules.find((x) => x.id === d.id);
@@ -794,17 +1081,92 @@ const A = {
     S.scope = v === 'ask' ? null : v; render();
     await api.saveSettings(S.user.id, { template_scope: S.scope });
   }),
+  demoPhoto: () => run(async () => { if (S.typing || S.chat.some((m) => m.replies && !m.answered)) return; say('user', t('demoPhotoUser'), { photo: './assets/seoul-milk-demo.jpg' }); await botSay(t('demoPhotoQ', { m: fmtDate(addDays(today(), -12)), e: fmtDate(addDays(today(), 1)) }), { replies: ['demoAns2', 'demoAnsNo'] }); }),
+  demoReply: (d) => run(async () => {
+    const m = S.chat.find((x) => x.id === Number(d.id));
+    if (!m || m.answered || !m.replies?.includes(d.key)) return;
+    if (!(await ask({ title: t('demoConfirmTitle'), body: t('demoConfirmPhoto'), ok: t('demoConfirmSave') }))) return;
+    m.answered = true; say('user', t(d.key)); await DEMO.photo(d.key);
+  }),
+  demoVoice: () => run(async () => {
+    if (S.typing || S.chat.some((m) => m.voiceDay && !m.answered)) return;
+    const voiceDay = today(), e = fmtDate(addDays(voiceDay, 7));
+    say('user', t('demoVoiceUser', { e }), { voice: true });
+    await botSay(t('demoVoiceReview', { e }), { voiceDay });
+  }),
+  decideDemoVoice: (d) => run(async () => {
+    const m = S.chat.find((x) => x.id === Number(d.id));
+    if (!m?.voiceDay || m.answered || m.saving) return;
+    if (d.save !== 'yes') { m.answered = true; drawChat(); return; }
+    if (S.typing) return;
+    m.saving = true; drawChat();
+    try { await DEMO.voice(m.voiceDay); }
+    finally { m.saving = false; m.answered = true; drawChat(); }
+  }),
   aiPhoto: () => { if (!S.typing) $('#photo-in')?.click(); },
   aiVoice: () => { if (!S.typing) toggleVoice(); },
-  dropPhoto: () => { S.pendingPhoto = null; render(); $('#chat-in')?.focus(); },
-  chatUndo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)); await chatOps[m.id].undo(); m.undone = true; say('bot', t('chatUndone'), { redoOf: m.id }); }),
-  chatRedo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)), orig = S.chat.find((x) => x.id === m.redoOf), op = chatOps[orig.id]; m.redone = true; await op.do(); const again = say('bot', t('chatRedone'), { items: op.shown || op.ids }); chatOps[again.id] = op; drawChat(); }),
+  dropPhoto: () => { S.pendingPhoto = null; render(); chatBox()?.focus({ preventScroll: true }); },
+  chatUndo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)); await chatOps[m.id].undo(); m.undone = true; await botSay(t('demoUndone'), { redoOf: m.id }); }),
+  chatRedo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)), orig = S.chat.find((x) => x.id === m.redoOf), op = chatOps[orig.id]; m.redone = true; await op.do(); const again = await botSay(t('demoRedone'), { items: op.shown || op.ids }); chatOps[again.id] = op; drawChat(); }),
   clearChat: () => { const before = S.chat; S.chat = []; render(); toast(t('chatCleared'), async () => { S.chat = before; render(); toast(t('undone')); }); },
   copyCode: () => run(async () => { try { await navigator.clipboard.writeText(S.hh.join_code); toast(t('codeCopied')); } catch { await ask({ title: t('familyCode'), body: S.hh.join_code, ok: t('ok') }); } }),
   openRule: (d) => run(async () => { await saveOpenRule(); await settleTemplate(); S.openRule = d.id ? await ownRule(d.id) : null; render(); }),
   addRule: (d) => run(async () => { await saveOpenRule(); await settleTemplate(); await ownRule(null); const row = await api.insert('reminder_rules', { household_id: S.hh.id, item_id: d.id === 'default' ? null : d.id, anchor: 'due', offset_amount: 1, offset_unit: 'days', at_time: '09:00' }); await load('rules'); S.openRule = row.id; render(); }),
   delRule: (d) => run(async () => { d = { id: await ownRule(d.id) }; const { created_at, updated_at, ...row } = S.rules.find((x) => x.id === d.id); await api.remove('reminder_rules', d.id); S.openRule = null; await load('rules'); render(); toast(t('reminderDeleted'), async () => { await api.insert('reminder_rules', row); await load('rules'); render(); toast(t('undone')); }); }),
   useDefaults: (d) => run(async () => { const mine = S.rules.filter((r) => r.item_id === d.id).map(({ created_at, updated_at, ...x }) => x); for (const x of mine) await api.remove('reminder_rules', x.id); S.openRule = null; await load('rules'); render(); toast(t('backToDefaultsDone'), async () => { for (const x of mine) await api.insert('reminder_rules', x); await load('rules'); render(); toast(t('undone')); }); }),
+  stepShop: (d, button) => run(async () => {
+    const row = S.shop.find((x) => x.id === d.id && !x.checked);
+    if (!row || pendingShopChanges.has(d.id)) return;
+    const step = Number(d.d);
+    if (step !== -1 && step !== 1) return;
+    const quantity = nextShopQuantity(row.quantity, step);
+    if (!validShopStep(quantity)) return;
+
+    const selector = `[data-shop-row="${CSS.escape(row.id)}"]`;
+    const element = button.closest('.shop-row');
+    const restoreFocus = button === document.activeElement;
+    lockShoppingRow(row.id, element);
+    let changedElsewhere = false;
+    try {
+      const saved = await api.updatePendingShopping(row.id, { quantity }, row.quantity);
+      if (saved) S.shop = S.shop.map((x) => x.id === row.id ? saved : x);
+      else {
+        await load('shop');
+        changedElsewhere = true;
+        toast(t('shopQuantityConflict'));
+      }
+    } finally {
+      pendingShopChanges.delete(row.id);
+      if (changedElsewhere && route().name === 'shopping') render();
+      else {
+        const current = $(selector);
+        const latest = S.shop.find((x) => x.id === row.id);
+        if (current && latest) current.outerHTML = shoppingRow(latest);
+      }
+      if (restoreFocus && document.activeElement === document.body) {
+        const controls = $(selector);
+        const same = controls?.querySelector(`[data-act="stepShop"][data-d="${step}"]:not(:disabled)`);
+        (same || controls?.querySelector('[data-act="stepShop"]:not(:disabled)'))?.focus({ preventScroll: true });
+      }
+    }
+  }),
+  editShop: (d) => run(async () => {
+    const row = S.shop.find((x) => x.id === d.id && !x.checked);
+    if (!row) return;
+    const update = await shopDialog(row, true);
+    if (!update) return;
+    // Renaming a purchase must not put it into the old item's stock.
+    const before = { name: row.name, quantity: row.quantity, unit: row.unit, item_id: row.item_id, purchase_remind_at: row.purchase_remind_at || null };
+    const linked = item(row.item_id) || S.archive.find((i) => i.id === row.item_id);
+    const patch = { ...update, item_id: shoppingLink(update, linked) };
+    const saved = await api.updatePendingShopping(row.id, patch);
+    if (!saved) { await load('shop'); render(); return toast(t('uncheckToEdit')); }
+    await load('shop'); render();
+    toast(t('saved'), async () => {
+      const restored = await api.updatePendingShopping(row.id, before);
+      await load('shop'); render(); toast(t(restored ? 'undone' : 'uncheckToEdit'));
+    });
+  }),
   delShop: (d) => run(async () => { const { created_at, updated_at, ...row } = S.shop.find((x) => x.id === d.id); await api.remove('shopping_entries', d.id); await load('shop'); render(); toast(t('deletedDone', { name: row.name }), async () => { await api.insert('shopping_entries', row); await load('shop'); render(); toast(t('undone')); }); }),
   move: (d) => run(async () => { const o = [...S.layout.order], group = o.filter((x) => S.layout.hidden.includes(x) === S.layout.hidden.includes(d.id)), n = group.indexOf(d.id), other = group[n + Number(d.d)]; if (!other) return; const a = o.indexOf(d.id), b = o.indexOf(other); [o[a], o[b]] = [o[b], o[a]]; await saveLayout({ ...S.layout, order: o }); }),
   resetLayout: () => run(async () => { const before = S.layout; await saveLayout(DEFAULT_LAYOUT); toast(t('layoutReset'), async () => { await saveLayout(before); toast(t('undone')); }); }),
@@ -875,16 +1237,33 @@ async function saveItem() {
   const name = String(d.name).trim(), n = Number(String(d.quantity).replace(',', '.'));
   const int = (x) => (x === '' || x === null || x === undefined ? null : Number(x));
   const dates = Object.fromEntries(DATE_FIELDS.map((k) => [k, toIso(d[k])]));
-  if (dates.manufactured_on && dates.printed_date && dates.printed_date < dates.manufactured_on) return err(t('errDateOrder'));
   const interval = int(d.interval_days);
   const row = { name, category_id: d.category_id || null, quantity: n, unit: String(d.unit || '').trim(), ...dates, after_opening_days: int(d.after_opening_days), date_type: d.date_type || 'expiration', estimated: !!d.estimated, location: String(d.location || '').trim(), notes: String(d.notes || '').trim(), interval_days: interval, running_out: !!d.running_out };
-  if (row.date_type === 'replaceBy' && !row.printed_date && interval) row.printed_date = addDays(today(), interval);
+  if (row.planned_install_on) {
+    if (!interval) {
+      const el = f.elements.interval_days;
+      if (el) { mark(el, t('installNeedsInterval')); el.focus(); }
+      return err(t('installNeedsInterval'));
+    }
+    row.date_type = 'replaceBy';
+    row.printed_date = addDays(row.planned_install_on, interval);
+    row.estimated = false;
+  } else if (row.date_type === 'replaceBy' && interval) {
+    const original = d.id && item(d.id);
+    if (!row.printed_date || (original?.planned_install_on && row.printed_date === original.printed_date)) {
+      row.printed_date = original?.planned_install_on ? null : addDays(original?.acquired_on || today(), interval);
+    }
+  }
+  if (row.manufactured_on && row.printed_date && row.printed_date < row.manufactured_on) return err(t('errDateOrder'));
   await run(async () => {
     if (d.id) { await api.update('items', d.id, row); await load('items'); S.draft = null; back(); toast(t('saved')); return; }
-    // Same name, category AND date is the same batch: offer to add to it. A different date is a separate entry.
-    const twin = S.items.find((i) => i.name.toLowerCase() === name.toLowerCase() && (i.category_id || null) === row.category_id && (i.printed_date || null) === row.printed_date);
-    if (twin && (await ask({ title: t('duplicateQ', { name }), body: t('duplicateBody', { q: qty(twin) }), ok: t('addToExisting') }))) {
-      await api.update('items', twin.id, { quantity: num(twin.quantity) + n }); await load('items'); S.draft = null; back(); toast(t('saved')); return;
+    const matches = S.items.filter((i) => normalizeName(i.name) === normalizeName(name));
+    if (matches.length) {
+      const decision = await choose({ title: t('duplicateTitle', { name }), body: t('duplicateChoices'), cancel: t('keepEditing'),
+        options: [...matches.map((i, index) => ({ value: i.id, on: index === 0, label: t('openMatch', { category: catName(i.category_id), quantity: qty(i), date: i.due_date ? fmtDate(i.due_date) : t('noDate') }) })),
+          { value: 'new', label: t('addSeparate') }] });
+      if (!decision) return;
+      if (decision !== 'new') { S.draft = null; go(`#/item/${decision}`); return; }
     }
     const made = await api.insert('items', { household_id: S.hh.id, ...row });
     await load('items'); S.draft = null; S.q = ''; back();
@@ -903,15 +1282,15 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target;
   if (f.id === 'item-form') saveItem();
-  if (f.id === 'chat-form') run(() => sendChat(f.elements['chat-in'].value.trim()));
+  if (f.id === 'assistant-form' && AI_ON && !S.typing) run(() => sendChat(f.elements.message.value.trim()));
   if (f.id === 'join-form') { const el = f.elements.code; if (!el.value.trim()) { mark(el, t('errCodeFormat')); return el.focus(); } if (check(el, true)) return el.focus(); run(async () => { S.user = (await api.user()) || (await api.signInGuest()); await api.rpc('join_household', { code: el.value.trim().toLowerCase() }); await start(); }); }
   if (f.id === 'shop-form') run(async () => { const name = f.elements.name.value.trim(); if (!name) return; const linked = S.items.find((i) => i.name.toLowerCase() === name.toLowerCase()); await api.insert('shopping_entries', { household_id: S.hh.id, name, quantity: 1, unit: linked?.unit || '', item_id: linked?.id || null }); await load('shop'); render(); $('#shop-form input')?.focus(); });
 });
 document.addEventListener('input', (e) => {
   const el = e.target;
+  if (el.form?.id === 'assistant-form') S.assistantDraft = el.value;
   if (el.dataset.v) { if (el.dataset.v === 'date') el.value = maskDate(el.value); check(el, false); }
   if (el.dataset.native) { const box = $(`#f-${el.dataset.native}`); if (el.value) { box.value = fmtDate(el.value); check(box, true); } }
-  if (el.id === 'chat-in') S.chatDraft = el.value;
   if (e.target.id !== 'search') return;
   S.q = e.target.value;
   const r = route();
@@ -920,7 +1299,13 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const el = e.target;
   if (el.id === 'photo-in' && el.files?.[0]) { const file = el.files[0]; el.value = ''; run(() => attachPhoto(file)); }
-  if (el.dataset.shop) run(() => toggleShop(el.dataset.shop, el.checked));
+  if (el.dataset.shop) run(async () => {
+    const id = el.dataset.shop;
+    if (pendingShopChanges.has(id)) return;
+    lockShoppingRow(id, el.closest('.shop-row'));
+    try { await toggleShop(id, el.checked); }
+    finally { pendingShopChanges.delete(id); render(); }
+  });
   if (el.closest('form.rule')) run(async () => { try { await saveOpenRule(); render(); } catch (err) { el.closest('form.rule').querySelector('.error').textContent = err.message; } });
 });
 // Ticking adds exactly the bought quantity to stock; un-ticking takes exactly that back and never leaves an empty item behind.
@@ -936,9 +1321,13 @@ async function toggleShop(id, checked) {
     else if (i && num(i.quantity) - n <= 0) { await api.update('shopping_entries', id, { checked: false }); await api.update('items', i.id, { archived_at: new Date().toISOString(), archive_reason: 'used' }); }
     else { if (i) await api.update('items', i.id, { quantity: num(i.quantity) - n }); await api.update('shopping_entries', id, { checked: false }); }
   }
-  await load('items', 'shop'); render();
+  await load('items', 'shop');
 }
-document.addEventListener('focusout', (e) => { if (e.target.dataset?.v) check(e.target, true); });
+document.addEventListener('focusout', (e) => {
+  const rule = e.target.dataset?.v;
+  // Check the full ID on submit so a blur error cannot move the help toggle during a tap.
+  if (rule && rule !== 'code') check(e.target, true);
+});
 // A snoozed reminder comes back on its own: redraw the two overview screens once a minute, never while something is being typed.
 setInterval(() => { if (S.ready && ['home', 'alerts'].includes(route().name) && !$('#modal').innerHTML && document.activeElement?.tagName !== 'INPUT') render(); }, 60000);
 window.addEventListener('hashchange', () => { render(); if (S.pendingTpl) run(async () => { await settleTemplate(); render(); }); });
@@ -952,6 +1341,7 @@ async function start() {
   if (st?.language && st.language !== getLang()) setLang(st.language);
   if (st?.date_format) setDateFormat(st.date_format);
   S.scope = st?.template_scope || null;
+  S.pushOn = !MOCK_MODE && pushState() === 'available' && Boolean(await existingSubscription().catch(() => null));
   S.ready = true; render();
 }
 (async () => {
@@ -961,5 +1351,5 @@ async function start() {
     S.user = await api.user();
     if (S.user) await start(); else render();
   } catch (e) { console.error(e); $('#app').innerHTML = `<main class="page"><p class="empty">${esc(friendly(e))}</p><button class="btn pri" onclick="location.reload()">${t('retry')}</button></main>`; }
-  if ('serviceWorker' in navigator && !new URLSearchParams(location.search).has('mock')) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && !MOCK_MODE) navigator.serviceWorker.register('./sw.js').catch(() => {});
 })();

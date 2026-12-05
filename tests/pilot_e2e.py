@@ -1,0 +1,294 @@
+"""Run the pilot regressions against a local app served with scripts/serve-local.py."""
+from datetime import date, timedelta
+from os import environ
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+
+URL = environ.get("HT_URL", "http://127.0.0.1:8000/")
+SCREENSHOTS = environ.get("HT_SCREENSHOTS")
+
+
+def go(page, path, selector):
+    page.evaluate("(path) => { location.hash = path; }", f"#/{path}")
+    page.locator(selector).wait_for()
+
+
+def start(page, params="mock"):
+    page.goto(f"{URL}?{params}")
+    page.get_by_role("button", name="Start without an account").click()
+    expect(page.locator(".stock-summary")).to_be_visible()
+
+
+def date_text(days):
+    return (date.today() + timedelta(days=days)).strftime("%d/%m/%Y")
+
+
+def form(page, name, quantity="1"):
+    go(page, "home", ".stock-summary")
+    page.locator(".stock-add").click()
+    page.locator("#f-name").fill(name)
+    page.locator("#f-quantity").fill(quantity)
+
+
+def save_form(page):
+    page.locator('#item-form [type="submit"]').click()
+    expect(page.locator("#item-form")).to_have_count(0)
+
+
+def find_item(page, name):
+    go(page, "items/all", "#results")
+    return page.locator("#results a.row").filter(has=page.get_by_text(name, exact=True))
+
+
+def capture(page, name):
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), name
+    if SCREENSHOTS:
+        folder = Path(SCREENSHOTS)
+        folder.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=folder / f"{name}.png", full_page=True)
+
+
+def pilot(page):
+    start(page)
+    form(page, "Milk", "4")
+    page.locator("#f-printed_date").fill(date_text(3))
+    page.locator("#f-unit").fill("cartons")
+    save_form(page)
+    page.get_by_role("link", name="View all items").click()
+    expect(page.get_by_role("link", name="Shopping list")).to_be_visible()
+    page.locator("#results a.row").filter(has_text="Milk").click()
+    page.get_by_role("button", name="Add to shopping list").click()
+    shop = page.locator("#shop-edit")
+    expect(shop.locator("#f-shop-qty")).to_have_value("4")
+    expect(shop.locator("#f-shop-unit")).to_have_value("cartons")
+    capture(page, "390-add-shopping")
+    shop.get_by_role("button", name="Add", exact=True).click()
+    expect(shop).to_have_count(0)
+
+    go(page, "home", ".stock-summary")
+    expect(page.get_by_role("heading", name="Shopping list")).to_be_visible()
+    expect(page.locator("main")).to_contain_text("4 cartons")
+    page.get_by_role("link", name="View full list").click()
+    milk = page.locator(".shop-row").filter(has_text="Milk")
+    page.locator("#shop-form input").fill("Draft shopping entry")
+    milk.get_by_role("button", name="Increase quantity for Milk").press("Enter")
+    expect(milk).to_contain_text("5 cartons")
+    expect(milk.get_by_role("checkbox")).not_to_be_checked()
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    expect(page.locator("#shop-form input")).to_have_value("Draft shopping entry")
+    milk.get_by_role("button", name="Decrease quantity for Milk").click()
+    expect(milk).to_contain_text("4 cartons")
+    page.get_by_role("button", name="Edit Milk").click()
+    shop.locator("#f-shop-name").fill("Oat milk")
+    shop.locator("#f-shop-qty").fill("2.125")
+    shop.get_by_role("button", name="Save").click()
+    expect(shop).to_contain_text("Use up to two decimal places.")
+    shop.locator("#f-shop-qty").fill("2.5")
+    shop.get_by_role("button", name="Save").click()
+    oat = page.locator(".shop-row").filter(has_text="Oat milk")
+    expect(oat).to_contain_text("2.5 cartons")
+    decrease = oat.get_by_role("button", name="Decrease quantity for Oat milk")
+    increase = oat.get_by_role("button", name="Increase quantity for Oat milk")
+    decrease.click()
+    expect(oat).to_contain_text("1.5 cartons")
+    decrease.click()
+    expect(oat).to_contain_text("0.5 cartons")
+    expect(decrease).to_be_disabled()
+    increase.click()
+    expect(oat).to_contain_text("1.5 cartons")
+    increase.click()
+    expect(oat).to_contain_text("2.5 cartons")
+    oat.get_by_role("checkbox").check()
+    expect(page.get_by_role("heading", name="Bought")).to_be_visible()
+    expect(page.get_by_role("button", name="Edit Oat milk")).to_have_count(0)
+    expect(oat.locator(".shop-stepper")).to_have_count(0)
+    expect(find_item(page, "Milk")).to_contain_text("4 cartons")
+    expect(find_item(page, "Oat milk")).to_contain_text("2.5 cartons")
+    print("PASS shopping quantity, editing, stock linkage and routes")
+
+    form(page, "  MILK ")
+    page.locator('#item-form [type="submit"]').click()
+    expect(page.get_by_role("dialog")).to_contain_text("already in your inventory")
+    page.get_by_role("button", name="Keep editing").click()
+    expect(page.locator("#f-name")).to_have_value("  MILK ")
+    page.locator('#item-form [type="submit"]').click()
+    page.get_by_role("button", name="Open existing", exact=False).click()
+    expect(page.get_by_role("heading", name="Milk", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Remind me later").click()
+    page.get_by_role("button", name="Tomorrow at 09:00").click()
+    expect(page.get_by_role("button", name="Show it now")).to_be_visible()
+    page.get_by_role("button", name="Used up", exact=True).click()
+    page.get_by_role("button", name="Remind me to buy tomorrow at 09:00").click()
+    expect(shop.locator('[name="remind"]')).to_be_checked()
+    shop.get_by_role("button", name="Add", exact=True).click()
+    go(page, "alerts", "main h1")
+    section = page.locator("section").filter(has=page.get_by_role("heading", name="Upcoming shopping reminders"))
+    expect(section).to_contain_text("Milk")
+    expect(page.get_by_role("button", name="Show it now")).to_have_count(0)
+    expect(find_item(page, "Milk")).to_have_count(0)
+    print("PASS duplicate handling and independent repurchase reminder")
+
+    form(page, "Water filter")
+    page.locator('[data-act="toggleMore"]').click()
+    page.locator("#f-planned_install_on").fill(date_text(30))
+    page.locator('#item-form [type="submit"]').click()
+    expect(page.locator("#form-error")).to_contain_text("Enter the replacement interval")
+    page.locator("#f-interval_days").fill("30")
+    save_form(page)
+    find_item(page, "Water filter").click()
+    expect(page.locator(".kv").filter(has_text="Planned installation date")).to_contain_text(date_text(30))
+    expect(page.locator(".kv").filter(has_text="Replace by")).to_contain_text(date_text(60))
+    page.get_by_role("link", name="Edit", exact=True).click()
+    expect(page.locator("#f-opened_on")).to_have_value("")
+    page.locator("#f-opened_on").fill(date_text(30))
+    page.locator('#item-form [type="submit"]').click()
+    expect(page.locator(".field").filter(has=page.locator("#f-opened_on"))).to_contain_text("cannot be in the future")
+    print("PASS planned installation, replacement countdown, and actual opening limits")
+
+    go(page, "assistant", "#assistant-form")
+    page.locator(".chat-intro").get_by_role("button", name="Play the voice example").click()
+    expect(page.locator(".bub.me .attach")).to_have_text("Voice message")
+    preview = page.locator(".bub.bot").filter(has=page.get_by_role("button", name="Save example"))
+    expect(preview).to_contain_text("opened the eye drops yesterday")
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    expect(find_item(page, "Milk")).to_have_count(0)
+    expect(find_item(page, "Eye drops")).to_have_count(0)
+    go(page, "assistant", "#assistant-form")
+    preview.get_by_role("button", name="Skip").click()
+    expect(page.get_by_role("button", name="Save example")).to_have_count(0)
+    expect(find_item(page, "Milk")).to_have_count(0)
+    expect(find_item(page, "Eye drops")).to_have_count(0)
+    go(page, "more", ".language-row")
+    page.locator('[data-act="rename"]').click()
+    page.locator("#ask-input").fill("Pilot home")
+    page.locator('#ask-form [type="submit"]').click()
+    expect(page.locator("main")).to_contain_text("Pilot home")
+    home_id = page.get_by_test_id("home-id")
+    code = home_id.inner_text()
+    expect(page.get_by_role("button", name="Copy home ID")).to_be_visible()
+    expect(page.get_by_text("Device notifications are off in the local preview.")).to_be_visible()
+    expect(page.get_by_role("switch", name="Phone notifications")).to_have_count(0)
+    page.get_by_role("button", name="Sign out", exact=True).click()
+    page.get_by_role("dialog").get_by_role("button", name="Sign out", exact=True).click()
+    page.locator("#join-form input").fill(code)
+    page.locator('#join-form button.btn').click()
+    expect(page.locator("h1")).to_have_text("Pilot home")
+    go(page, "more", ".language-row")
+    expect(page.locator("main")).to_contain_text("Only the home owner can change its name.")
+    expect(page.locator('[data-act="rename"]')).to_have_count(0)
+    print("PASS demo consent and member/owner permissions")
+
+
+def assistant(page):
+    # ?mock&assistant answers with fixed sample results in the real format; no AI is contacted.
+    start(page, "mock&assistant")
+    go(page, "assistant", "#assistant-form")
+    expect(page.get_by_text("sample replies on this device")).to_be_visible()
+    page.locator("#assistant-form input[name=message]").fill("add Pineapple")
+    page.locator("#assistant-form input[name=message]").press("Enter")
+    expect(page.get_by_role("link", name="View Pineapple")).to_be_visible()
+    expect(find_item(page, "Pineapple")).to_have_count(1)
+    go(page, "assistant", "#assistant-form")
+    page.locator(".bub-acts").get_by_role("button", name="Undo").click()
+    expect(page.get_by_role("button", name="Add them back")).to_be_visible()
+    expect(find_item(page, "Pineapple")).to_have_count(0)
+    print("PASS typed assistant saves at once and can be undone")
+
+
+def check_nav(page, route):
+    nav = page.locator("nav.nav")
+    tabs = nav.get_by_role("link")
+    expect(tabs).to_have_count(3)
+    current = nav.locator('[aria-current="page"]')
+    expect(current).to_have_count(1)
+    expect(current).to_have_attribute("href", f"#/{route}")
+    boxes = [tab.bounding_box() for tab in tabs.all()]
+    assert max(box["width"] for box in boxes) - min(box["width"] for box in boxes) <= 1
+    assert len({box["height"] for box in boxes}) == 1
+    for inactive in nav.locator("a:not([aria-current])").all():
+        expect(inactive).to_have_css("background-color", "rgba(0, 0, 0, 0)")
+    expect(current).not_to_have_css("background-color", "rgba(0, 0, 0, 0)")
+
+
+def welcome_layouts(page, width):
+    page.goto(f"{URL}?mock")
+    for language in ("en", "ko", "ru"):
+        page.locator(f'.seg [data-v="{language}"]').click()
+        guest, google = page.locator(".welcome-actions button").all()
+        for key in ("width", "height"):
+            assert guest.bounding_box()[key] == google.bounding_box()[key]
+        page.locator(".join-help summary").click()
+        expect(page.locator(".join-copy")).to_be_visible()
+        capture(page, f"{width}-{language}-welcome")
+    page.locator('.seg [data-v="en"]').click()
+
+
+def layouts(browser):
+    for width in (320, 390, 768, 1280):
+        page = browser.new_page(viewport={"width": width, "height": 844}, locale="en-GB", reduced_motion="reduce")
+        welcome_layouts(page, width)
+        page.get_by_role("button", name="Start without an account").click()
+        expect(page.locator(".stock-summary")).to_be_visible()
+        check_nav(page, "home")
+        page.get_by_role("link", name="Settings", exact=True).click()
+        expect(page.get_by_role("heading", name="Settings", exact=True)).to_be_visible()
+        form(page, "A long item name to check the mobile shopping list layout")
+        save_form(page)
+        find_item(page, "A long item name to check the mobile shopping list layout").click()
+        page.get_by_role("button", name="Add to shopping list").click()
+        page.locator('#shop-edit button[type="submit"]').click()
+        go(page, "more", ".language-row")
+        for language in ("en", "ko", "ru"):
+            go(page, "more", ".language-row")
+            page.locator(f'.seg [data-v="{language}"]').click()
+            expect(page.locator("html")).to_have_attribute("lang", language)
+            expect(page.locator('.seg [aria-checked="true"]')).to_have_attribute("data-v", language)
+            settings = page.locator(".settings-page")
+            expect(settings.locator(".settings-group h2")).to_have_count(4)
+            assert settings.locator(".settings-group").evaluate_all("""(groups) =>
+                groups.every((group) =>
+                    [...group.querySelectorAll('.row')].every((row) => row.scrollWidth <= row.clientWidth + 1)
+                )
+            """), f"{width}-{language} settings row overflow"
+            capture(page, f"{width}-{language}-settings")
+            go(page, "home", ".stock-summary")
+            capture(page, f"{width}-{language}-home")
+            check_nav(page, "home")
+            page.locator('.nav a[href="#/alerts"]').click()
+            check_nav(page, "alerts")
+            go(page, "shopping", "#shop-form")
+            row = page.locator(".shop-row")
+            minus = row.locator('[data-act="stepShop"][data-d="-1"]')
+            plus = row.locator('[data-act="stepShop"][data-d="1"]')
+            edit = row.locator('[data-act="editShop"]')
+            expect(minus).to_be_disabled()
+            expect(plus).to_be_enabled()
+            assert plus.bounding_box()["x"] + plus.bounding_box()["width"] <= edit.bounding_box()["x"] + 1
+            capture(page, f"{width}-{language}-shopping")
+            page.locator('[data-act="editShop"]').click()
+            capture(page, f"{width}-{language}-shopping-dialog")
+            page.keyboard.press("Escape")
+            go(page, "assistant", "#assistant-form")
+            check_nav(page, "assistant")
+            composer = page.locator("#assistant-form").bounding_box()
+            nav = page.locator("nav.nav").bounding_box()
+            assert composer["y"] + composer["height"] <= nav["y"] + 1
+            capture(page, f"{width}-{language}-assistant")
+        expect(page.locator("h1")).to_have_text("Помощник")
+        page.close()
+    print("PASS 320/390/768/1280 px × three languages on six screens")
+
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(channel=environ.get("HT_BROWSER_CHANNEL"))
+    errors = []
+    for check in (pilot, assistant):
+        page = browser.new_page(viewport={"width": 390, "height": 844}, locale="en-GB")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        check(page)
+        page.close()
+    layouts(browser)
+    assert not errors, errors
+    browser.close()

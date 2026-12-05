@@ -29,6 +29,19 @@ related: [docs/guides/2026-12-03_api-ai_local-assistant-setup.md, docs/implement
 - [ ] `git status` 에 `.env` 가 나오지 않는지
 - [ ] (선택) Android 휴대폰 + `chrome://inspect` 포트 포워딩으로 카메라 촬영·음성 시험
 
+## main 병합 후 공개 전 확인 3가지 (2026-12-05 팀 결정)
+공개 앱의 AI는 아래 3가지가 통과할 때까지 꺼 둔다 (`LIVE_ASSISTANT = false`). 방법은 `docs/assistant-setup.md` 의 "Checks before turning it on".
+- [ ] 실제 휴대폰 사진에서 날짜를 정확히 읽는지 (흐린 날짜는 추측하지 않고 되묻는지)
+- [ ] Supabase에 저장되는지 (`?ai=local`, mock 없이 → 테이블 편집기에서 행 확인, 되돌리기 확인)
+- [ ] Supabase 함수에서 POSTECH 호출이 되는지 (배포 후 `?ai=supabase`)
+
+## 병합 후 자동 확인 (2026-12-05)
+- [x] 단위 테스트 17개 (`node --test tests/assistant_logic.test.mjs`)
+- [x] `python3 tests/e2e.py` 102개, 콘솔 오류 0. main의 시연 확인 + `?ai=local` 실제 흐름 확인
+- [x] `python3 tests/pilot_e2e.py` 전부 통과 (글 입력은 바로 저장 + 되돌리기로 변경)
+- [x] `node tests/push.mjs` 통과, `deno check` 통과
+- [x] Deno 서버 로컬 모드를 가짜 AI에 연결해 응답 확인. Supabase 모드는 로그인 없이 401, GET 405 확인 (실제 Supabase 접속은 이 세션에서 불가)
+
 ## 아직 확인 안 됨 (TO VERIFY)
 - 실제 POSTECH 모델로 개선된 프롬프트의 날짜 인식 정확도
 - `?mock` 없이 실제 Supabase DB에 저장되는 흐름 (이 세션은 Supabase 접속 불가)
