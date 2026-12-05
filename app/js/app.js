@@ -565,27 +565,42 @@ function showListening() {
   document.querySelectorAll('[data-act=aiVoice]').forEach((b) => { b.classList.toggle('on', !!recognizer); b.setAttribute('aria-pressed', String(!!recognizer)); });
   const box = $('#chat-in'); if (box) box.placeholder = recognizer ? t('listening') : S.pendingPhoto ? t('photoPlaceholder') : t('chatPlaceholder');
 }
+// Speech language: Korean when the screen or the browser is Korean, so Korean speech is understood even on an English screen.
+const voiceLang = () => (getLang() === 'ko' || /^ko/i.test(navigator.language || '') ? 'ko-KR' : 'en-US');
 function toggleVoice() {
   if (recognizer) { recognizer.stop(); return; }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toast(t('voiceUnsupported')); return; }
   const rec = new SR();
-  let heard = '';
-  rec.lang = getLang() === 'ko' ? 'ko-KR' : 'en-US'; rec.interimResults = true; rec.continuous = false;
+  let heard = '', interim = '', complained = false;
+  const complain = (key, vars) => { complained = true; toast(t(key, vars)); };
+  rec.lang = voiceLang(); rec.interimResults = true; rec.continuous = false;
+  rec.onstart = () => toast(t('voiceStart', { l: rec.lang === 'ko-KR' ? '한국어' : 'English' }));
   rec.onresult = (e) => {
-    let interim = '';
+    interim = '';
     for (let n = e.resultIndex; n < e.results.length; n++) { if (e.results[n].isFinal) heard += e.results[n][0].transcript; else interim += e.results[n][0].transcript; }
-    const box = $('#chat-in'); if (box) box.value = (heard + interim).trim();
+    const box = $('#chat-in'); if (box) box.value = (heard + interim).trim(); // what was heard so far shows in the text box
   };
-  rec.onerror = (e) => { if (/not-allowed|service-not-allowed/.test(e.error)) toast(t('voiceDenied')); else if (!/no-speech|aborted/.test(e.error)) toast(t('voiceFailed')); };
+  rec.onerror = (e) => {
+    console.info('[voice] error:', e.error);
+    if (/not-allowed|service-not-allowed/.test(e.error)) complain('voiceDenied');
+    else if (e.error === 'no-speech') complain('voiceNothing');
+    else if (e.error === 'audio-capture') complain('voiceNoMic');
+    else if (e.error === 'network') complain('voiceNetwork');
+    else if (e.error !== 'aborted') complain('voiceFailedWhy', { e: e.error });
+  };
   rec.onend = () => {
     recognizer = null; showListening();
-    const text = heard.trim();
-    if (text && S.pendingPhoto) { const box = $('#chat-in'); if (box) box.value = ''; run(() => sendChat(text)); }
-    else if (text) { S.chatDraft = ''; const box = $('#chat-in'); if (box) box.value = ''; run(() => askAI({ type: 'text', text }, { text, extra: { voice: true } })); }
+    const text = (heard || interim).trim(); // stopping early can leave words that were never marked final
+    console.info('[voice] heard:', JSON.stringify(text));
+    if (!text) { if (!complained) complain('voiceNothing'); return; }
+    closeToast();
+    const box = $('#chat-in'); if (box) box.value = '';
+    if (S.pendingPhoto) run(() => sendChat(text));
+    else { S.chatDraft = ''; run(() => askAI({ type: 'text', text }, { text, extra: { voice: true } })); }
   };
   recognizer = rec;
-  try { rec.start(); } catch { recognizer = null; toast(t('voiceFailed')); }
+  try { rec.start(); } catch (err) { recognizer = null; console.info('[voice] start failed:', err); toast(t('voiceFailed')); }
   showListening();
 }
 function vAssistant() {

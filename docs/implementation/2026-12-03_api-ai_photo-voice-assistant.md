@@ -48,6 +48,11 @@ related: [docs/api/assistant.md, docs/tests/2026-12-03_api-ai_assistant-checklis
 - 사진이 첨부된 상태에서 음성으로 말하면, 말한 내용이 사진과 함께 전송된다.
 - 관련 코드: `attachPhoto()`, `sendChat()`, `dropPhoto` 동작, CSS `.pending-photo`, `.bub-img`.
 
+## 2026-12-05 수정: 음성 피드백
+- 증상: 마이크는 켜지지만 말해도 아무 반응이 없음.
+- 원인 (추정 포함): ① 인식 언어가 화면 언어를 따라 영어 화면에서는 en-US로 들어 한국어를 못 알아들었을 가능성. ② 'no-speech'와 결과 없음을 조용히 무시해서 실패해도 아무 안내가 없었음 (확인됨).
+- 수정: 화면이나 브라우저 중 하나가 한국어면 ko-KR로 인식. 듣기 시작하면 "듣고 있어요 (한국어)" 안내. 아무것도 못 들으면 안내. 마이크 없음, 인터넷 문제, 권한 거부 등 오류별 안내. 끝나지 않은 중간 결과도 멈출 때 전송. F12 콘솔에 `[voice]` 로그.
+
 ## 확인 방법
 - `node --test tests/assistant_logic.test.mjs` : 서버 로직 12개
 - `python3 tests/e2e.py` : 앱 전체 80개 (AI 서버 자리는 테스트가 대신 응답)

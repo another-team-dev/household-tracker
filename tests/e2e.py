@@ -151,6 +151,13 @@ with sync_playwright() as p:
     pg.evaluate("""() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { setTimeout(() => { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'add eye drops' }], { isFinal: true })] }); this.onend(); }, 50); } stop() { this.onend(); } }; }""")
     pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('text=View Eye drops')
     ok(calls[-1]['body'] == {**calls[-1]['body'], 'type': 'text', 'text': 'add eye drops'} and pg.locator('.bub.me .attach:has-text("Voice")').count() == 1, 'voice: spoken words are sent as text, marked as a voice message')
+    pg.evaluate("""() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.__lang = this.lang; setTimeout(() => { this.onstart && this.onstart(); this.onerror({ error: 'no-speech' }); this.onend(); }, 50); } stop() {} }; }""")
+    n = len(calls); pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('.toast:has-text("did not catch anything")')
+    ok(len(calls) == n and pg.evaluate('window.__lang') == 'en-US', 'voice: hearing nothing is said out loud (no silent failure), nothing is sent'); pg.click('.toast-x')
+    pg.evaluate("""() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { setTimeout(() => { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'add eye drops' }], { isFinal: false })] }); this.onend(); }, 50); } stop() {} }; }""")
+    pg.click('.composer [data-act=aiVoice]'); pg.wait_for_function('n => document.querySelectorAll(".bub.me").length > n', arg=pg.locator('.bub.me').count())
+    ok(calls[-1]['body']['text'] == 'add eye drops', 'voice: words heard but not yet final are still sent when listening stops')
+    pg.wait_for_selector('.bub.typing', state='detached')
     pg.evaluate("() => { delete window.webkitSpeechRecognition; delete window.SpeechRecognition; }")
     pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('.toast:has-text("cannot listen")'); ok(True, 'a browser without speech recognition says so'); pg.click('.toast-x')
     pg.fill('#chat-in', 'please fail'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=could not answer')
@@ -159,7 +166,7 @@ with sync_playwright() as p:
     pg.fill('#chat-in', 'hello'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=is not running'); ok(True, 'local assistant server not started: the chat says how to fix it')
     pg.unroute(AI_URL)
     errs[:] = [e for e in errs if not re.search(r'502 \(Bad Gateway\)|DeploymentNotFound|net::ERR_FAILED|assistant unreachable', e)]  # caused on purpose above
-    go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Eye drops")').count() == 1 and pg.locator('#results a.row:has-text("Seoul Milk")').count() == 1, 'items from the assistant are in the list')
+    go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Eye drops")').count() == 2 and pg.locator('#results a.row:has-text("Seoul Milk")').count() == 1, 'items from the assistant are in the list')
     # customise home
     go(pg, '#/customize', 'text=Customize Home'); pg.click('.row:has-text("Shopping list") [data-act=toggleSec]'); pg.wait_for_timeout(200); pg.click('.row:has-text("Recently added") [data-act=toggleSec]'); pg.wait_for_timeout(200)
     ok(pg.inner_text('.row:has-text("Recently added") [data-act=toggleSec]') == 'Show', 'Customize: each section has a labelled Hide / Show button')
