@@ -1,7 +1,7 @@
 ---
 title: 내 PC에서 AI 도우미 실행하기 (Windows)
 date: 2026-12-03
-author: 확인 필요
+author: Jihan Im
 area: api-ai
 type: guide
 status: draft

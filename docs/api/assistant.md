@@ -1,7 +1,7 @@
 ---
 title: assistant 작업 (사진·글 → 물품 JSON)
 date: 2026-12-03
-author: 확인 필요
+author: Jihan Im
 area: api-ai
 type: api
 status: draft

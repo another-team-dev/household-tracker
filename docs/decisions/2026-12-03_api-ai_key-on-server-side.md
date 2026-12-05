@@ -1,7 +1,7 @@
 ---
 title: AI 키는 브라우저가 아니라 서버 함수에 둔다
 date: 2026-12-03
-author: 확인 필요
+author: Jihan Im
 area: api-ai
 type: decision
 status: final

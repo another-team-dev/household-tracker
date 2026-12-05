@@ -1,7 +1,7 @@
 ---
 title: 세션 기록 – 도우미에 실제 AI(POSTECH) 연결
 date: 2026-12-03
-author: 확인 필요
+author: Jihan Im
 area: api-ai
 type: session
 status: draft
@@ -45,4 +45,4 @@ related: [docs/decisions/2026-12-03_api-ai_postech-openai-compatible.md, docs/de
 - 사용자 PC에서 실제 POSTECH 키로 체크리스트 수행 (`docs/tests/2026-12-03_api-ai_assistant-checklist.md`)
 - 사용자가 지시하면 GitHub 브랜치에 push → PR
 - 휴대폰용: Supabase Edge Function 배포와 Secrets 등록
-- 문서 작성자 이름 확인 (현재 "확인 필요")
+- ~~문서 작성자 이름 확인~~ → 2026-12-05 Jihan Im 으로 기록

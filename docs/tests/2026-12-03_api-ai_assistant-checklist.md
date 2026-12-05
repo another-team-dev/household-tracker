@@ -1,7 +1,7 @@
 ---
 title: AI 도우미 확인 체크리스트
 date: 2026-12-03
-author: 확인 필요
+author: Jihan Im
 area: api-ai
 type: test
 status: draft

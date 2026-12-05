@@ -1,7 +1,7 @@
 ---
 title: AI 서비스로 POSTECH GenAI의 OpenAI 호환 API를 쓴다
 date: 2026-12-03
-author: 확인 필요
+author: Jihan Im
 area: api-ai
 type: decision
 status: final

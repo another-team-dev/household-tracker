@@ -1,7 +1,7 @@
 ---
 title: 도우미를 데모에서 실제 AI로 교체 (사진·음성·글)
 date: 2026-12-03
-author: 확인 필요
+author: Jihan Im
 area: api-ai
 type: implementation
 status: draft
