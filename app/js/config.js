@@ -6,10 +6,10 @@ export const SUPABASE_KEY = 'sb_publishable_zplrSxfs8yHNX-lvtnKyGQ_nbgdcSbt';
 // Public VAPID key only. The matching private key belongs in Edge Function secrets.
 export const PUSH_PUBLIC_KEY = 'BPE5sSjsI9H53Gp_krSOcNzCYxQWh2iTP83N_-VjW-TUQ5DEwawHFMWBlmS_qQZ0vjDrDxlL2creQxUZeJdEvs4';
 
-// The real AI assistant stays off on the published site until the checks in
-// docs/assistant-setup.md pass (dates from real phone photos, saving to Supabase,
-// POSTECH reachable from the Supabase function). Until then the chat plays the examples.
-export const LIVE_ASSISTANT = false;
+// The real AI assistant on the published site (Supabase function + POSTECH GenAI).
+// Turned on 2026-12-06 for the usability tests; the chat shows a test-mode warning.
+// Set to false to go back to the prepared examples.
+export const LIVE_ASSISTANT = true;
 
 // Where the assistant runs. The AI key is never in the browser; it lives on the server side.
 //   published site:  the Supabase Edge Function, only when LIVE_ASSISTANT is true
