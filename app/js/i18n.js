@@ -9,6 +9,8 @@ const TEXT = {
   photoAttached: ['Photo attached', '사진 첨부됨'], removePhoto: ['Remove photo', '사진 빼기'], photoPlaceholder: ['Add a note, or just send', '설명을 적거나 바로 보내세요'],
   photoTag: ['Photo', '사진'], voiceTag: ['Voice', '음성'], photoUser: ['Please record what is in this photo.', '이 사진 속 물품을 기록해 줘.'], aiNothing: ['I found nothing to record.', '기록할 내용을 찾지 못했어요.'],
   aiLocalDown: ['The assistant server on this computer is not running. Start it with Deno (see the setup guide) and try again.', '이 컴퓨터의 도우미 서버가 꺼져 있어요. Deno로 실행한 뒤(설정 안내 참고) 다시 시도해 주세요.'], aiNotDeployed: ['The assistant is not set up on this site yet. Add items by hand for now.', '이 사이트에는 아직 도우미가 설치되지 않았어요. 지금은 직접 추가해 주세요.'],
+  aiBusy: ['The AI service has reached its usage limit for now. Try again in a little while, or add the item by hand.', 'AI 서비스 사용량 한도에 걸렸어요. 잠시 후 다시 시도하거나 직접 추가해 주세요.'],
+  aiSlow: ['The AI service took too long to answer. Please try again.', 'AI 서비스 응답이 너무 늦어요. 다시 시도해 주세요.'],
   aiFailed: ['The assistant could not answer.', '도우미가 답하지 못했어요.'], aiSaveFailed: ['I understood it, but saving failed.', '내용은 이해했지만 저장하지 못했어요.'], aiBadPhoto: ['This file could not be read as a photo.', '이 파일은 사진으로 읽을 수 없어요.'],
   aiSavePartial: ['Some changes were saved before an error occurred. Tap Undo to reverse the saved changes.', '오류가 나기 전에 일부 변경 사항이 저장됐어요. 되돌리기를 누르면 저장된 변경 사항을 취소할 수 있어요.'],
   aiAskDate: ['What date should I record for {name}?', '{name}에 어떤 날짜를 기록할까요?'],

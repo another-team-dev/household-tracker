@@ -94,9 +94,13 @@ async function serveSupabase(req: Request): Promise<Response> {
   try {
     return respond(await handle(body, env(), fetch, context));
   } catch (e) {
-    const err = e as Error & { status?: number };
+    const err = e as Error & { status?: number; providerStatus?: number | string };
     console.error(err.message); // Supabase function logs; never contains the key
-    return err.status === 400 ? respond({ error: 'request' }, 400) : respond({ error: 'provider' }, 502);
+    if (err.status === 400) return respond({ error: 'request' }, 400);
+    // A short reason the app can explain; the details stay in the logs.
+    const p = err.providerStatus;
+    const reason = p === 429 ? 'provider_limit' : p === 'timeout' ? 'provider_timeout' : p === 401 || p === 403 ? 'provider_key' : 'provider';
+    return respond({ error: reason }, 502);
   }
 }
 
