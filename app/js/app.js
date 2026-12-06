@@ -734,7 +734,10 @@ function aiError(e) {
   if (e.assistantLimit) return t('assistantLimit');
   if (e.code === 'ai_unreachable') return ASSISTANT_TARGET === 'local' ? t('aiLocalDown') : t('errOffline');
   if (e.code === 'ai_missing') return t('aiNotDeployed');
-  return `${t('aiFailed')} (${String(e.message).slice(0, 160)})`;
+  const m = String(e.message);
+  if (/provider_limit|answered 429/.test(m)) return t('aiBusy');
+  if (/provider_timeout|timed out/.test(m)) return t('aiSlow');
+  return `${t('aiFailed')} (${m.slice(0, 160)})`;
 }
 async function askAI(payload, shown) {
   if (S.typing) return;

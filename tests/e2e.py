@@ -282,10 +282,12 @@ with sync_playwright() as p:
     pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('.toast:has-text("cannot listen")'); ok(True, 'a browser without speech recognition says so'); pg.click('.toast-x')
     pg.fill('#chat-in', 'please fail'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=could not answer')
     ok('DeploymentNotFound' in pg.inner_text('#app') and pg.locator('.bub.bot:has-text("could not answer") .bub-acts').count() == 0, 'an AI error is shown in the chat, with nothing to undo')
+    pg.unroute(AI_URL); pg.route(AI_URL, lambda route: route.fulfill(status=502, content_type='application/json', headers=CORS, body='{"error":"AI service answered 429: Credit rate limit exceeded"}'))
+    pg.fill('#chat-in', 'hello'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=reached its usage limit'); ok(True, 'AI service usage limit: the chat says so in plain words')
     pg.unroute(AI_URL); pg.route(AI_URL, lambda route: route.abort())
     pg.fill('#chat-in', 'hello'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=is not running'); ok(True, 'local assistant server not started: the chat says how to fix it')
     pg.unroute(AI_URL)
-    errs[:] = [e for e in errs if not re.search(r'502 \(Bad Gateway\)|DeploymentNotFound|net::ERR_FAILED|assistant unreachable|simulated item save failure', e)]  # caused on purpose above
+    errs[:] = [e for e in errs if not re.search(r'502 \(Bad Gateway\)|DeploymentNotFound|Credit rate limit|net::ERR_FAILED|assistant unreachable|simulated item save failure', e)]  # caused on purpose above
     go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Eye drops")').count() == 2 and pg.locator('#results a.row:has-text("Seoul Milk")').count() == 1, 'items from the assistant are in the list')
     b.close()
 print('console errors:', errs)

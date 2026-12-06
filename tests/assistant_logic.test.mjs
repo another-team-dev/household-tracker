@@ -172,3 +172,11 @@ test('model call: a network failure or timeout becomes a 502 without the key', a
   const down = async () => { throw Object.assign(new Error('timed out'), { name: 'TimeoutError' }); };
   await assert.rejects(callModel(env, [], down), (e) => e.status === 502 && /timed out/.test(e.message) && !e.message.includes('k-secret'));
 });
+
+test('model call: the AI service status is kept for a short reason (429 → usage limit)', async () => {
+  const env = { AI_API_KEY: 'k-secret', AI_BASE_URL: 'https://e.test/v1', AI_MODEL: 'm' };
+  const limited = async () => new Response('{"code":"00014","message":"Credit rate limit exceeded"}', { status: 429 });
+  await assert.rejects(callModel(env, [], limited), (e) => e.status === 502 && e.providerStatus === 429 && !e.message.includes('k-secret'));
+  const slow = async () => { throw Object.assign(new Error('x'), { name: 'TimeoutError' }); };
+  await assert.rejects(callModel(env, [], slow), (e) => e.providerStatus === 'timeout');
+});

@@ -129,10 +129,10 @@ export async function callModel(env, messages, fetchFn = fetch) {
       body: JSON.stringify({ model: env.AI_MODEL, messages, stream: false }),
     });
   } catch (e) {
-    throw Object.assign(new Error(`AI service could not be reached: ${e?.name === 'TimeoutError' ? 'timed out' : e?.message || e}`), { status: 502 });
+    throw Object.assign(new Error(`AI service could not be reached: ${e?.name === 'TimeoutError' ? 'timed out' : e?.message || e}`), { status: 502, providerStatus: e?.name === 'TimeoutError' ? 'timeout' : 'unreachable' });
   }
   const raw = await res.text();
-  if (!res.ok) throw Object.assign(new Error(`AI service answered ${res.status}: ${raw.slice(0, 300)}`), { status: 502 });
+  if (!res.ok) throw Object.assign(new Error(`AI service answered ${res.status}: ${raw.slice(0, 300)}`), { status: 502, providerStatus: res.status });
   let data;
   try { data = JSON.parse(raw); } catch { throw Object.assign(new Error('AI service did not return JSON'), { status: 502 }); }
   const content = data?.choices?.[0]?.message?.content;
