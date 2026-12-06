@@ -633,12 +633,12 @@ async function ensureCat(key) {
 // which answers with items to add or change. They are saved at once; every answer carries Undo, so a
 // wrong guess costs one tap.
 let recognizer = null;
-async function catNamed(name) {
+async function catNamed(name, household_id, categories) {
   if (!name) return null;
-  const found = S.cats.find((c) => normalizeName(c.name) === normalizeName(name));
+  const found = categories.find((c) => normalizeName(c.name) === normalizeName(name));
   if (found) return found;
-  const made = await api.insert('categories', { household_id: S.hh.id, name, sort_order: S.cats.length });
-  await load('cats');
+  const made = await api.insert('categories', { household_id, name, sort_order: categories.length });
+  categories.push(made);
   return made;
 }
 // What the assistant may know: category names, recent items (so "I opened the eye drops" finds them) and the last turns.
@@ -646,31 +646,89 @@ async function catNamed(name) {
 const aiItems = () => [...S.items].sort((a, b) => String(b.updated_at || b.created_at).localeCompare(String(a.updated_at || a.created_at))).slice(0, 60)
   .map((i) => ({ id: i.id, name: i.name, category: cat(i.category_id)?.name, quantity: num(i.quantity), unit: i.unit, printed_date: i.printed_date, opened_on: i.opened_on, after_opening_days: i.after_opening_days }));
 const aiHistory = () => S.chat.filter((m) => m.live && m.text && !m.error).slice(-8).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', text: (m.photo ? `[${t('photoTag')}] ` : '') + m.text }));
-const ITEM_FIELDS = ['printed_date', 'manufactured_on', 'opened_on', 'after_opening_days', 'interval_days', 'location', 'notes'];
-function aiOp(res, household_id) {
-  const op = { ids: [], prev: [], shown: [],
+const AI_DATE_FIELDS = ['printed_date', 'manufactured_on', 'opened_on', 'after_opening_days', 'interval_days', 'date_type'];
+const ITEM_FIELDS = [...AI_DATE_FIELDS, 'location', 'notes'];
+
+function holdAssistantDates(result) {
+  const add = result.add || [], update = result.update || [];
+  const hasDate = (fields) => AI_DATE_FIELDS.some((key) => fields[key] && fields[key] !== 'none');
+  const uncertain = add.find((row) => row.confidence === 'low' && hasDate(row));
+  const asked = typeof result.question === 'string' && result.question.trim();
+  if (!asked && !uncertain) return result;
+
+  // A follow-up question has no field marker. Wait for the answer before applying any dates in this turn.
+  const held = new Set();
+  const withoutDates = (fields, name) => {
+    if (hasDate(fields) && name) held.add(name);
+    return Object.fromEntries(Object.entries(fields).filter(([key]) => !AI_DATE_FIELDS.includes(key)));
+  };
+  const safeAdd = add.map((row) => asked || row.confidence === 'low' ? withoutDates(row, row.name) : row);
+  const safeUpdate = asked ? update.map(({ id, set }) => ({ id, set: withoutDates(set, item(id)?.name) }))
+    .filter(({ set }) => Object.keys(set).length) : update;
+  return { ...result, question: asked || t('aiAskDate', { name: uncertain.name }), add: safeAdd, update: safeUpdate,
+    reply: held.size ? t('aiDatesHeld', { names: [...held].join(', ') }) : result.reply };
+}
+
+function aiOp(res, household_id, sameSession) {
+  const op = { applied: [], shown: [], partial: false, sameSession,
     do: async () => {
-      op.ids = []; op.prev = []; op.shown = [];
-      for (const x of res.add || []) {
-        const c = await catNamed(x.category);
-        const row = { household_id, category_id: c?.id ?? null, name: x.name, quantity: x.quantity ?? 1, unit: x.unit || '', date_type: x.date_type || 'none' };
-        ITEM_FIELDS.forEach((k) => { if (x[k] !== null && x[k] !== undefined && x[k] !== '') row[k] = x[k]; });
-        if (x.confidence === 'low' && row.printed_date) row.estimated = true;
-        const made = await api.insert('items', row);
-        op.ids.push(made.id); op.shown.push(made.id);
+      op.shown = [];
+      op.partial = true;
+      const categories = [...S.cats];
+      const current = new Map(S.items.map((row) => [row.id, row]));
+      try {
+        for (const x of res.add || []) {
+          if (!sameSession()) return;
+          const c = await catNamed(x.category, household_id, categories);
+          if (!sameSession()) return;
+          const row = { household_id, category_id: c?.id ?? null, name: x.name, quantity: x.quantity ?? 1, unit: x.unit || '', date_type: 'none' };
+          ITEM_FIELDS.forEach((k) => { if (x[k] !== null && x[k] !== undefined && x[k] !== '') row[k] = x[k]; });
+          const made = await api.insert('items', row);
+          op.applied.push(() => api.remove('items', made.id));
+          op.shown.push(made.id);
+        }
+        for (const { id, set } of res.update || []) {
+          if (!sameSession()) return;
+          const cur = current.get(id);
+          if (!cur || !Object.keys(set).length) continue;
+          const patch = { ...set };
+          if (patch.printed_date && cur.date_type === 'none' && !patch.date_type) patch.date_type = 'expiration';
+          const before = Object.fromEntries(Object.keys(patch).map((key) => [key, cur[key] ?? null]));
+          const saved = await api.update('items', id, patch);
+          op.applied.push(() => api.update('items', id, before));
+          current.set(id, saved);
+          if (!op.shown.includes(id)) op.shown.push(id);
+        }
+        op.partial = false;
+      } finally {
+        if (sameSession() && (op.applied.length || categories.length !== S.cats.length)) await load('items', 'cats');
       }
-      for (const u of res.update || []) {
-        const cur = item(u.id);
-        if (!cur) continue;
-        op.prev.push({ id: u.id, before: Object.fromEntries(Object.keys(u.set).map((k) => [k, cur[k] ?? null])) });
-        await api.update('items', u.id, u.set);
-        op.shown.push(u.id);
-      }
-      await load('items');
     },
-    undo: async () => { for (const id of op.ids) await api.remove('items', id); for (const p of op.prev) await api.update('items', p.id, p.before); await load('items'); },
+    undo: async () => {
+      try {
+        while (sameSession() && op.applied.length) {
+          await op.applied.at(-1)();
+          op.applied.pop();
+        }
+      } finally {
+        if (sameSession()) await load('items');
+      }
+    },
   };
   return op;
+}
+async function applyAssistantChanges(op, successText) {
+  let message = successText, error = false;
+  try { await op.do(); }
+  catch (e) {
+    console.error(e);
+    error = true;
+    message = t(op.applied.length ? 'aiSavePartial' : 'aiSaveFailed');
+  }
+  if (!op.sameSession()) return;
+  S.typing = false;
+  const m = say('bot', message, { live: true, error, items: op.shown });
+  if (op.applied.length) { chatOps[m.id] = op; drawChat(); }
 }
 function aiError(e) {
   if (e.assistantLimit) return t('assistantLimit');
@@ -696,11 +754,8 @@ async function askAI(payload, shown) {
   if (!sameSession()) return;
   // Spoken words the assistant corrected by context: show the corrected sentence, keep what was heard underneath.
   if (res.corrected_text && res.corrected_text.trim() !== mine.text.trim()) { mine.heard = mine.text; mine.text = res.corrected_text.trim(); }
-  const op = aiOp(res, home);
-  try { await op.do(); } catch (e) { console.error(e); S.typing = false; say('bot', `${t('aiSaveFailed')} ${friendly(e)}`, { error: true }); return; }
-  S.typing = false;
-  const m = say('bot', [res.reply, res.question].filter(Boolean).join(' ') || t('aiNothing'), { live: true, items: op.shown });
-  if (op.ids.length || op.prev.length) { chatOps[m.id] = op; drawChat(); }
+  res = holdAssistantDates(res);
+  await applyAssistantChanges(aiOp(res, home, sameSession), [res.reply, res.question].filter(Boolean).join(' ') || t('aiNothing'));
 }
 // Photos are made smaller in the browser first: the date stays readable and the upload is small.
 function shrinkImage(file, max = 1600) {
@@ -796,8 +851,8 @@ function vAssistant() {
     const op = chatOps[m.id];
     const replies = m.replies && !m.answered ? `<div class="chips wrap">${m.replies.map((k) => `<button class="chip big" data-act="demoReply" data-id="${m.id}" data-key="${k}">${t(k)}</button>`).join('')}</div>` : '';
     const acts = (m.items || []).filter(item).map((id) => `<a class="link" href="#/item/${id}">${esc(t('viewItem', { name: item(id).name }))}</a>`).join('')
-      + (op && !m.undone ? `<button class="link" data-act="chatUndo" data-id="${m.id}">${t('undo')}</button>` : '')
-      + (m.redoOf && !m.redone ? `<button class="link" data-act="chatRedo" data-id="${m.id}">${t('addBack')}</button>` : '');
+      + (op && !m.undone ? `<button class="link" data-act="chatUndo" data-id="${m.id}" ${S.typing ? 'disabled' : ''}>${t('undo')}</button>` : '')
+      + (m.redoOf && !m.redone ? `<button class="link" data-act="chatRedo" data-id="${m.id}" ${S.typing ? 'disabled' : ''}>${t('addBack')}</button>` : '');
     const voiceReview = m.voiceDay && !m.answered ? `<div class="row-btns">
       <button type="button" class="btn line" data-act="decideDemoVoice" data-id="${m.id}" ${m.saving ? 'disabled' : ''}>${t('skip')}</button>
       <button type="button" class="btn pri" data-act="decideDemoVoice" data-id="${m.id}" data-save="yes" ${m.saving ? 'disabled' : ''}>${t('demoConfirmSave')}</button></div>` : '';
@@ -1107,8 +1162,33 @@ const A = {
   aiPhoto: () => { if (!S.typing) $('#photo-in')?.click(); },
   aiVoice: () => { if (!S.typing) toggleVoice(); },
   dropPhoto: () => { S.pendingPhoto = null; render(); chatBox()?.focus({ preventScroll: true }); },
-  chatUndo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)); await chatOps[m.id].undo(); m.undone = true; await botSay(t('demoUndone'), { redoOf: m.id }); }),
-  chatRedo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)), orig = S.chat.find((x) => x.id === m.redoOf), op = chatOps[orig.id]; m.redone = true; await op.do(); const again = await botSay(t('demoRedone'), { items: op.shown || op.ids }); chatOps[again.id] = op; drawChat(); }),
+  chatUndo: (d) => run(async () => {
+    const m = S.chat.find((x) => x.id === Number(d.id));
+    const op = chatOps[m?.id];
+    if (S.typing || !op || m.undone) return;
+    S.typing = true; drawChat();
+    try {
+      await op.undo();
+      if (op.sameSession && !op.sameSession()) return;
+      m.undone = true;
+      await botSay(t('demoUndone'), { redoOf: op.partial ? null : m.id });
+    } finally {
+      if (!op.sameSession || op.sameSession()) { S.typing = false; drawChat(); }
+    }
+  }),
+  chatRedo: (d) => run(async () => {
+    const m = S.chat.find((x) => x.id === Number(d.id));
+    const op = chatOps[m?.redoOf];
+    if (S.typing || !op || m.redone) return;
+    m.redone = true; S.typing = true; drawChat();
+    if (op.sameSession) return applyAssistantChanges(op, t('demoRedone'));
+    try {
+      await op.do();
+      const again = await botSay(t('demoRedone'), { items: op.shown || op.ids });
+      chatOps[again.id] = op;
+    } catch (e) { m.redone = false; throw e; }
+    finally { S.typing = false; drawChat(); }
+  }),
   clearChat: () => { const before = S.chat; S.chat = []; render(); toast(t('chatCleared'), async () => { S.chat = before; render(); toast(t('undone')); }); },
   copyCode: () => run(async () => { try { await navigator.clipboard.writeText(S.hh.join_code); toast(t('codeCopied')); } catch { await ask({ title: t('familyCode'), body: S.hh.join_code, ok: t('ok') }); } }),
   openRule: (d) => run(async () => { await saveOpenRule(); await settleTemplate(); S.openRule = d.id ? await ownRule(d.id) : null; render(); }),

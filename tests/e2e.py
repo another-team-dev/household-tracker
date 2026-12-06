@@ -187,6 +187,14 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 390, 'height': 844}, locale='en-GB')
     pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
     pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
+    def fail_second_save(route):
+        response = route.fetch()
+        source = response.text()
+        original = 'async insert(table, row) { const r = derive'
+        assert original in source
+        source = source.replace(original, "async insert(table, row) { if (table === 'items' && row.name === 'Second apple') throw new Error('simulated item save failure'); const r = derive")
+        route.fulfill(response=response, body=source)
+    pg.route('**/js/api.js', fail_second_save)
     pg.goto(URL + '&ai=local'); pg.click('text=Start without an account'); pg.wait_for_selector('text=My home')
     # assistant: the real flow. The test stands in for the AI server at localhost:8787, so no key and no network are needed.
     calls = []
@@ -195,10 +203,15 @@ with sync_playwright() as p:
         if r.method == 'OPTIONS': return route.fulfill(status=204, headers=CORS)
         body = r.post_data_json; calls.append({'body': body, 'headers': r.headers})
         if body['type'] == 'image':
-            ans = {'reply': 'I added Seoul Milk.', 'question': 'When did you open it?', 'add': [{'name': 'Seoul Milk', 'quantity': 1, 'unit': 'carton', 'category': 'Dairy', 'date_type': 'expiration', 'printed_date': d(10, '%Y-%m-%d'), 'after_opening_days': 3, 'confidence': 'high'}], 'update': []}
+            ans = {'reply': 'I added Seoul Milk.', 'question': 'When is it due, and when did you open it?', 'add': [{'name': 'Seoul Milk', 'quantity': 1, 'unit': 'carton', 'category': 'Dairy', 'date_type': 'expiration', 'printed_date': d(10, '%Y-%m-%d'), 'after_opening_days': 3, 'confidence': 'low'}], 'update': []}
         elif 'opened' in body['text']:
             mid = next(i['id'] for i in body['items'] if i['name'] == 'Seoul Milk')
-            ans = {'reply': 'Noted the opening date.', 'question': None, 'add': [], 'update': [{'id': mid, 'set': {'opened_on': d(-1, '%Y-%m-%d')}}]}
+            ans = {'reply': 'Noted the dates.', 'question': None, 'add': [], 'update': [{'id': mid, 'set': {'opened_on': d(-1, '%Y-%m-%d'), 'printed_date': d(4, '%Y-%m-%d'), 'after_opening_days': 14}}]}
+        elif body['text'] == 'check the expiry date':
+            mid = next(i['id'] for i in body['items'] if i['name'] == 'Seoul Milk')
+            ans = {'reply': 'Updated the expiry date.', 'question': 'Which date is on the label?', 'add': [], 'update': [{'id': mid, 'set': {'printed_date': d(10, '%Y-%m-%d')}}]}
+        elif body['text'] == 'add two apples':
+            ans = {'reply': 'Added two apples.', 'question': None, 'add': [{'name': name, 'quantity': 1, 'date_type': 'none'} for name in ('First apple', 'Second apple')], 'update': []}
         elif 'fail' in body['text']:
             return route.fulfill(status=502, content_type='application/json', headers=CORS, body='{"error":"AI service answered 404: DeploymentNotFound"}')
         elif body.get('source') == 'voice' and 'hong' in body['text']:
@@ -222,16 +235,34 @@ with sync_playwright() as p:
     ok(pg.locator('.bub.me img.chat-photo').count() == 1 and pg.get_attribute('.bub.me img.chat-photo', 'src').startswith('data:image/jpeg') and 'milk from the fridge' in pg.inner_text('.bub.me'), 'the photo shows in the chat bubble with the typed text')
     ok(sent['body']['type'] == 'image' and sent['body']['image'].startswith('data:image/jpeg;base64,') and sent['body']['today'] == d(0, '%Y-%m-%d'), 'photo is made smaller in the browser and sent as an image with today\'s date')
     ok(not any(k.lower() in ('x-api-key', 'authorization') for k in sent['headers']), 'no key leaves the browser')
-    ok('When did you open it?' in pg.inner_text('.bub.bot'), 'the answer and the follow-up question show in one bubble')
+    ok('When is it due, and when did you open it?' in pg.inner_text('.bub.bot'), 'the date follow-up question is shown in chat')
     ok(pg.locator('.bub-acts button:has-text("Undo")').count() == 1, 'the assistant answer carries an Undo button straight away')
     go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Seoul Milk")').count() == 1 and 'Dairy' in pg.inner_text('#results a.row:has-text("Seoul Milk")'), 'the item from the photo is saved, in a new category')
-    go(pg, '#/assistant', 'text=View Seoul Milk'); pg.fill('#chat-in', 'I opened it yesterday'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=Noted the opening date')
+    go(pg, '#/assistant', 'text=View Seoul Milk'); pg.fill('#chat-in', f'I opened it yesterday. Use by {d(4, "%Y-%m-%d")} and within 14 days of opening.'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=Noted the dates')
     sent = calls[-1]['body']
-    ok(any(i['name'] == 'Seoul Milk' for i in sent['items']) and any(h['text'] == 'I added Seoul Milk. When did you open it?' for h in sent['history']), 'typed answer goes with the items at home and the conversation so far')
-    pg.click('a:has-text("View Seoul Milk") >> nth=-1'); pg.wait_for_selector('text=Remove the opening date'); ok(d(-1) in pg.inner_text('.card.pad'), 'the assistant can change an existing item (opening date)')
-    go(pg, '#/assistant', 'text=Noted the opening date'); pg.click('.bub-acts button:has-text("Undo") >> nth=-1'); pg.wait_for_selector('text=Add them back')
-    go(pg, '#/items/all', '.chips'); pg.click('a.row:has-text("Seoul Milk")'); pg.wait_for_selector('text=Have you opened it?'); ok(True, 'Undo puts a changed item back as it was')
+    milk = next(i for i in sent['items'] if i['name'] == 'Seoul Milk')
+    ok(not any(milk.get(field) for field in ('printed_date', 'opened_on', 'after_opening_days')) and any('When is it due, and when did you open it?' in h['text'] and 'Seoul Milk' in h['text'] for h in sent['history']), 'the uncertain dates stay out of inventory and the follow-up keeps the item context')
+    pg.click('a:has-text("View Seoul Milk") >> nth=-1'); pg.wait_for_selector('text=Remove the opening date')
+    ok(d(-1) in pg.inner_text('.card.pad') and d(4) in pg.inner_text('main'), 'the confirmed dates are saved on the existing item')
+    go(pg, '#/assistant', 'text=Noted the dates')
+    pg.fill('#chat-in', 'check the expiry date'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=Which date is on the label?')
+    pg.click('a:has-text("View Seoul Milk") >> nth=-1'); pg.wait_for_selector('text=Remove the opening date')
+    ok(d(4) in pg.inner_text('main') and d(10) not in pg.inner_text('main'), 'a clarification question cannot overwrite an already recorded date')
+    go(pg, '#/assistant', 'text=Noted the dates'); pg.click('.bub-acts button:has-text("Undo") >> nth=-1'); pg.wait_for_selector('text=Add them back')
+    go(pg, '#/items/all', '.chips'); pg.click('a.row:has-text("Seoul Milk")'); pg.wait_for_selector('[data-act=setPao]')
+    ok(d(4) not in pg.inner_text('main') and d(-1) not in pg.inner_text('main'), 'Undo puts a changed item back as it was')
     go(pg, '#/assistant', 'text=Add them back')
+    pg.fill('#chat-in', 'add two apples'); pg.press('#chat-in', 'Enter')
+    partial = pg.locator('.bub.bot').filter(has_text='Some changes were saved')
+    partial.locator('a:has-text("View First apple")').wait_for()
+    go(pg, '#/items/all', '.chips')
+    ok(pg.locator('#results a.row:has-text("First apple")').count() == 1 and pg.locator('#results a.row:has-text("Second apple")').count() == 0, 'a partial save shows the item that was actually saved')
+    go(pg, '#/assistant', 'text=Some changes were saved')
+    partial.get_by_role('button', name='Undo').click()
+    pg.wait_for_function("Array.from(document.querySelectorAll('.bub.bot')).at(-1)?.textContent.startsWith('Undone.')")
+    go(pg, '#/items/all', '.chips')
+    ok(pg.locator('#results a.row:has-text("First apple")').count() == 0, 'Undo removes the saved portion after another save fails')
+    go(pg, '#/assistant', 'text=Some changes were saved')
     pg.evaluate("""() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { setTimeout(() => { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'add eye drops' }], { isFinal: true })] }); this.onend(); }, 50); } stop() { this.onend(); } }; }""")
     pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('text=View Eye drops')
     ok(calls[-1]['body'] == {**calls[-1]['body'], 'type': 'text', 'text': 'add eye drops'} and pg.locator('.bub.me .attach:has-text("Voice")').count() == 1, 'voice: spoken words are sent as text, marked as a voice message')
@@ -254,7 +285,7 @@ with sync_playwright() as p:
     pg.unroute(AI_URL); pg.route(AI_URL, lambda route: route.abort())
     pg.fill('#chat-in', 'hello'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=is not running'); ok(True, 'local assistant server not started: the chat says how to fix it')
     pg.unroute(AI_URL)
-    errs[:] = [e for e in errs if not re.search(r'502 \(Bad Gateway\)|DeploymentNotFound|net::ERR_FAILED|assistant unreachable', e)]  # caused on purpose above
+    errs[:] = [e for e in errs if not re.search(r'502 \(Bad Gateway\)|DeploymentNotFound|net::ERR_FAILED|assistant unreachable|simulated item save failure', e)]  # caused on purpose above
     go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Eye drops")').count() == 2 and pg.locator('#results a.row:has-text("Seoul Milk")').count() == 1, 'items from the assistant are in the list')
     b.close()
 print('console errors:', errs)

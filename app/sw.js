@@ -1,7 +1,7 @@
 // Keeps the app shell available offline. Network first, so a new version is used as soon as it is online;
 // the cache is only the fallback. Data requests (Supabase) are never cached.
 const CACHE_PREFIX = 'ht-shell-';
-const CACHE = CACHE_PREFIX + 'v19';
+const CACHE = CACHE_PREFIX + 'v20';
 const SHELL = ['./', './index.html', './styles.css', './js/app.js', './js/api.js', './js/push.js', './js/i18n.js', './js/i18n-ru.js', './js/config.js', './manifest.webmanifest', './icons/icon.svg', './icons/google-g.png', './assets/seoul-milk-demo.jpg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
