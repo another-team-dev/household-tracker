@@ -1,10 +1,13 @@
 import { t, setLang, getLang, getLocale, SUPPORTED_LANGUAGES, fmtDate, fmtDateTime, dateState, maskDate, datePlaceholder, getDateFormat, setDateFormat, DATE_FORMATS } from './i18n.js';
 import { createApi } from './api.js';
-import { LIVE_ASSISTANT } from './config.js';
+import { ASSISTANT_TARGET } from './config.js';
 import { existingSubscription, pushState, subscribeToPush, unsubscribeFromPush } from './push.js';
 const PARAMS = new URLSearchParams(location.search);
 const MOCK_MODE = PARAMS.has('mock');
-const TEXT_ASSISTANT = MOCK_MODE ? PARAMS.has('assistant') : LIVE_ASSISTANT;
+// The real AI assistant (photo, voice, text). Off on the published site until LIVE_ASSISTANT is set
+// in config.js; developers turn it on from localhost with ?ai=local or ?ai=supabase. When it is off,
+// the chat plays the prepared examples.
+const AI_ON = Boolean(ASSISTANT_TARGET);
 
 const SOON_DAYS = 7; // "needs attention" window; deliberately independent of reminder settings
 const SECTIONS = ['attention', 'shopping', 'categories', 'recent', 'low'];
@@ -12,7 +15,7 @@ const DEFAULT_LAYOUT = { order: SECTIONS, hidden: ['low'] };
 const UNITS = ['minutes', 'hours', 'days', 'weeks'];
 const SCOPES = ['new_and_empty', 'all', 'new'];
 
-const S = { user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false };
+const S = { user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false, assistantDraft: '', pendingPhoto: null };
 let api;
 
 // ---------- helpers ----------
@@ -286,7 +289,7 @@ async function archiveItem(i, message, reason, kind, amount) {
 // ---------- views ----------
 const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 const ICONS = {
-  back: 'm14 5-7 7 7 7', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', close: 'M6 6l12 12M6 18 18 6', search: 'M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
+  back: 'm14 5-7 7 7 7', alert: 'M12 4 3 20h18L12 4ZM12 10v4.5M12 17.5v.01', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', close: 'M6 6l12 12M6 18 18 6', search: 'M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
   settings: 'M9.6 3h4.8l.5 2.3 1.4.8 2.3-.7 2.4 4.2-1.8 1.6v1.6l1.8 1.6-2.4 4.2-2.3-.7-1.4.8-.5 2.3H9.6l-.5-2.3-1.4-.8-2.3.7L3 14.4l1.8-1.6v-1.6L3 9.6l2.4-4.2 2.3.7 1.4-.8L9.6 3ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4', spark: 'm12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z', camera: 'M4 6h4l2-3h4l2 3h4v14H4ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z', mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3', send: 'm5 12 7-7 7 7M12 5v15',
   boxes: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   box: 'M4 7l8-4 8 4-8 4-8-4Zm0 0v10l8 4 8-4V7M12 11v10M8 5l8 4',
@@ -624,30 +627,189 @@ async function ensureCat(key) {
   await load('cats');
   return made;
 }
+
+// ---------- assistant: real AI ----------
+// A photo, a spoken sentence or a typed one goes to the assistant function (supabase/functions/assistant),
+// which answers with items to add or change. They are saved at once; every answer carries Undo, so a
+// wrong guess costs one tap.
+let recognizer = null;
+async function catNamed(name) {
+  if (!name) return null;
+  const found = S.cats.find((c) => normalizeName(c.name) === normalizeName(name));
+  if (found) return found;
+  const made = await api.insert('categories', { household_id: S.hh.id, name, sort_order: S.cats.length });
+  await load('cats');
+  return made;
+}
+// What the assistant may know: category names, recent items (so "I opened the eye drops" finds them) and the last turns.
+// On Supabase the function loads the items itself; these are used by the local development server.
+const aiItems = () => [...S.items].sort((a, b) => String(b.updated_at || b.created_at).localeCompare(String(a.updated_at || a.created_at))).slice(0, 60)
+  .map((i) => ({ id: i.id, name: i.name, category: cat(i.category_id)?.name, quantity: num(i.quantity), unit: i.unit, printed_date: i.printed_date, opened_on: i.opened_on, after_opening_days: i.after_opening_days }));
+const aiHistory = () => S.chat.filter((m) => m.live && m.text && !m.error).slice(-8).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', text: (m.photo ? `[${t('photoTag')}] ` : '') + m.text }));
+const ITEM_FIELDS = ['printed_date', 'manufactured_on', 'opened_on', 'after_opening_days', 'interval_days', 'location', 'notes'];
+function aiOp(res, household_id) {
+  const op = { ids: [], prev: [], shown: [],
+    do: async () => {
+      op.ids = []; op.prev = []; op.shown = [];
+      for (const x of res.add || []) {
+        const c = await catNamed(x.category);
+        const row = { household_id, category_id: c?.id ?? null, name: x.name, quantity: x.quantity ?? 1, unit: x.unit || '', date_type: x.date_type || 'none' };
+        ITEM_FIELDS.forEach((k) => { if (x[k] !== null && x[k] !== undefined && x[k] !== '') row[k] = x[k]; });
+        if (x.confidence === 'low' && row.printed_date) row.estimated = true;
+        const made = await api.insert('items', row);
+        op.ids.push(made.id); op.shown.push(made.id);
+      }
+      for (const u of res.update || []) {
+        const cur = item(u.id);
+        if (!cur) continue;
+        op.prev.push({ id: u.id, before: Object.fromEntries(Object.keys(u.set).map((k) => [k, cur[k] ?? null])) });
+        await api.update('items', u.id, u.set);
+        op.shown.push(u.id);
+      }
+      await load('items');
+    },
+    undo: async () => { for (const id of op.ids) await api.remove('items', id); for (const p of op.prev) await api.update('items', p.id, p.before); await load('items'); },
+  };
+  return op;
+}
+function aiError(e) {
+  if (e.assistantLimit) return t('assistantLimit');
+  if (e.code === 'ai_unreachable') return ASSISTANT_TARGET === 'local' ? t('aiLocalDown') : t('errOffline');
+  if (e.code === 'ai_missing') return t('aiNotDeployed');
+  return `${t('aiFailed')} (${String(e.message).slice(0, 160)})`;
+}
+async function askAI(payload, shown) {
+  if (S.typing) return;
+  const home = S.hh.id, userId = S.user.id;
+  const sameSession = () => S.user?.id === userId && S.hh?.id === home;
+  const history = aiHistory();
+  const mine = say('user', shown.text, { live: true, ...(shown.extra || {}) });
+  S.typing = true; drawChat();
+  let res;
+  try {
+    res = await api.askAssistant({ ...payload, householdId: home, today: today(), lang: getLang(), categories: S.cats.map((c) => c.name), items: aiItems(), history });
+  } catch (e) {
+    console.error(e);
+    if (sameSession()) { S.typing = false; say('bot', aiError(e), { error: true }); }
+    return;
+  }
+  if (!sameSession()) return;
+  // Spoken words the assistant corrected by context: show the corrected sentence, keep what was heard underneath.
+  if (res.corrected_text && res.corrected_text.trim() !== mine.text.trim()) { mine.heard = mine.text; mine.text = res.corrected_text.trim(); }
+  const op = aiOp(res, home);
+  try { await op.do(); } catch (e) { console.error(e); S.typing = false; say('bot', `${t('aiSaveFailed')} ${friendly(e)}`, { error: true }); return; }
+  S.typing = false;
+  const m = say('bot', [res.reply, res.question].filter(Boolean).join(' ') || t('aiNothing'), { live: true, items: op.shown });
+  if (op.ids.length || op.prev.length) { chatOps[m.id] = op; drawChat(); }
+}
+// Photos are made smaller in the browser first: the date stays readable and the upload is small.
+function shrinkImage(file, max = 1600) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(Object.assign(new Error(t('aiBadPhoto')), { user: true })); };
+    img.src = url;
+  });
+}
+const chatBox = () => $('#assistant-form input[name=message]');
+// Choosing a photo only attaches it above the text box; it is sent together with what you type.
+async function attachPhoto(file) {
+  const [image, thumb] = await Promise.all([shrinkImage(file), shrinkImage(file, 480)]);
+  S.pendingPhoto = { image, thumb };
+  render(); chatBox()?.focus({ preventScroll: true });
+}
+async function sendChat(text, voice = {}) {
+  if (S.typing) return;
+  const photo = S.pendingPhoto;
+  if (!text && !photo) return;
+  S.assistantDraft = ''; S.pendingPhoto = null;
+  if (photo) await askAI({ type: 'image', image: photo.image, text, ...voice }, { text: text || t('photoUser'), extra: { photo: photo.thumb, voice: !!voice.source } });
+  else await askAI({ type: 'text', text, ...voice }, { text, extra: { voice: !!voice.source } });
+  if (route().name === 'assistant') chatBox()?.focus({ preventScroll: true });
+}
+// Voice: the browser turns speech into text (Web Speech API); that text goes the same way as typed text.
+const chatHint = () => t(recognizer ? 'listening' : S.pendingPhoto ? 'photoPlaceholder' : 'chatPlaceholder');
+function showListening() {
+  document.querySelectorAll('[data-act=aiVoice]').forEach((b) => { b.classList.toggle('on', !!recognizer); b.setAttribute('aria-pressed', String(!!recognizer)); });
+  const box = chatBox(); if (box) box.placeholder = chatHint();
+}
+// Speech language: the screen language, or Korean when the browser is Korean, so Korean speech is understood on an English screen too.
+const VOICE_LANGS = { ko: ['ko-KR', '한국어'], ru: ['ru-RU', 'Русский'], en: ['en-US', 'English'] };
+const voiceLang = () => VOICE_LANGS[getLang() === 'en' && /^ko/i.test(navigator.language || '') ? 'ko' : getLang()] || VOICE_LANGS.en;
+function toggleVoice() {
+  if (recognizer) { recognizer.stop(); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast(t('voiceUnsupported')); return; }
+  const rec = new SR(), [code, label] = voiceLang();
+  let heard = '', interim = '', complained = false;
+  const alts = [];
+  const complain = (key, vars) => { complained = true; toast(t(key, vars)); };
+  rec.lang = code; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 3;
+  rec.onstart = () => toast(t('voiceStart', { l: label }));
+  rec.onresult = (e) => {
+    interim = '';
+    for (let n = e.resultIndex; n < e.results.length; n++) {
+      const r = e.results[n];
+      if (r.isFinal) { heard += r[0].transcript; for (let k = 1; k < r.length; k++) if (r[k]?.transcript) alts.push(r[k].transcript.trim()); } else interim += r[0].transcript;
+    }
+    const box = chatBox(); if (box) box.value = (heard + interim).trim(); // what was heard so far shows in the text box
+  };
+  rec.onerror = (e) => {
+    console.info('[voice] error:', e.error);
+    if (/not-allowed|service-not-allowed/.test(e.error)) complain('voiceDenied');
+    else if (e.error === 'no-speech') complain('voiceNothing');
+    else if (e.error === 'audio-capture') complain('voiceNoMic');
+    else if (e.error === 'network') complain('voiceNetwork');
+    else if (e.error !== 'aborted') complain('voiceFailedWhy', { e: e.error });
+  };
+  rec.onend = () => {
+    recognizer = null; showListening();
+    const text = (heard || interim).trim(); // stopping early can leave words that were never marked final
+    console.info('[voice] heard:', JSON.stringify(text));
+    if (!text) { if (!complained) complain('voiceNothing'); return; }
+    closeToast();
+    const box = chatBox(); if (box) box.value = '';
+    run(() => sendChat(text, { source: 'voice', alternatives: alts }));
+  };
+  recognizer = rec;
+  try { rec.start(); } catch (err) { recognizer = null; console.info('[voice] start failed:', err); toast(t('voiceFailed')); }
+  showListening();
+}
+function aiComposer() {
+  const photo = S.pendingPhoto ? `<div class="pending-photo"><img src="${esc(S.pendingPhoto.thumb)}" alt="${t('photoAttached')}"><span class="muted">${t('photoAttached')}</span><button type="button" class="round" data-act="dropPhoto" aria-label="${t('removePhoto')}">${icon('close')}</button></div>` : '';
+  return `<input type="file" id="photo-in" accept="image/*" hidden><form id="assistant-form" class="composer">${photo}<button type="button" class="round" data-act="aiPhoto" ${S.typing ? 'disabled' : ''} aria-label="${t('addByPhoto')}">${icon('camera')}</button><button type="button" class="round${recognizer ? ' on' : ''}" data-act="aiVoice" aria-pressed="${!!recognizer}" ${S.typing ? 'disabled' : ''} aria-label="${t('addByVoice')}">${icon('mic')}</button><input name="message" id="chat-in" autocomplete="off" maxlength="2000" enterkeyhint="send" value="${esc(S.assistantDraft || '')}" placeholder="${chatHint()}" aria-label="${t('chatPlaceholder')}"><button class="round send" type="submit" ${S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>`;
+}
 function vAssistant() {
   const bubble = (m) => {
     if (m.role === 'user') {
-      const photo = m.photo ? `<img class="chat-photo" src="${esc(m.photo)}" width="427" height="760" alt="${esc(t('demoPhotoTag'))}">` : '';
-      const voice = m.voice ? `<span class="attach">${icon('mic')}${t('demoVoiceTag')}</span>` : '';
-      return `<div class="bub me">${photo}${voice}<span>${esc(m.text)}</span></div>`;
+      const photo = !m.photo ? '' : m.live ? `<img class="chat-photo" src="${esc(m.photo)}" alt="${esc(t('photoTag'))}">`
+        : `<img class="chat-photo" src="${esc(m.photo)}" width="427" height="760" alt="${esc(t('demoPhotoTag'))}">`;
+      const voice = m.voice ? `<span class="attach">${icon('mic')}${t(m.live ? 'voiceTag' : 'demoVoiceTag')}</span>` : '';
+      const heard = m.heard ? `<span class="heard">${esc(t('heardAs', { h: m.heard }))}</span>` : '';
+      return `<div class="bub me">${photo}${voice}<span>${esc(m.text)}</span>${heard}</div>`;
     }
     const op = chatOps[m.id];
     const replies = m.replies && !m.answered ? `<div class="chips wrap">${m.replies.map((k) => `<button class="chip big" data-act="demoReply" data-id="${m.id}" data-key="${k}">${t(k)}</button>`).join('')}</div>` : '';
     const acts = (m.items || []).filter(item).map((id) => `<a class="link" href="#/item/${id}">${esc(t('viewItem', { name: item(id).name }))}</a>`).join('')
       + (op && !m.undone ? `<button class="link" data-act="chatUndo" data-id="${m.id}">${t('undo')}</button>` : '')
       + (m.redoOf && !m.redone ? `<button class="link" data-act="chatRedo" data-id="${m.id}">${t('addBack')}</button>` : '');
-    const proposal = m.proposed?.length && !m.saved ? `<div class="bub-proposal"><ul>${m.proposed.map((i) => `<li>${esc(i.name)} · ${esc(qty(i))}${i.printed_date ? ' · ' + fmtDate(i.printed_date) : ''}</li>`).join('')}</ul><button class="btn pri small-btn" data-act="saveAssistant" data-id="${m.id}" ${m.saving ? 'disabled' : ''}>${t('saveSuggested')}</button></div>` : '';
     const voiceReview = m.voiceDay && !m.answered ? `<div class="row-btns">
       <button type="button" class="btn line" data-act="decideDemoVoice" data-id="${m.id}" ${m.saving ? 'disabled' : ''}>${t('skip')}</button>
       <button type="button" class="btn pri" data-act="decideDemoVoice" data-id="${m.id}" data-save="yes" ${m.saving ? 'disabled' : ''}>${t('demoConfirmSave')}</button></div>` : '';
-    return `<div class="bub bot">${esc(m.text)}${proposal}${voiceReview}${acts ? `<div class="bub-acts">${acts}</div>` : ''}</div>${replies}`;
+    return `<div class="bub bot">${esc(m.text)}${voiceReview}${acts ? `<div class="bub-acts">${acts}</div>` : ''}</div>${replies}`;
   };
-  return `<main class="page chat">${top(t('home'), S.chat.length && !S.typing && !S.chat.some((m) => m.saving) ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
-    ${TEXT_ASSISTANT ? `<p class="small muted">${t(MOCK_MODE ? 'assistantMockNote' : 'assistantLiveNote')}</p>` : ''}
-    <p class="notice">${t('demoNote')}</p>
-    ${S.chat.length ? '' : `<section class="chat-intro"><p class="sub">${t('demoIntro')}</p><button class="row" data-act="demoPhoto"><span class="row-icon">${icon('camera')}</span><span class="row-t">${t('demoPlayPhoto')}</span>${icon('chev', 'chev')}</button><button class="row" data-act="demoVoice"><span class="row-icon">${icon('mic')}</span><span class="row-t">${t('demoPlayVoice')}</span>${icon('chev', 'chev')}</button><a class="row" href="#/edit/new"><span class="row-icon">${icon('plus')}</span><span class="row-t">${t('addManuallyBtn')}</span>${icon('chev', 'chev')}</a></section>`}
+  return `<main class="page chat${AI_ON && S.pendingPhoto ? ' with-photo' : ''}">${top(t('home'), S.chat.length && !S.typing && !S.chat.some((m) => m.saving) ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
+    ${AI_ON ? `<p class="small muted">${t({ sample: 'assistantMockNote', local: 'assistantLocalNote' }[ASSISTANT_TARGET] || 'assistantLiveNote')}</p>` : ''}
+    ${AI_ON ? `<p class="notice test-mode" role="note">${icon('alert')}<span>${t('aiTestMode')}</span></p>` : ''}
+    <p class="notice">${t(AI_ON ? 'aiNote' : 'demoNote')}</p>
+    ${S.chat.length ? '' : AI_ON ? `<section class="chat-intro"><p class="sub">${t('aiIntro')}</p><button class="row" data-act="aiPhoto"><span class="row-icon">${icon('camera')}</span><span class="row-t">${t('addByPhoto')}</span>${icon('chev', 'chev')}</button><button class="row" data-act="aiVoice"><span class="row-icon">${icon('mic')}</span><span class="row-t">${t('addByVoice')}</span>${icon('chev', 'chev')}</button><a class="row" href="#/edit/new"><span class="row-icon">${icon('plus')}</span><span class="row-t">${t('addManuallyBtn')}</span>${icon('chev', 'chev')}</a></section>` : `<section class="chat-intro"><p class="sub">${t('demoIntro')}</p><button class="row" data-act="demoPhoto"><span class="row-icon">${icon('camera')}</span><span class="row-t">${t('demoPlayPhoto')}</span>${icon('chev', 'chev')}</button><button class="row" data-act="demoVoice"><span class="row-icon">${icon('mic')}</span><span class="row-t">${t('demoPlayVoice')}</span>${icon('chev', 'chev')}</button><a class="row" href="#/edit/new"><span class="row-icon">${icon('plus')}</span><span class="row-t">${t('addManuallyBtn')}</span>${icon('chev', 'chev')}</a></section>`}
     ${S.chat.map(bubble).join('')}${S.typing ? `<div class="bub bot typing" aria-label="${t('typing')}">…</div>` : ''}<div id="chat-end"></div></main>
-    <form id="assistant-form" class="composer"><button type="button" class="round" data-act="demoPhoto" aria-label="${t('demoPlayPhoto')}">${icon('camera')}</button><button type="button" class="round" data-act="demoVoice" aria-label="${t('demoPlayVoice')}">${icon('mic')}</button><input name="message" autocomplete="off" maxlength="1500" value="${esc(S.assistantDraft || '')}" ${TEXT_ASSISTANT ? '' : 'disabled'} placeholder="${t(TEXT_ASSISTANT ? 'assistantMessage' : 'typingLater')}" aria-label="${t(TEXT_ASSISTANT ? 'assistantMessage' : 'typingLater')}"><button class="round send" type="submit" ${!TEXT_ASSISTANT || S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>${nav('assistant')}`;
+    ${AI_ON ? aiComposer() : `<form id="assistant-form" class="composer"><button type="button" class="round" data-act="demoPhoto" aria-label="${t('demoPlayPhoto')}">${icon('camera')}</button><button type="button" class="round" data-act="demoVoice" aria-label="${t('demoPlayVoice')}">${icon('mic')}</button><input name="message" autocomplete="off" disabled placeholder="${t('typingLater')}" aria-label="${t('typingLater')}"><button class="round send" type="submit" disabled aria-label="${t('send')}">${icon('send')}</button></form>`}${nav('assistant')}`;
 }
 const DEMO = {
   photo: async (key) => {
@@ -829,7 +991,7 @@ const A = {
       S.pushOn = false;
     }
     await api.signOut();
-    Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], chat: [], typing: false, assistantDraft: '', layout: DEFAULT_LAYOUT, scope: null });
+    Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], chat: [], typing: false, assistantDraft: '', pendingPhoto: null, layout: DEFAULT_LAYOUT, scope: null });
     if (location.hash === '#/home') render();
     else go('#/home'); // hashchange renders once, so a freshly typed home ID is not cleared.
   }),
@@ -942,21 +1104,9 @@ const A = {
     try { await DEMO.voice(m.voiceDay); }
     finally { m.saving = false; m.answered = true; drawChat(); }
   }),
-  saveAssistant: (d) => run(async () => {
-    const m = S.chat.find((x) => x.id === Number(d.id));
-    if (!m?.proposed?.length || m.saved || m.saving) return;
-    m.saving = true; drawChat();
-    try {
-      // One DB insert for the explicitly confirmed set; RLS enforces the household.
-      const made = await api.insertItems(m.proposed.map((i) => ({ ...i, household_id: S.hh.id })));
-      m.items = made.map((i) => i.id); m.saved = true;
-      await load('items');
-      toast(t('saved'), async () => {
-        for (const id of m.items) await api.remove('items', id);
-        m.items = []; await load('items'); render(); toast(t('undone'));
-      });
-    } finally { m.saving = false; drawChat(); }
-  }),
+  aiPhoto: () => { if (!S.typing) $('#photo-in')?.click(); },
+  aiVoice: () => { if (!S.typing) toggleVoice(); },
+  dropPhoto: () => { S.pendingPhoto = null; render(); chatBox()?.focus({ preventScroll: true }); },
   chatUndo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)); await chatOps[m.id].undo(); m.undone = true; await botSay(t('demoUndone'), { redoOf: m.id }); }),
   chatRedo: (d) => run(async () => { const m = S.chat.find((x) => x.id === Number(d.id)), orig = S.chat.find((x) => x.id === m.redoOf), op = chatOps[orig.id]; m.redone = true; await op.do(); const again = await botSay(t('demoRedone'), { items: op.shown || op.ids }); chatOps[again.id] = op; drawChat(); }),
   clearChat: () => { const before = S.chat; S.chat = []; render(); toast(t('chatCleared'), async () => { S.chat = before; render(); toast(t('undone')); }); },
@@ -1133,23 +1283,7 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target;
   if (f.id === 'item-form') saveItem();
-  if (f.id === 'assistant-form' && TEXT_ASSISTANT && !S.typing) {
-    const message = f.elements.message.value.trim();
-    if (!message) return;
-    run(async () => {
-      const home = S.hh.id, userId = S.user.id;
-      const sameSession = () => S.user?.id === userId && S.hh?.id === home;
-      const history = S.chat.filter((x) => x.live).slice(-6).map((x) => ({ role: x.role === 'bot' ? 'model' : 'user', text: x.text }));
-      S.assistantDraft = ''; S.typing = true; say('user', message, { live: true });
-      try {
-        const result = await api.askAssistant({ householdId: home, message, history, language: getLang(), today: today() });
-        if (sameSession()) say('bot', result.reply, { live: true, proposed: result.items });
-      } catch (error) {
-        if (sameSession()) { S.assistantDraft = message; toast(t(error.assistantLimit ? 'assistantLimit' : 'assistantUnavailable')); }
-      } finally { if (sameSession()) { S.typing = false; drawChat(); } }
-      if (sameSession() && route().name === 'assistant') $('#assistant-form input')?.focus({ preventScroll: true });
-    });
-  }
+  if (f.id === 'assistant-form' && AI_ON && !S.typing) run(() => sendChat(f.elements.message.value.trim()));
   if (f.id === 'join-form') { const el = f.elements.code; if (!el.value.trim()) { mark(el, t('errCodeFormat')); return el.focus(); } if (check(el, true)) return el.focus(); run(async () => { S.user = (await api.user()) || (await api.signInGuest()); await api.rpc('join_household', { code: el.value.trim().toLowerCase() }); await start(); }); }
   if (f.id === 'shop-form') run(async () => { const name = f.elements.name.value.trim(); if (!name) return; const linked = S.items.find((i) => i.name.toLowerCase() === name.toLowerCase()); await api.insert('shopping_entries', { household_id: S.hh.id, name, quantity: 1, unit: linked?.unit || '', item_id: linked?.id || null }); await load('shop'); render(); $('#shop-form input')?.focus(); });
 });
@@ -1165,6 +1299,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target;
+  if (el.id === 'photo-in' && el.files?.[0]) { const file = el.files[0]; el.value = ''; run(() => attachPhoto(file)); }
   if (el.dataset.shop) run(async () => {
     const id = el.dataset.shop;
     if (pendingShopChanges.has(id)) return;

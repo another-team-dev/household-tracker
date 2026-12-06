@@ -182,17 +182,19 @@ def pilot(page):
 
 
 def assistant(page):
+    # ?mock&assistant answers with fixed sample results in the real format; no AI is contacted.
     start(page, "mock&assistant")
     go(page, "assistant", "#assistant-form")
-    page.locator("#assistant-form input").fill("add Pineapple")
-    page.locator("#assistant-form input").press("Enter")
-    expect(page.get_by_role("button", name="Save these items")).to_be_visible()
-    expect(find_item(page, "Pineapple")).to_have_count(0)
-    go(page, "assistant", "#assistant-form")
-    page.get_by_role("button", name="Save these items").click()
+    expect(page.get_by_text("sample replies on this device")).to_be_visible()
+    page.locator("#assistant-form input[name=message]").fill("add Pineapple")
+    page.locator("#assistant-form input[name=message]").press("Enter")
     expect(page.get_by_role("link", name="View Pineapple")).to_be_visible()
     expect(find_item(page, "Pineapple")).to_have_count(1)
-    print("PASS typed assistant preview and explicit save")
+    go(page, "assistant", "#assistant-form")
+    page.locator(".bub-acts").get_by_role("button", name="Undo").click()
+    expect(page.get_by_role("button", name="Add them back")).to_be_visible()
+    expect(find_item(page, "Pineapple")).to_have_count(0)
+    print("PASS typed assistant saves at once and can be undone")
 
 
 def check_nav(page, route):

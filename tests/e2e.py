@@ -1,8 +1,11 @@
 # End-to-end check of the app against the in-memory back end.
 # Run python3 scripts/serve-local.py, then python3 tests/e2e.py.
+# The real-AI part uses ?ai=local and answers in place of the assistant server, so no key is needed.
 # Needs: pip install playwright && playwright install chromium
 from playwright.sync_api import sync_playwright
-import datetime, os, sys
+import datetime, os, sys, json, re, base64
+CORS = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS'}
+PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 URL = os.environ.get('HT_URL', 'http://127.0.0.1:8000/') + '?mock=1'
 errs, fails = [], []
 def ok(c, msg):
@@ -179,6 +182,80 @@ with sync_playwright() as p:
     pg.click('.sheet button.danger-t'); pg.wait_for_selector('button:has-text("Start without an account")'); pg.wait_for_timeout(300)
     pg.fill('[name=code]', 'a1b2c3d4e5f6a7b8c9'); pg.click('#join-form button.btn'); pg.wait_for_selector('.nav')
     go(pg, '#/items/all', '.page'); ok('Soy sauce' in pg.inner_text('#app'), 'entering the home ID after signing out opens the same items again')
+    # assistant: the real flow, turned on for developers with ?ai=local. The test stands in for the
+    # AI server at localhost:8787, so no key and no network are needed.
+    pg = b.new_page(viewport={'width': 390, 'height': 844}, locale='en-GB')
+    pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+    pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
+    pg.goto(URL + '&ai=local'); pg.click('text=Start without an account'); pg.wait_for_selector('text=My home')
+    # assistant: the real flow. The test stands in for the AI server at localhost:8787, so no key and no network are needed.
+    calls = []
+    def ai(route):
+        r = route.request
+        if r.method == 'OPTIONS': return route.fulfill(status=204, headers=CORS)
+        body = r.post_data_json; calls.append({'body': body, 'headers': r.headers})
+        if body['type'] == 'image':
+            ans = {'reply': 'I added Seoul Milk.', 'question': 'When did you open it?', 'add': [{'name': 'Seoul Milk', 'quantity': 1, 'unit': 'carton', 'category': 'Dairy', 'date_type': 'expiration', 'printed_date': d(10, '%Y-%m-%d'), 'after_opening_days': 3, 'confidence': 'high'}], 'update': []}
+        elif 'opened' in body['text']:
+            mid = next(i['id'] for i in body['items'] if i['name'] == 'Seoul Milk')
+            ans = {'reply': 'Noted the opening date.', 'question': None, 'add': [], 'update': [{'id': mid, 'set': {'opened_on': d(-1, '%Y-%m-%d')}}]}
+        elif 'fail' in body['text']:
+            return route.fulfill(status=502, content_type='application/json', headers=CORS, body='{"error":"AI service answered 404: DeploymentNotFound"}')
+        elif body.get('source') == 'voice' and 'hong' in body['text']:
+            ans = {'reply': 'Added milk.', 'question': None, 'corrected_text': 'milk with use-by date in 3 days', 'add': [{'name': 'Milk 3', 'quantity': 1, 'date_type': 'expiration', 'printed_date': d(3, '%Y-%m-%d'), 'confidence': 'high'}], 'update': []}
+        else:
+            ans = {'reply': 'Added eye drops.', 'question': None, 'add': [{'name': 'Eye drops', 'quantity': 1, 'unit': '', 'category': None, 'date_type': 'none', 'confidence': 'high'}], 'update': []}
+        route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps(ans))
+    AI_URL = re.compile(r'^http://localhost:8787')
+    pg.route(AI_URL, ai)
+    go(pg, '#/assistant', 'text=Add by photo')
+    ok(pg.locator('.chat-intro >> text=Add by voice').count() == 1 and pg.locator('#assistant-form #chat-in:not([disabled])').count() == 1 and pg.locator('text=Play the photo example').count() == 0, 'assistant with ?ai=local: photo and voice buttons, typing is open, no examples')
+    ok('test mode and may make mistakes' in pg.inner_text('.notice.test-mode'), 'the real assistant warns that it is in test mode')
+    photo = [{'name': 'milk.png', 'mimeType': 'image/png', 'buffer': base64.b64decode(PNG)}]
+    pg.set_input_files('#photo-in', files=photo); pg.wait_for_selector('.composer .pending-photo img')
+    ok(len(calls) == 0 and pg.locator('.bub.me').count() == 0, 'choosing a photo only attaches it; nothing is sent yet')
+    pg.click('[data-act=dropPhoto]'); pg.wait_for_selector('.composer .pending-photo', state='detached'); ok(len(calls) == 0, 'an attached photo can be removed before sending')
+    pg.set_input_files('#photo-in', files=photo); pg.wait_for_selector('.composer .pending-photo img')
+    pg.fill('#chat-in', 'milk from the fridge'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=View Seoul Milk')
+    sent = calls[-1]
+    ok(sent['body']['text'] == 'milk from the fridge' and pg.locator('.composer .pending-photo').count() == 0, 'the typed text is sent together with the photo, and the preview clears')
+    ok(pg.locator('.bub.me img.chat-photo').count() == 1 and pg.get_attribute('.bub.me img.chat-photo', 'src').startswith('data:image/jpeg') and 'milk from the fridge' in pg.inner_text('.bub.me'), 'the photo shows in the chat bubble with the typed text')
+    ok(sent['body']['type'] == 'image' and sent['body']['image'].startswith('data:image/jpeg;base64,') and sent['body']['today'] == d(0, '%Y-%m-%d'), 'photo is made smaller in the browser and sent as an image with today\'s date')
+    ok(not any(k.lower() in ('x-api-key', 'authorization') for k in sent['headers']), 'no key leaves the browser')
+    ok('When did you open it?' in pg.inner_text('.bub.bot'), 'the answer and the follow-up question show in one bubble')
+    ok(pg.locator('.bub-acts button:has-text("Undo")').count() == 1, 'the assistant answer carries an Undo button straight away')
+    go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Seoul Milk")').count() == 1 and 'Dairy' in pg.inner_text('#results a.row:has-text("Seoul Milk")'), 'the item from the photo is saved, in a new category')
+    go(pg, '#/assistant', 'text=View Seoul Milk'); pg.fill('#chat-in', 'I opened it yesterday'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=Noted the opening date')
+    sent = calls[-1]['body']
+    ok(any(i['name'] == 'Seoul Milk' for i in sent['items']) and any(h['text'] == 'I added Seoul Milk. When did you open it?' for h in sent['history']), 'typed answer goes with the items at home and the conversation so far')
+    pg.click('a:has-text("View Seoul Milk") >> nth=-1'); pg.wait_for_selector('text=Remove the opening date'); ok(d(-1) in pg.inner_text('.card.pad'), 'the assistant can change an existing item (opening date)')
+    go(pg, '#/assistant', 'text=Noted the opening date'); pg.click('.bub-acts button:has-text("Undo") >> nth=-1'); pg.wait_for_selector('text=Add them back')
+    go(pg, '#/items/all', '.chips'); pg.click('a.row:has-text("Seoul Milk")'); pg.wait_for_selector('text=Have you opened it?'); ok(True, 'Undo puts a changed item back as it was')
+    go(pg, '#/assistant', 'text=Add them back')
+    pg.evaluate("""() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { setTimeout(() => { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'add eye drops' }], { isFinal: true })] }); this.onend(); }, 50); } stop() { this.onend(); } }; }""")
+    pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('text=View Eye drops')
+    ok(calls[-1]['body'] == {**calls[-1]['body'], 'type': 'text', 'text': 'add eye drops'} and pg.locator('.bub.me .attach:has-text("Voice")').count() == 1, 'voice: spoken words are sent as text, marked as a voice message')
+    pg.evaluate("""() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.__lang = this.lang; setTimeout(() => { this.onstart && this.onstart(); this.onerror({ error: 'no-speech' }); this.onend(); }, 50); } stop() {} }; }""")
+    n = len(calls); pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('.toast:has-text("did not catch anything")')
+    ok(len(calls) == n and pg.evaluate('window.__lang') == 'en-US', 'voice: hearing nothing is said out loud (no silent failure), nothing is sent'); pg.click('.toast-x')
+    pg.evaluate("""() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { setTimeout(() => { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'add eye drops' }], { isFinal: false })] }); this.onend(); }, 50); } stop() {} }; }""")
+    pg.click('.composer [data-act=aiVoice]'); pg.wait_for_function('n => document.querySelectorAll(".bub.me").length > n', arg=pg.locator('.bub.me').count())
+    ok(calls[-1]['body']['text'] == 'add eye drops', 'voice: words heard but not yet final are still sent when listening stops')
+    pg.wait_for_selector('.bub.typing', state='detached')
+    pg.evaluate("""() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.__maxAlt = this.maxAlternatives; setTimeout(() => { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'milk hong in 3 days' }, { transcript: 'milk use-by in 3 days' }], { isFinal: true })] }); this.onend(); }, 50); } stop() {} }; }""")
+    pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('text=View Milk 3'); sent = calls[-1]['body']
+    ok(sent['source'] == 'voice' and sent['alternatives'] == ['milk use-by in 3 days'] and pg.evaluate('window.__maxAlt') == 3, 'voice: sent marked as speech, with the other recognition guesses')
+    last = pg.locator('.bub.me').last
+    ok(last.locator('.heard').inner_text() == 'Heard as: milk hong in 3 days' and 'milk with use-by date in 3 days' in last.inner_text(), 'voice: the bubble shows the sentence corrected by context, and what was heard underneath')
+    pg.evaluate("() => { delete window.webkitSpeechRecognition; delete window.SpeechRecognition; }")
+    pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('.toast:has-text("cannot listen")'); ok(True, 'a browser without speech recognition says so'); pg.click('.toast-x')
+    pg.fill('#chat-in', 'please fail'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=could not answer')
+    ok('DeploymentNotFound' in pg.inner_text('#app') and pg.locator('.bub.bot:has-text("could not answer") .bub-acts').count() == 0, 'an AI error is shown in the chat, with nothing to undo')
+    pg.unroute(AI_URL); pg.route(AI_URL, lambda route: route.abort())
+    pg.fill('#chat-in', 'hello'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=is not running'); ok(True, 'local assistant server not started: the chat says how to fix it')
+    pg.unroute(AI_URL)
+    errs[:] = [e for e in errs if not re.search(r'502 \(Bad Gateway\)|DeploymentNotFound|net::ERR_FAILED|assistant unreachable', e)]  # caused on purpose above
+    go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Eye drops")').count() == 2 and pg.locator('#results a.row:has-text("Seoul Milk")').count() == 1, 'items from the assistant are in the list')
     b.close()
 print('console errors:', errs)
 sys.exit(1 if fails or errs else 0)

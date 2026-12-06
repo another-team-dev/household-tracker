@@ -1,12 +1,38 @@
 // One small data interface with two back ends:
 //   - Supabase (the real one);
 //   - an in-memory mock, used with ?mock in the address for local tests.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, ASSISTANT_TARGET, LOCAL_ASSISTANT_URL } from './config.js';
 
 const TABLES = ['items', 'categories', 'reminder_rules', 'shopping_entries', 'activity_log'];
 
+// The AI assistant: one POST with a photo or a text and some context; the answer is
+// { reply, question, corrected_text, add: [items], update: [{ id, set }] }, already checked on the server.
+// Errors carry a code the chat explains: ai_unreachable, ai_missing (not deployed), ai_error, or assistantLimit.
+async function callLocalAssistant(payload) {
+  let res;
+  try {
+    res = await fetch(LOCAL_ASSISTANT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  } catch {
+    throw Object.assign(new Error('assistant unreachable'), { code: 'ai_unreachable' });
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || `assistant answered ${res.status}`), { code: res.status === 404 ? 'ai_missing' : 'ai_error' });
+  return data;
+}
+
 export async function createApi() {
   return new URLSearchParams(location.search).has('mock') ? mockApi() : supabaseApi();
+}
+
+// ?mock&assistant: a fixed, offline answer in the real format, for UI tests. No AI is contacted.
+//   "add Pineapple" adds an item; "opened <name>" marks an existing item opened today; a photo adds Seoul Milk.
+function sampleAnswer({ type, text = '', items = [], today }) {
+  if (type === 'image') return { reply: 'Added Seoul Milk.', question: null, corrected_text: null, add: [{ name: 'Seoul Milk', quantity: 1, unit: 'carton', category: 'Food', date_type: 'expiration', printed_date: today, confidence: 'high' }], update: [] };
+  const add = /^add (.+)$/i.exec(text), opened = /^opened (.+)$/i.exec(text);
+  const found = opened && items.find((i) => i.name.toLowerCase() === opened[1].trim().toLowerCase());
+  if (add) return { reply: `Added ${add[1]}.`, question: null, corrected_text: null, add: [{ name: add[1], quantity: 1, unit: '', date_type: 'none' }], update: [] };
+  if (found) return { reply: `Marked ${found.name} as opened today.`, question: null, corrected_text: null, add: [], update: [{ id: found.id, set: { opened_on: today } }] };
+  return { reply: text, question: null, corrected_text: null, add: [], update: [] };
 }
 
 async function supabaseApi() {
@@ -36,12 +62,15 @@ async function supabaseApi() {
     },
     async insertItems(rows) { return ok(await sb.from('items').insert(rows).select()); },
     async askAssistant(payload) {
+      if (ASSISTANT_TARGET === 'local') return callLocalAssistant(payload);
+      if (ASSISTANT_TARGET !== 'supabase') throw Object.assign(new Error('assistant is off'), { code: 'ai_missing' });
+      // The deployed function checks the session and household itself; invoke() sends the session token.
       const { data, error } = await sb.functions.invoke('assistant', { body: payload });
-      if (error) {
-        const status = error.context?.status;
-        throw Object.assign(new Error('Assistant request failed'), { assistantLimit: status === 429 });
-      }
-      return data;
+      if (!error) return data;
+      const status = error.context?.status;
+      if (!status) throw Object.assign(new Error(error.message), { code: 'ai_unreachable' });
+      const body = await error.context.json?.().catch(() => ({})) ?? {};
+      throw Object.assign(new Error(body.error || `assistant answered ${status}`), { code: status === 404 ? 'ai_missing' : 'ai_error', assistantLimit: status === 429 });
     },
     async savePushSubscription(row) { ok(await sb.from('push_subscriptions').upsert(row, { onConflict: 'endpoint' })); },
     async removePushSubscription(userId, endpoint) { ok(await sb.from('push_subscriptions').delete().eq('user_id', userId).eq('endpoint', endpoint)); },
@@ -105,11 +134,9 @@ function mockApi() {
       return { id };
     },
     async insertItems(rows) { return Promise.all(rows.map((row) => this.insert('items', row))); },
-    async askAssistant({ message }) {
-      // Deterministic fixture for the typed proposal flow. The browser never contacts Gemini.
-      const proposal = /^add (.+)$/i.exec(message);
-      if (!proposal) return { reply: message, items: [] };
-      return { reply: proposal[1], items: [{ name: proposal[1], quantity: 1, unit: '', date_type: 'none' }] };
+    async askAssistant(payload) {
+      if (ASSISTANT_TARGET === 'local') return callLocalAssistant(payload); // only the data is pretend; the AI is real
+      return sampleAnswer(payload);
     },
     async settings() { return settings; },
     async saveSettings(userId, patch) { settings = { user_id: userId, ...(settings || {}), ...patch }; return settings; },

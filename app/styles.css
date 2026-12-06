@@ -92,6 +92,8 @@ h2 { font-size: 19px; line-height: 1.35; font-weight: 700; letter-spacing: -.025
 .pill.expired { color: var(--red); background: var(--red-soft); }
 .pill.soon { color: var(--amber); background: var(--amber-soft); }
 .warn { color: var(--amber); }
+.notice.test-mode { display: flex; gap: 8px; align-items: flex-start; color: var(--amber); background: var(--amber-soft); font-weight: 600; }
+.notice.test-mode .ic { width: 18px; height: 18px; flex: none; margin-top: 1px; }
 .empty { color: var(--grey); background: var(--soft); border-radius: var(--radius); padding: 17px 16px; font-size: 14px; overflow-wrap: anywhere; }
 .notice, .hint, .tip { font-size: 13px; line-height: 1.45; color: var(--acc-t); background: var(--tint); border-radius: 12px; padding: 11px 13px; }
 .notes { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--soft); border-radius: var(--radius); padding: 16px; }
@@ -354,6 +356,16 @@ html[lang="ko"] .join-copy { word-break: keep-all; overflow-wrap: anywhere; }
 .composer .round { color: var(--acc-t); }
 .composer input { min-height: 44px; font-size: 15px; }
 .composer .send { background: var(--acc); color: #fff; }
+/* assistant: a photo waits above the text box until sent; the mic is highlighted while listening */
+.composer:has(.pending-photo) { flex-wrap: wrap; }
+.composer:has(.pending-photo) input[name=message] { flex: 1 1 0; width: auto; min-width: 0; }
+.composer .pending-photo { flex-basis: 100%; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.composer .pending-photo img { width: 52px; height: 52px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.composer .pending-photo .round { margin-left: auto; }
+.composer .round.on { background: var(--acc); color: #fff; }
+.chat.with-photo { padding-bottom: calc(var(--nav-height) + var(--composer-height) + 84px); }
+#app:has(.chat.with-photo) ~ #toast { bottom: calc(var(--nav-height) + var(--composer-height) + 74px); }
+.bub .heard { font-size: 12px; opacity: .78; line-height: 1.35; }
 #chat-end { height: 1px; scroll-margin-bottom: calc(var(--nav-height) + var(--composer-height) + 10px); }
 /* Settings keeps descriptions below the title and actions at the trailing edge. */
 .settings-page { gap: 24px; }
