@@ -5,9 +5,10 @@ finds at once, and every answer has **Undo**. It can also change existing items 
 drops yesterday"). The AI is POSTECH GenAI through its OpenAI-compatible API; the key stays on the
 server side (your `.env` locally, Edge Function secrets on Supabase) and never reaches the browser.
 
-**The real assistant stays off on the public site** (`LIVE_ASSISTANT = false` in
-`app/js/config.js`) until the three checks below pass. While it is off, the chat plays the
-prepared photo and voice examples, as before.
+**The real assistant is on in the public site** since 2026-12-06 (`LIVE_ASSISTANT = true` in
+`app/js/config.js`), for the usability tests. The checks on Supabase passed on 2026-12-05; the
+real-phone-photo check was skipped by decision. Set it back to `false` to show the prepared photo
+and voice examples instead.
 
 Whenever the real assistant is on, the chat shows a warning at the top: "The assistant is in test
 mode and may make mistakes. Check what it saves." (`aiTestMode` in `app/js/i18n.js`).
