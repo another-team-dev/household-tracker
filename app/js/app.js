@@ -624,7 +624,7 @@ const chatKey = () => S.user && S.hh ? `ht-chat:${S.user.id}:${S.hh.id}` : null;
 function saveChat() {
   const key = chatKey();
   if (!key) return;
-  const keep = S.chat.filter((m) => m.live).slice(-40).map(({ role, text, heard, voice, items, shop, error, photo, photoGone }) => ({ role, text, heard, voice, items, shop, error, photoGone: photoGone || !!photo, live: true }));
+  const keep = S.chat.filter((m) => m.live).slice(-40).map(({ role, text, heard, voice, items, shop, alerts, error, photo, photoGone }) => ({ role, text, heard, voice, items, shop, alerts, error, photoGone: photoGone || !!photo, live: true }));
   try { if (keep.length) localStorage.setItem(key, JSON.stringify(keep)); else localStorage.removeItem(key); } catch { /* storage full or private mode */ }
 }
 function restoreChat() {
@@ -661,6 +661,13 @@ async function catNamed(name, household_id, categories) {
 // On Supabase the function loads the items itself; these are used by the local development server.
 const aiItems = () => [...S.items].sort((a, b) => String(b.updated_at || b.created_at).localeCompare(String(a.updated_at || a.created_at))).slice(0, 60)
   .map((i) => ({ id: i.id, name: i.name, category: cat(i.category_id)?.name, quantity: num(i.quantity), unit: i.unit, printed_date: i.printed_date, opened_on: i.opened_on, after_opening_days: i.after_opening_days }));
+// The user's clock time without time zone (YYYY-MM-DDTHH:MM): the assistant answers snooze times in it.
+const localTime = (d) => { const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+// What the Reminders screen shows now, so "snooze my reminders" can be done from the chat.
+const aiReminders = () => [
+  ...S.items.filter(dueSoon).map((i) => ({ id: i.id, kind: 'item', name: i.name, status: info(i).status, ...(snoozed(i) ? { snoozed_until: localTime(new Date(i.snoozed_until)) } : {}) })),
+  ...purchaseReminders().map((x) => ({ id: x.id, kind: 'purchase', name: x.name, status: 'purchase', ...(+new Date(x.purchase_remind_at) > Date.now() ? { snoozed_until: localTime(new Date(x.purchase_remind_at)) } : {}) })),
+];
 const aiHistory = () => S.chat.filter((m) => m.live && m.text && !m.error).slice(-8).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', text: (m.photo || m.photoGone ? `[${t('photoTag')}] ` : '') + m.text }));
 const AI_DATE_FIELDS = ['printed_date', 'manufactured_on', 'opened_on', 'after_opening_days', 'interval_days', 'date_type'];
 const ITEM_FIELDS = [...AI_DATE_FIELDS, 'location', 'notes'];
@@ -722,6 +729,25 @@ function aiOp(res, household_id, sameSession) {
           op.applied.push(() => api.removePendingShopping(row.id));
           op.shopped = true;
         }
+        for (const r of res.remind || []) {
+          if (!sameSession()) return;
+          const when = r.until ? new Date(r.until) : null; // a time without zone is read as the user's local time
+          if (when && Number.isNaN(+when)) continue;
+          if (r.kind === 'item') {
+            const cur = current.get(r.id);
+            if (!cur) continue;
+            const before = cur.snoozed_until ?? null;
+            current.set(r.id, await api.update('items', r.id, { snoozed_until: when ? when.toISOString() : null }));
+            op.applied.push(() => api.update('items', r.id, { snoozed_until: before }));
+          } else {
+            const entry = S.shop.find((x) => x.id === r.id && !x.checked);
+            if (!entry) continue;
+            const before = entry.purchase_remind_at ?? null;
+            if (!(await api.updatePendingShopping(r.id, { purchase_remind_at: (when || new Date()).toISOString() }))) continue;
+            op.applied.push(() => api.updatePendingShopping(r.id, { purchase_remind_at: before }));
+          }
+          op.reminded = true;
+        }
         op.partial = false;
       } finally {
         if (sameSession() && (op.applied.length || categories.length !== S.cats.length)) await load('items', 'cats', 'shop');
@@ -750,7 +776,7 @@ async function applyAssistantChanges(op, successText) {
   }
   if (!op.sameSession()) return;
   S.typing = false;
-  const m = say('bot', message, { live: true, error, items: op.shown, shop: !!op.shopped });
+  const m = say('bot', message, { live: true, error, items: op.shown, shop: !!op.shopped, alerts: !!op.reminded });
   if (op.applied.length) { chatOps[m.id] = op; drawChat(); }
 }
 function aiError(e) {
@@ -771,7 +797,7 @@ async function askAI(payload, shown) {
   S.typing = true; drawChat();
   let res;
   try {
-    res = await api.askAssistant({ ...payload, householdId: home, today: today(), lang: getLang(), categories: S.cats.map((c) => c.name), items: aiItems(), shopping: S.shop.filter((x) => !x.checked).map((x) => x.name), history });
+    res = await api.askAssistant({ ...payload, householdId: home, today: today(), lang: getLang(), categories: S.cats.map((c) => c.name), items: aiItems(), shopping: S.shop.filter((x) => !x.checked).map((x) => x.name), reminders: aiReminders(), now: localTime(new Date()), history });
   } catch (e) {
     console.error(e);
     if (sameSession()) { S.typing = false; say('bot', aiError(e), { error: true }); }
@@ -878,6 +904,7 @@ function vAssistant() {
     const replies = m.replies && !m.answered ? `<div class="chips wrap">${m.replies.map((k) => `<button class="chip big" data-act="demoReply" data-id="${m.id}" data-key="${k}">${t(k)}</button>`).join('')}</div>` : '';
     const acts = (m.items || []).filter(item).map((id) => `<a class="link" href="#/item/${id}">${esc(t('viewItem', { name: item(id).name }))}</a>`).join('')
       + (m.shop ? `<a class="link" href="#/shopping">${esc(t('shoppingList'))}</a>` : '')
+      + (m.alerts ? `<a class="link" href="#/alerts">${esc(t('reminders'))}</a>` : '')
       + (op && !m.undone ? `<button class="link" data-act="chatUndo" data-id="${m.id}" ${S.typing ? 'disabled' : ''}>${t('undo')}</button>` : '')
       + (m.redoOf && !m.redone ? `<button class="link" data-act="chatRedo" data-id="${m.id}" ${S.typing ? 'disabled' : ''}>${t('addBack')}</button>` : '');
     const voiceReview = m.voiceDay && !m.answered ? `<div class="row-btns">

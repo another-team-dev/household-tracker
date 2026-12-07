@@ -26,8 +26,9 @@ export async function createApi() {
 
 // ?mock&assistant: a fixed, offline answer in the real format, for UI tests. No AI is contacted.
 //   "add Pineapple" adds an item; "opened <name>" marks an existing item opened today; a photo adds Seoul Milk.
-function sampleAnswer({ type, text = '', items = [], today }) {
+function sampleAnswer({ type, text = '', items = [], reminders = [], today }) {
   if (type === 'image') return { reply: 'Added Seoul Milk.', question: null, corrected_text: null, add: [{ name: 'Seoul Milk', quantity: 1, unit: 'carton', category: 'Food', date_type: 'expiration', printed_date: today, confidence: 'high' }], update: [] };
+  if (/^snooze all$/i.test(text)) return { reply: 'Snoozed your reminders until 23:59.', question: null, corrected_text: null, add: [], update: [], shop: [], remind: reminders.filter((r) => !r.snoozed_until).map((r) => ({ id: r.id, kind: r.kind, until: `${today}T23:59` })) };
   const buy = /^buy (.+)$/i.exec(text);
   if (buy) return { reply: `Put ${buy[1]} on the shopping list.`, question: null, corrected_text: null, add: [], update: [], shop: [{ name: buy[1], quantity: 1, unit: '', item_id: null }] };
   const add = /^add (.+)$/i.exec(text), opened = /^opened (.+)$/i.exec(text);
