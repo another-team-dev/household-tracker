@@ -79,5 +79,10 @@ When all three pass, set `LIVE_ASSISTANT = true` in `app/js/config.js` and publi
 
 ## What is sent to POSTECH
 
-The photo (shrunk to 1600 px), the message, up to 8 earlier chat lines, category names and the
-recent items (name, category, quantity, unit, dates). Chats stay in the page and are not stored.
+The photo (shrunk to 1600 px), the message, up to 8 earlier chat lines, category names, the
+recent items (name, category, quantity, unit, dates) and the names on the shopping list that are not
+bought yet. The chat is kept only in the browser (the last 40 lines per user and home, without
+photos) and is removed on sign-out; Undo works only on the screen where the change was saved.
+
+The assistant can add items (`add`), change them (`update`) and put things on the shopping list
+(`shop`). Names stay in the language the user wrote them in.

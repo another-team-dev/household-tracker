@@ -74,15 +74,17 @@ async function serveSupabase(req: Request): Promise<Response> {
   if (!env().AI_API_KEY || !env().AI_BASE_URL || !env().AI_MODEL) return respond({ error: 'unavailable' }, 503);
 
   // The items the model may update are loaded here, not taken from the request.
-  const [items, cats] = await Promise.all([
+  const [items, cats, shop] = await Promise.all([
     sdk.from('items').select('id,name,category_id,quantity,unit,printed_date,opened_on,after_opening_days')
       .eq('household_id', body.householdId).is('archived_at', null).order('updated_at', { ascending: false }).limit(80),
     sdk.from('categories').select('id,name').eq('household_id', body.householdId).limit(80),
+    sdk.from('shopping_entries').select('name').eq('household_id', body.householdId).eq('checked', false).limit(80),
   ]);
-  if (items.error || cats.error) return respond({ error: 'inventory' }, 502);
+  if (items.error || cats.error || shop.error) return respond({ error: 'inventory' }, 502);
   const catName = new Map((cats.data as Row[]).map((c) => [c.id, c.name]));
   const context = {
     categories: (cats.data as Row[]).map((c) => String(c.name)),
+    shopping: (shop.data as Row[]).map((s) => String(s.name)),
     items: (items.data as Row[]).map(({ category_id, ...i }) => ({ ...i, category: catName.get(category_id) ?? null })),
   };
 

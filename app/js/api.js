@@ -28,6 +28,8 @@ export async function createApi() {
 //   "add Pineapple" adds an item; "opened <name>" marks an existing item opened today; a photo adds Seoul Milk.
 function sampleAnswer({ type, text = '', items = [], today }) {
   if (type === 'image') return { reply: 'Added Seoul Milk.', question: null, corrected_text: null, add: [{ name: 'Seoul Milk', quantity: 1, unit: 'carton', category: 'Food', date_type: 'expiration', printed_date: today, confidence: 'high' }], update: [] };
+  const buy = /^buy (.+)$/i.exec(text);
+  if (buy) return { reply: `Put ${buy[1]} on the shopping list.`, question: null, corrected_text: null, add: [], update: [], shop: [{ name: buy[1], quantity: 1, unit: '', item_id: null }] };
   const add = /^add (.+)$/i.exec(text), opened = /^opened (.+)$/i.exec(text);
   const found = opened && items.find((i) => i.name.toLowerCase() === opened[1].trim().toLowerCase());
   if (add) return { reply: `Added ${add[1]}.`, question: null, corrected_text: null, add: [{ name: add[1], quantity: 1, unit: '', date_type: 'none' }], update: [] };

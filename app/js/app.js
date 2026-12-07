@@ -237,6 +237,7 @@ async function enter() {
   const st = await api.settings(S.user.id);
   if (st?.home_layout?.order) S.layout = { order: [...st.home_layout.order.filter((x) => SECTIONS.includes(x)), ...SECTIONS.filter((x) => !st.home_layout.order.includes(x))], hidden: st.home_layout.hidden || [] };
   await load();
+  restoreChat();
 }
 const log = (i, kind, quantity) => api.insert('activity_log', { household_id: S.hh.id, item_id: i.id, item_name: i.name, kind, quantity, unit: i.unit || '' }).catch(() => {});
 
@@ -616,7 +617,22 @@ function vAlerts() {
 const chatOps = {};
 let chatSeq = 0;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-function say(role, text, extra = {}) { const m = { id: ++chatSeq, role, text, ...extra }; S.chat.push(m); drawChat(); return m; }
+function say(role, text, extra = {}) { const m = { id: ++chatSeq, role, text, ...extra }; S.chat.push(m); saveChat(); drawChat(); return m; }
+// The real assistant's chat is kept in this browser (per user and home), so it is still there after
+// reopening the app. Photos are left out to keep it small; Undo works only in the session that saved.
+const chatKey = () => S.user && S.hh ? `ht-chat:${S.user.id}:${S.hh.id}` : null;
+function saveChat() {
+  const key = chatKey();
+  if (!key) return;
+  const keep = S.chat.filter((m) => m.live).slice(-40).map(({ role, text, heard, voice, items, shop, error, photo, photoGone }) => ({ role, text, heard, voice, items, shop, error, photoGone: photoGone || !!photo, live: true }));
+  try { if (keep.length) localStorage.setItem(key, JSON.stringify(keep)); else localStorage.removeItem(key); } catch { /* storage full or private mode */ }
+}
+function restoreChat() {
+  const key = chatKey();
+  if (!key || S.chat.length) return;
+  try { S.chat = (JSON.parse(localStorage.getItem(key) || '[]') || []).filter((m) => m && typeof m.text === 'string').map((m) => ({ ...m, id: ++chatSeq })); } catch { S.chat = []; }
+}
+const forgetChats = () => { try { Object.keys(localStorage).filter((k) => k.startsWith('ht-chat:')).forEach((k) => localStorage.removeItem(k)); } catch { /* nothing stored */ } };
 async function botSay(text, extra) { S.typing = true; drawChat(); await pause(700); S.typing = false; return say('bot', text, extra); }
 function drawChat() { if (route().name !== 'assistant') return; render(); $('#chat-end')?.scrollIntoView({ block: 'end' }); }
 async function ensureCat(key) {
@@ -645,7 +661,7 @@ async function catNamed(name, household_id, categories) {
 // On Supabase the function loads the items itself; these are used by the local development server.
 const aiItems = () => [...S.items].sort((a, b) => String(b.updated_at || b.created_at).localeCompare(String(a.updated_at || a.created_at))).slice(0, 60)
   .map((i) => ({ id: i.id, name: i.name, category: cat(i.category_id)?.name, quantity: num(i.quantity), unit: i.unit, printed_date: i.printed_date, opened_on: i.opened_on, after_opening_days: i.after_opening_days }));
-const aiHistory = () => S.chat.filter((m) => m.live && m.text && !m.error).slice(-8).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', text: (m.photo ? `[${t('photoTag')}] ` : '') + m.text }));
+const aiHistory = () => S.chat.filter((m) => m.live && m.text && !m.error).slice(-8).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', text: (m.photo || m.photoGone ? `[${t('photoTag')}] ` : '') + m.text }));
 const AI_DATE_FIELDS = ['printed_date', 'manufactured_on', 'opened_on', 'after_opening_days', 'interval_days', 'date_type'];
 const ITEM_FIELDS = [...AI_DATE_FIELDS, 'location', 'notes'];
 
@@ -699,9 +715,16 @@ function aiOp(res, household_id, sameSession) {
           current.set(id, saved);
           if (!op.shown.includes(id)) op.shown.push(id);
         }
+        for (const x of res.shop || []) {
+          if (!sameSession()) return;
+          const linked = item(x.item_id) || S.items.find((i) => normalizeName(i.name) === normalizeName(x.name));
+          const row = await api.insert('shopping_entries', { household_id, name: x.name, quantity: x.quantity ?? 1, unit: x.unit || linked?.unit || '', item_id: linked?.id || null });
+          op.applied.push(() => api.removePendingShopping(row.id));
+          op.shopped = true;
+        }
         op.partial = false;
       } finally {
-        if (sameSession() && (op.applied.length || categories.length !== S.cats.length)) await load('items', 'cats');
+        if (sameSession() && (op.applied.length || categories.length !== S.cats.length)) await load('items', 'cats', 'shop');
       }
     },
     undo: async () => {
@@ -711,7 +734,7 @@ function aiOp(res, household_id, sameSession) {
           op.applied.pop();
         }
       } finally {
-        if (sameSession()) await load('items');
+        if (sameSession()) await load('items', 'shop');
       }
     },
   };
@@ -727,7 +750,7 @@ async function applyAssistantChanges(op, successText) {
   }
   if (!op.sameSession()) return;
   S.typing = false;
-  const m = say('bot', message, { live: true, error, items: op.shown });
+  const m = say('bot', message, { live: true, error, items: op.shown, shop: !!op.shopped });
   if (op.applied.length) { chatOps[m.id] = op; drawChat(); }
 }
 function aiError(e) {
@@ -748,7 +771,7 @@ async function askAI(payload, shown) {
   S.typing = true; drawChat();
   let res;
   try {
-    res = await api.askAssistant({ ...payload, householdId: home, today: today(), lang: getLang(), categories: S.cats.map((c) => c.name), items: aiItems(), history });
+    res = await api.askAssistant({ ...payload, householdId: home, today: today(), lang: getLang(), categories: S.cats.map((c) => c.name), items: aiItems(), shopping: S.shop.filter((x) => !x.checked).map((x) => x.name), history });
   } catch (e) {
     console.error(e);
     if (sameSession()) { S.typing = false; say('bot', aiError(e), { error: true }); }
@@ -845,7 +868,7 @@ function aiComposer() {
 function vAssistant() {
   const bubble = (m) => {
     if (m.role === 'user') {
-      const photo = !m.photo ? '' : m.live ? `<img class="chat-photo" src="${esc(m.photo)}" alt="${esc(t('photoTag'))}">`
+      const photo = m.photoGone ? `<span class="attach">${icon('camera')}${t('photoTag')}</span>` : !m.photo ? '' : m.live ? `<img class="chat-photo" src="${esc(m.photo)}" alt="${esc(t('photoTag'))}">`
         : `<img class="chat-photo" src="${esc(m.photo)}" width="427" height="760" alt="${esc(t('demoPhotoTag'))}">`;
       const voice = m.voice ? `<span class="attach">${icon('mic')}${t(m.live ? 'voiceTag' : 'demoVoiceTag')}</span>` : '';
       const heard = m.heard ? `<span class="heard">${esc(t('heardAs', { h: m.heard }))}</span>` : '';
@@ -854,6 +877,7 @@ function vAssistant() {
     const op = chatOps[m.id];
     const replies = m.replies && !m.answered ? `<div class="chips wrap">${m.replies.map((k) => `<button class="chip big" data-act="demoReply" data-id="${m.id}" data-key="${k}">${t(k)}</button>`).join('')}</div>` : '';
     const acts = (m.items || []).filter(item).map((id) => `<a class="link" href="#/item/${id}">${esc(t('viewItem', { name: item(id).name }))}</a>`).join('')
+      + (m.shop ? `<a class="link" href="#/shopping">${esc(t('shoppingList'))}</a>` : '')
       + (op && !m.undone ? `<button class="link" data-act="chatUndo" data-id="${m.id}" ${S.typing ? 'disabled' : ''}>${t('undo')}</button>` : '')
       + (m.redoOf && !m.redone ? `<button class="link" data-act="chatRedo" data-id="${m.id}" ${S.typing ? 'disabled' : ''}>${t('addBack')}</button>` : '');
     const voiceReview = m.voiceDay && !m.answered ? `<div class="row-btns">
@@ -1049,6 +1073,7 @@ const A = {
       S.pushOn = false;
     }
     await api.signOut();
+    forgetChats(); // a shared phone should not show the last person's chat
     Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], chat: [], typing: false, assistantDraft: '', pendingPhoto: null, layout: DEFAULT_LAYOUT, scope: null });
     if (location.hash === '#/home') render();
     else go('#/home'); // hashchange renders once, so a freshly typed home ID is not cleared.
@@ -1192,7 +1217,7 @@ const A = {
     } catch (e) { m.redone = false; throw e; }
     finally { S.typing = false; drawChat(); }
   }),
-  clearChat: () => { const before = S.chat; S.chat = []; render(); toast(t('chatCleared'), async () => { S.chat = before; render(); toast(t('undone')); }); },
+  clearChat: () => { const before = S.chat; S.chat = []; saveChat(); render(); toast(t('chatCleared'), async () => { S.chat = before; saveChat(); render(); toast(t('undone')); }); },
   copyCode: () => run(async () => { try { await navigator.clipboard.writeText(S.hh.join_code); toast(t('codeCopied')); } catch { await ask({ title: t('familyCode'), body: S.hh.join_code, ok: t('ok') }); } }),
   openRule: (d) => run(async () => { await saveOpenRule(); await settleTemplate(); S.openRule = d.id ? await ownRule(d.id) : null; render(); }),
   addRule: (d) => run(async () => { await saveOpenRule(); await settleTemplate(); await ownRule(null); const row = await api.insert('reminder_rules', { household_id: S.hh.id, item_id: d.id === 'default' ? null : d.id, anchor: 'due', offset_amount: 1, offset_unit: 'days', at_time: '09:00' }); await load('rules'); S.openRule = row.id; render(); }),

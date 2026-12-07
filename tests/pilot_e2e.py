@@ -196,6 +196,29 @@ def assistant(page):
     expect(find_item(page, "Pineapple")).to_have_count(0)
     print("PASS typed assistant saves at once and can be undone")
 
+    go(page, "assistant", "#assistant-form")
+    page.locator("#assistant-form input[name=message]").fill("buy Mango")
+    page.locator("#assistant-form input[name=message]").press("Enter")
+    reply = page.locator(".bub.bot").filter(has_text="Put Mango on the shopping list.")
+    expect(reply.get_by_role("link", name="Shopping list")).to_be_visible()
+    go(page, "shopping", "#shop-form")
+    expect(page.locator("main").get_by_text("Mango", exact=True)).to_have_count(1)
+    go(page, "assistant", "#assistant-form")
+    reply.get_by_role("button", name="Undo").click()
+    expect(reply.get_by_role("button", name="Undo")).to_have_count(0)
+    go(page, "shopping", "#shop-form")
+    expect(page.locator("main").get_by_text("Mango", exact=True)).to_have_count(0)
+    print("PASS assistant puts things on the shopping list, with Undo")
+
+    # Mock data starts over on reload, so the saved chat is checked in browser storage.
+    stored = lambda: page.evaluate("() => Object.keys(localStorage).filter((k) => k.startsWith('ht-chat:')).map((k) => localStorage.getItem(k)).join('')")
+    go(page, "assistant", "#assistant-form")
+    assert "buy Mango" in stored() and "Put Mango on the shopping list." in stored()
+    page.get_by_role("button", name="Clear chat").click()
+    expect(page.locator(".bub.me")).to_have_count(0)
+    assert stored() == ""
+    print("PASS assistant chat is kept in the browser, and Clear removes it")
+
 
 def check_nav(page, route):
     nav = page.locator("nav.nav")
