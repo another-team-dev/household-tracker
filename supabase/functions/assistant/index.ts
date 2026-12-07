@@ -74,15 +74,31 @@ async function serveSupabase(req: Request): Promise<Response> {
   if (!env().AI_API_KEY || !env().AI_BASE_URL || !env().AI_MODEL) return respond({ error: 'unavailable' }, 503);
 
   // The items the model may update are loaded here, not taken from the request.
-  const [items, cats] = await Promise.all([
+  const [items, cats, shop] = await Promise.all([
     sdk.from('items').select('id,name,category_id,quantity,unit,printed_date,opened_on,after_opening_days')
       .eq('household_id', body.householdId).is('archived_at', null).order('updated_at', { ascending: false }).limit(80),
     sdk.from('categories').select('id,name').eq('household_id', body.householdId).limit(80),
+    sdk.from('shopping_entries').select('id,name,purchase_remind_at').eq('household_id', body.householdId).eq('checked', false).limit(80),
   ]);
-  if (items.error || cats.error) return respond({ error: 'inventory' }, 502);
+  if (items.error || cats.error || shop.error) return respond({ error: 'inventory' }, 502);
+  // Reminders: the app says which items its Reminders screen shows (it works out the dates); the rows
+  // themselves are read here, so only this household's items and shopping entries can be named.
+  const asked = (Array.isArray(body.reminders) ? body.reminders : []).filter((r: Row) => r && typeof r.id === 'string' && uuid.test(r.id as string)).slice(0, 60) as Row[];
+  const askedItems = asked.filter((r) => r.kind === 'item').map((r) => r.id as string);
+  const due = askedItems.length
+    ? await sdk.from('items').select('id,name').eq('household_id', body.householdId).is('archived_at', null).in('id', askedItems)
+    : { data: [] as Row[], error: null };
+  if (due.error) return respond({ error: 'inventory' }, 502);
+  const hint = new Map(asked.map((r) => [r.id, r]));
+  const reminders = [
+    ...(due.data as Row[]).map((i) => ({ ...hint.get(i.id), id: i.id, kind: 'item', name: String(i.name) })),
+    ...(shop.data as Row[]).filter((s) => s.purchase_remind_at).map((s) => ({ ...hint.get(s.id), id: s.id, kind: 'purchase', status: 'purchase', name: String(s.name) })),
+  ];
   const catName = new Map((cats.data as Row[]).map((c) => [c.id, c.name]));
   const context = {
     categories: (cats.data as Row[]).map((c) => String(c.name)),
+    shopping: (shop.data as Row[]).map((s) => String(s.name)),
+    reminders,
     items: (items.data as Row[]).map(({ category_id, ...i }) => ({ ...i, category: catName.get(category_id) ?? null })),
   };
 
