@@ -212,6 +212,9 @@ with sync_playwright() as p:
             ans = {'reply': 'Updated the expiry date.', 'question': 'Which date is on the label?', 'add': [], 'update': [{'id': mid, 'set': {'printed_date': d(10, '%Y-%m-%d')}}]}
         elif body['text'] == 'add two apples':
             ans = {'reply': 'Added two apples.', 'question': None, 'add': [{'name': name, 'quantity': 1, 'date_type': 'none'} for name in ('First apple', 'Second apple')], 'update': []}
+        elif body['text'].startswith('Update the existing item'):
+            mid = next(i['id'] for i in body['items'] if i['name'] == 'Seoul Milk')
+            ans = {'reply': 'Added and updated milk.', 'question': None, 'add': [{'name': 'Duplicate milk', 'quantity': 1}], 'update': [{'id': mid, 'set': {'quantity': 3}}]}
         elif 'fail' in body['text']:
             return route.fulfill(status=502, content_type='application/json', headers=CORS, body='{"error":"AI service answered 404: DeploymentNotFound"}')
         elif body.get('source') == 'voice' and 'hong' in body['text']:
@@ -251,6 +254,18 @@ with sync_playwright() as p:
     go(pg, '#/assistant', 'text=Noted the dates'); pg.click('.bub-acts button:has-text("Undo") >> nth=-1'); pg.wait_for_selector('text=Add them back')
     go(pg, '#/items/all', '.chips'); pg.click('a.row:has-text("Seoul Milk")'); pg.wait_for_selector('[data-act=setPao]')
     ok(d(4) not in pg.inner_text('main') and d(-1) not in pg.inner_text('main'), 'Undo puts a changed item back as it was')
+    milk_id = pg.url.rsplit('/', 1)[-1]
+    pg.click(f'a[href="#/edit/{milk_id}"]')
+    pg.fill('#f-quantity', '3')
+    before_edit_request = len(calls)
+    pg.get_by_role('button', name='Edit with Assistant').click()
+    pg.wait_for_selector('#chat-in')
+    ok(pg.input_value('#chat-in') == 'Update the existing item “Seoul Milk”. · Quantity 3' and len(calls) == before_edit_request, 'editing hands off just the changed fields and waits for Send')
+    pg.press('#chat-in', 'Enter')
+    pg.wait_for_selector('text=I updated this item.')
+    ok(any(milk_id in h['text'] for h in calls[-1]['body']['history']), 'assistant edit request identifies the selected item')
+    go(pg, '#/items/all', '.chips')
+    ok('3 carton' in pg.inner_text('#results a.row:has-text("Seoul Milk")') and pg.locator('#results a.row:has-text("Duplicate milk")').count() == 0, 'assistant form edit updates only the existing item')
     go(pg, '#/assistant', 'text=Add them back')
     pg.fill('#chat-in', 'add two apples'); pg.press('#chat-in', 'Enter')
     partial = pg.locator('.bub.bot').filter(has_text='Some changes were saved')

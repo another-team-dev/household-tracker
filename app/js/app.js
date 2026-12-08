@@ -15,7 +15,7 @@ const DEFAULT_LAYOUT = { order: SECTIONS, hidden: ['low'] };
 const UNITS = ['minutes', 'hours', 'days', 'weeks'];
 const SCOPES = ['new_and_empty', 'all', 'new'];
 
-const S = { user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false, assistantDraft: '', pendingPhoto: null };
+const S = { user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false, assistantDraft: '', pendingPhoto: null, itemHandoff: null };
 let api;
 
 // ---------- helpers ----------
@@ -519,6 +519,7 @@ function vEdit(r) {
   const d = S.draft;
   return `<main class="page with-save"><div class="top"><button class="link" data-act="back">${t('cancel')}</button><h1 class="h-small">${r.id === 'new' ? t('newItem') : t('editItem')}</h1><span class="spacer"></span></div>
     <form id="item-form" novalidate>
+    ${AI_ON ? `<button type="button" class="btn soft" data-act="itemToAssistant">${icon('spark')}${t(d.id ? 'editWithAssistant' : 'addWithAssistant')}</button>` : ''}
     <p class="small muted"><span class="req">*</span> ${t('required')}</p>
     ${field('name', t('name'), textCtl('name', d.name, 'data-v="name" maxlength="120"'), { req: true })}
     <div class="field"><div class="lab-row"><span class="lab">${t('category')}</span>${infoBtn()}</div><p class="tip" hidden>${t('tip_category')}</p><div class="chips wrap">${S.cats.map((c) => `<button type="button" class="chip big ${d.category_id === c.id ? 'on' : ''}" aria-pressed="${d.category_id === c.id}" data-act="pickCat" data-id="${c.id}">${esc(c.name)}</button>`).join('')}<button type="button" class="chip big dashed" data-act="newCatInForm">${t('newCategory')}</button></div></div>
@@ -548,6 +549,34 @@ function readForm() {
     if (!el.name) continue;
     S.draft[el.name] = el.type === 'checkbox' ? el.checked : el.value;
   }
+}
+
+function itemAssistantDraft(draft, original) {
+  const editing = Boolean(draft.id);
+  const fields = [
+    ['name', 'name'], ['quantity', 'handoffQuantity'], ['unit', 'unit'], ['category_id', 'category'],
+    ['printed_date', 'dateOnPackage'], ['date_type', 'dateType'], ['manufactured_on', 'madeOn'],
+    ['opened_on', 'openedOn'], ['after_opening_days', 'afterOpeningUse'], ['interval_days', 'replaceEvery'],
+    ['planned_install_on', 'plannedInstall'], ['location', 'location'], ['running_out', 'markLow'],
+    ['estimated', 'dateEstimated'], ['notes', 'notes'],
+  ];
+  const details = [];
+  for (const [key, label] of fields) {
+    const value = draft[key];
+    if (editing && String(value ?? '').trim() === String(original[key] ?? '').trim()) continue;
+    if (!editing && (value === false || !String(value ?? '').trim() || (key === 'quantity' && value === '1') ||
+        key === 'name' || (key === 'date_type' && !draft.printed_date && value === 'expiration'))) continue;
+    let labelValue = typeof value === 'boolean' ? t(value ? 'handoffYes' : 'handoffNo') : String(value ?? '').trim();
+    if (key === 'category_id') labelValue = cat(value)?.name || t('uncategorized');
+    if (key === 'date_type') labelValue = t('dt_' + value);
+    if (DATE_FIELDS.includes(key)) labelValue = toIso(value) || labelValue;
+    details.push(`${t(label)} ${labelValue.replace(/\s+/g, ' ') || t('notSet')}`);
+  }
+  const name = draft.name.trim();
+  if (editing && !details.length) return '';
+  if (!editing && !name && !details.length) return '';
+  const request = editing ? t('handoffEdit', { name: original.name }) : name ? t('handoffAddNamed', { name }) : t('handoffAdd');
+  return [request, ...details].join(' · ').slice(0, 2000);
 }
 
 function ruleSummary(r) {
@@ -793,6 +822,8 @@ async function askAI(payload, shown) {
   const home = S.hh.id, userId = S.user.id;
   const sameSession = () => S.user?.id === userId && S.hh?.id === home;
   const history = aiHistory();
+  const editId = S.itemHandoff?.draft.id;
+  if (editId) history.push({ role: 'user', text: `This item form is for editing the existing inventory item with id ${editId}. Only update that item for this request.` });
   const mine = say('user', shown.text, { live: true, ...(shown.extra || {}) });
   S.typing = true; drawChat();
   let res;
@@ -806,6 +837,12 @@ async function askAI(payload, shown) {
   if (!sameSession()) return;
   // Spoken words the assistant corrected by context: show the corrected sentence, keep what was heard underneath.
   if (res.corrected_text && res.corrected_text.trim() !== mine.text.trim()) { mine.heard = mine.text; mine.text = res.corrected_text.trim(); }
+  if (editId) {
+    const update = (res.update || []).filter(({ id }) => id === editId);
+    const otherChanges = res.add?.length || res.shop?.length || res.remind?.length || update.length !== (res.update?.length || 0);
+    res = { ...res, add: [], shop: [], remind: [], update,
+      reply: otherChanges ? t(update.length ? 'handoffUpdated' : 'handoffUseForm') : res.reply };
+  }
   res = holdAssistantDates(res);
   await applyAssistantChanges(aiOp(res, home, sameSession), [res.reply, res.question].filter(Boolean).join(' ') || t('aiNothing'));
 }
@@ -1064,6 +1101,15 @@ function render() {
     const returning = r.name === 'items' && ['item', 'edit'].includes(prev[0]);
     if (!samePlace && !returning && !['item', 'edit'].includes(r.name)) { S.filter = 'all'; S.q = ''; }
     if (r.name !== 'edit') S.draft = null;
+    if (S.itemHandoff && r.name !== 'assistant') {
+      const handoff = S.itemHandoff;
+      S.itemHandoff = null;
+      S.assistantDraft = handoff.assistantDraft;
+      S.pendingPhoto = handoff.pendingPhoto;
+      if (key === handoff.route) {
+        S.draft = handoff.draft; S.draftStart = handoff.draftStart; S.more = handoff.more;
+      }
+    }
     if (r.name !== 'reminders') S.openRule = null;
     lastRoute = key;
     window.scrollTo(0, 0);
@@ -1084,6 +1130,15 @@ const A = {
     if (r.name === 'edit') return run(async () => { readForm(); if (draftChanged() && !(await ask({ title: t('discardQ'), body: t('discardBody'), ok: t('discard'), cancel: t('keepEditing'), danger: true }))) return; S.draft = null; back(); });
     back();
   },
+  itemToAssistant: () => {
+    if (!AI_ON || !S.draft) return;
+    readForm();
+    S.itemHandoff = { route: location.hash, draft: S.draft, draftStart: S.draftStart,
+      more: S.more, assistantDraft: S.assistantDraft, pendingPhoto: S.pendingPhoto };
+    S.assistantDraft = itemAssistantDraft(S.draft, JSON.parse(S.draftStart));
+    S.pendingPhoto = null;
+    go('#/assistant');
+  },
   undo: () => { const u = S.undo; closeToast(); if (u) run(u); },
   closeToast,
   setLang: (d) => run(async () => { if (d.v === getLang()) return; setLang(d.v); render(); if (S.user) await api.saveSettings(S.user.id, { language: getLang() }).catch(() => {}); }),
@@ -1101,7 +1156,7 @@ const A = {
     }
     await api.signOut();
     forgetChats(); // a shared phone should not show the last person's chat
-    Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], chat: [], typing: false, assistantDraft: '', pendingPhoto: null, layout: DEFAULT_LAYOUT, scope: null });
+    Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], chat: [], typing: false, assistantDraft: '', pendingPhoto: null, itemHandoff: null, layout: DEFAULT_LAYOUT, scope: null });
     if (location.hash === '#/home') render();
     else go('#/home'); // hashchange renders once, so a freshly typed home ID is not cleared.
   }),

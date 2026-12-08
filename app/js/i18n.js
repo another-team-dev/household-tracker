@@ -3,6 +3,12 @@ import RUSSIAN from './i18n-ru.js';
 // All interface text, English and Korean side by side: key: [en, ko].
 // {n}, {name} … are filled in; {s} becomes "s" when n is not 1 (English only).
 const TEXT = {
+  addWithAssistant: ['Add with Assistant', '도우미로 추가'], editWithAssistant: ['Edit with Assistant', '도우미로 수정'],
+  handoffAdd: ['Add an item to my inventory.', '재고에 물품을 추가해 주세요.'], handoffAddNamed: ['Add “{name}” to my inventory.', '재고에 “{name}”을(를) 추가해 주세요.'],
+  handoffEdit: ['Update the existing item “{name}”.', '기존 물품 “{name}”을(를) 수정해 주세요.'],
+  handoffQuantity: ['Quantity', '수량'], handoffYes: ['yes', '예'], handoffNo: ['no', '아니요'],
+  handoffUpdated: ['I updated this item.', '이 물품을 수정했어요.'],
+  handoffUseForm: ['I couldn’t apply that change to this item. You can go back to the form to edit it.', '이 물품에 변경을 적용하지 못했어요. 물품 편집 화면에서 직접 수정할 수 있어요.'],
   aiTestMode: ['The assistant is in test mode and may make mistakes. Check what it saves.', '도우미는 시험 중이라 실수할 수 있어요. 저장된 내용을 확인해 주세요.'],
   aiNote: ['Tell the assistant by photo, voice or text. What it finds is saved at once; tap Undo if something is wrong.', '사진·음성·글로 알려 주면 도우미가 바로 기록해요. 잘못됐으면 되돌리기를 누르세요.'], aiIntro: ['Add things by photo or by voice, or type below:', '사진이나 음성으로 추가하거나, 아래에 바로 입력하세요:'],
   addByPhoto: ['Add by photo', '사진으로 추가'], addByVoice: ['Add by voice', '음성으로 추가'], chatPlaceholder: ['e.g. Bought milk, use by Friday', '예: 우유 샀어, 금요일까지'], listening: ['Listening… speak now', '듣고 있어요… 말씀하세요'],
