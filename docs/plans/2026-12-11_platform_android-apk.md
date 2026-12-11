@@ -16,10 +16,10 @@ related: [app/manifest.webmanifest, app/sw.js, docs/web-push.md]
 Status: **not started.** Nothing in the app changes for this plan. The APK could not be built in the Claude Code session that wrote this, because that session cannot download the Android build tools.
 
 ## Problem
-Participants open the app as a web page. Some asked how to "install" it, and on Android the notification and camera behaviour depends on which browser the page was opened in. An APK gives one file to send to testers and an icon like any other app.
+Participants open the app as a web page from a link. In usability session 2 (2026-12-09) the camera and notifications behaved differently in Chrome and in Samsung Internet on Android, so "which browser did you open it in" became part of every test. The team lead asked for an APK: one file to send to testers, and an icon like any other app.
 
 ## What we already have without an APK
-Chrome and Samsung Internet on Android offer **Install app / Add to Home screen** for our app today (it has a manifest, icons and a service worker). That gives an icon, a full-screen window and notifications. For the usability tests this may be enough; check it first.
+The app has a manifest, icons and a service worker, so Chrome and Samsung Internet on Android should offer **Install app / Add to Home screen** for it today (**TO VERIFY on a phone**). That gives an icon, a full-screen window and notifications. For the usability tests this may be enough; check it first.
 
 ## What an APK adds, and what it does not
 - Adds: a file that can be sent in a chat and installed without opening the browser first; the same package can later go to Google Play.
@@ -31,7 +31,7 @@ In: one signed APK for testers, installed by hand. Out: Google Play (needs a dev
 
 ## Steps
 1. **Owner, on github.com (5 min):** create a public repository named exactly `another-team-dev.github.io` in the organization, with an empty file `.nojekyll` in its root, and turn on Pages for it. This is the only place that can serve `https://another-team-dev.github.io/.well-known/…`; our app repository only serves `/household-tracker/…`.
-2. **On a computer (10 min):** open pwabuilder.com, enter `https://another-team-dev.github.io/household-tracker/app/`, choose **Package for stores → Android**. Options: package id for example `dev.anotherteam.householdtracker`; signing key **New**; notification delegation **on**. Download the zip. It holds the signed `.apk`, an `.aab` for Google Play, `assetlinks.json`, and the signing key with its passwords.
+2. **On a computer (10 min):** open pwabuilder.com, enter `https://another-team-dev.github.io/household-tracker/app/`, choose **Package for stores → Android**. Options: package id for example `dev.anotherteam.householdtracker`; signing key **New**; turn notification delegation on if the dialog offers it (**TO VERIFY**: option names are from memory, not from a fresh look at the site). Download the zip. It holds the signed `.apk`, an `.aab` for Google Play, `assetlinks.json`, and the signing key with its passwords.
 3. **Keep the signing key safe (2 min):** store the key file and passwords in the team's private place (not in this repository, not in a chat with outsiders). Whoever loses it cannot publish an update of the same app; whoever gets it can sign an app that looks like ours.
 4. **Publish the proof of ownership (5 min):** put the downloaded `assetlinks.json` into the new repository as `.well-known/assetlinks.json`, commit, wait a minute, and open `https://another-team-dev.github.io/.well-known/assetlinks.json` in a browser. It must show the JSON, not a 404.
 5. **Install on a phone (5 min):** send the `.apk` to the phone, open it, allow "install unknown apps" for that one time. Android may warn that the app is not from Google Play.
