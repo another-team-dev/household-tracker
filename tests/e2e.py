@@ -245,6 +245,15 @@ with sync_playwright() as p:
         elif body['text'].startswith('Update the existing item'):
             mid = next(i['id'] for i in body['items'] if i['name'] == 'Seoul Milk')
             ans = {'reply': 'Added and updated milk.', 'question': None, 'add': [{'name': 'Duplicate milk', 'quantity': 1}], 'update': [{'id': mid, 'set': {'quantity': 3}}]}
+        elif body['text'] == 'I finished the milk':
+            mid = next(i['id'] for i in body['items'] if i['name'] == 'Seoul Milk')
+            ans = {'reply': 'Seoul Milk is in the archive now.', 'question': None, 'add': [], 'update': [], 'archive': [{'id': mid, 'reason': 'used'}]}
+        elif body['text'] == 'I bought the tea':
+            sid = next(x['id'] for x in body['shopping'] if x['name'] == 'Green tea')
+            ans = {'reply': 'Ticked Green tea off the list.', 'question': None, 'add': [], 'update': [], 'bought': [sid]}
+        elif body['text'] == 'put Milk 3 in the pantry':
+            mid = next(i['id'] for i in body['items'] if i['name'] == 'Milk 3')
+            ans = {'reply': 'Milk 3 is in Pantry now.', 'question': None, 'add': [], 'update': [{'id': mid, 'set': {'category': 'Pantry'}}]}
         elif 'fail' in body['text']:
             return route.fulfill(status=502, content_type='application/json', headers=CORS, body='{"error":"AI service answered 404: DeploymentNotFound"}')
         elif body.get('source') == 'voice' and 'hong' in body['text']:
@@ -365,6 +374,31 @@ with sync_playwright() as p:
     pg.wait_for_selector('.bub.typing', state='detached')
     pg.evaluate("() => { delete window.webkitSpeechRecognition; delete window.SpeechRecognition; }")
     pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('.toast:has-text("cannot listen")'); ok(True, 'a browser without speech recognition says so'); pg.click('.toast-x')
+    # the assistant finishes things: archive instead of delete, tick a purchase, move to a category; each with Undo
+    undone = "n => Array.from(document.querySelectorAll('.bub.bot')).filter((b) => b.textContent.startsWith('Undone.')).length > n"
+    def undo_last(text):
+        n = pg.locator('.bub.bot').filter(has_text=re.compile('^Undone')).count()
+        pg.locator('.bub.bot').filter(has_text=text).get_by_role('button', name='Undo').click(); pg.wait_for_function(undone, arg=n)
+    go(pg, '#/assistant', '#chat-in'); pg.wait_for_selector('.bub.typing', state='detached'); pg.fill('#chat-in', 'I finished the milk'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=Seoul Milk is in the archive now.')
+    ok(pg.locator('.bub.bot').filter(has_text='in the archive now').locator('a[href="#/archive"]').count() == 1, 'assistant: after moving an item to the archive the answer links to the archive')
+    go(pg, '#/items/all', '.chips'); gone = pg.locator('#results a.row:has-text("Seoul Milk")').count() == 0
+    go(pg, '#/archive', 'text=Put back'); ok(gone and 'used up' in pg.inner_text('.row:has-text("Seoul Milk")'), 'assistant: "I finished the milk" moves the milk to the archive as used up, it is not deleted')
+    go(pg, '#/assistant', 'text=Seoul Milk is in the archive now.'); undo_last('in the archive now')
+    go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Seoul Milk")').count() == 1, 'assistant: Undo puts the archived item back')
+    go(pg, '#/shopping', '#shop-form'); pg.fill('#shop-form input', 'Green tea'); pg.click('#shop-form button'); pg.wait_for_selector('.shop-row:has-text("Green tea")')
+    go(pg, '#/assistant', '#chat-in'); pg.fill('#chat-in', 'I bought the tea'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=Ticked Green tea off the list.')
+    ok(calls[-1]['body']['shopping'] == [{**calls[-1]['body']['shopping'][0], 'name': 'Green tea', 'quantity': 1}] and 'id' in calls[-1]['body']['shopping'][0], 'assistant: the shopping list is sent with ids, so an entry can be named')
+    go(pg, '#/shopping', '#shop-form'); ticked = pg.locator('.shop-row:has-text("Green tea") input[type=checkbox]').is_checked()
+    go(pg, '#/items/all', '.chips'); ok(ticked and pg.locator('#results a.row:has-text("Green tea")').count() == 1, 'assistant: "I bought the tea" ticks the entry and puts the tea into stock')
+    go(pg, '#/assistant', 'text=Ticked Green tea off the list.'); undo_last('Ticked Green tea')
+    go(pg, '#/shopping', '#shop-form'); unticked = not pg.locator('.shop-row:has-text("Green tea") input[type=checkbox]').is_checked()
+    go(pg, '#/items/all', '.chips'); ok(unticked and pg.locator('#results a.row:has-text("Green tea")').count() == 0, 'assistant: Undo unticks the entry and takes the tea out of stock again')
+    go(pg, '#/shopping', '#shop-form'); pg.click('.shop-row:has-text("Green tea") [data-act=delShop]'); pg.wait_for_selector('.shop-row:has-text("Green tea")', state='detached'); pg.click('.toast-x')
+    go(pg, '#/assistant', '#chat-in'); pg.fill('#chat-in', 'put Milk 3 in the pantry'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=Milk 3 is in Pantry now.')
+    go(pg, '#/items/all', '.chips'); ok('Pantry' in pg.inner_text('#results a.row:has-text("Milk 3")'), 'assistant: an item can be moved to a category by name, and a new category is made when needed')
+    go(pg, '#/assistant', 'text=Milk 3 is in Pantry now.'); undo_last('Milk 3 is in Pantry')
+    go(pg, '#/items/all', '.chips'); ok('Pantry' not in pg.inner_text('#results a.row:has-text("Milk 3")'), 'assistant: Undo moves the item back')
+    go(pg, '#/assistant', '#chat-in')
     pg.fill('#chat-in', 'please fail'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=could not answer')
     ok('DeploymentNotFound' in pg.inner_text('#app') and pg.locator('.bub.bot:has-text("could not answer") .bub-acts').count() == 0, 'an AI error is shown in the chat, with nothing to undo')
     pg.unroute(AI_URL); pg.route(AI_URL, lambda route: route.fulfill(status=502, content_type='application/json', headers=CORS, body='{"error":"AI service answered 429: Credit rate limit exceeded"}'))

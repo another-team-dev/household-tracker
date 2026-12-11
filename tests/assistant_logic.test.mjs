@@ -208,7 +208,7 @@ test('model call: the AI service status is kept for a short reason (429 → usag
 
 test('shopping list: "shop" entries are kept apart from items, with clean fields and only known item ids', () => {
   const req = readRequest({ ...base, type: 'text', text: 'добавь в список покупок гранатовый сок', shopping: ['молоко', 5] });
-  assert.deepEqual(req.shopping, ['молоко']);
+  assert.deepEqual(req.shopping, [{ name: 'молоко' }], 'a plain name from an older app is kept, without an id');
   const out = normalize(JSON.stringify({ reply: 'r', add: [], shop: [
     { name: 'гранатовый сок', quantity: 2, unit: 'л', item_id: 'i1' },
     { name: 'x', quantity: -3, item_id: 'unknown' },
@@ -223,8 +223,39 @@ test('prompt: names are not translated, shopping requests go to "shop", and the 
   const p = systemPrompt(readRequest({ type: 'text', text: 'x', shopping: ['молоко'] }));
   assert.match(p, /Never translate a name/);
   assert.match(p, /go in "shop", never in "add"/);
-  assert.match(p, /Never say you added, changed or listed something unless/);
-  assert.match(p, /Shopping list \(not bought yet\): \["молоко"\]/);
+  assert.match(p, /Never say you added, changed, listed, archived or ticked something unless/);
+  assert.match(p, /Shopping list \(not bought yet; JSON\): \[\{"name":"молоко"\}\]/);
+});
+
+test('archive: the model can move items of this home to the archive, and nothing else', () => {
+  const req = readRequest({ ...base, type: 'text', text: 'I finished the eye drops', items: [{ id: 'i1', name: '안약' }, { id: 'i2', name: 'milk' }, { id: 'i3', name: 'cream' }] });
+  const out = normalize(JSON.stringify({ reply: 'r', archive: [
+    { id: 'i1', reason: 'used' }, { id: 'i1', reason: 'wasted' },   // the same item twice: the first one counts
+    { id: 'i2', reason: 'deleted' },                                // not a reason the app knows
+    { id: 'someone-else', reason: 'used' },                         // not an item of this home
+    { id: 'i3', reason: 'wasted' }, null, 'i2',
+  ], update: [{ id: 'i1', quantity: 0 }, { id: 'i2', quantity: 2 }], delete: [{ id: 'i2' }] }), req);
+  assert.deepEqual(out.archive, [{ id: 'i1', reason: 'used' }, { id: 'i3', reason: 'wasted' }]);
+  assert.deepEqual(out.update, [{ id: 'i2', set: { quantity: 2 } }], 'an archived item is not changed as well');
+  assert.equal('delete' in out, false, 'there is no way to ask for a deletion');
+  assert.deepEqual(normalize('plain text', req).archive, []);
+  const p = systemPrompt(req);
+  assert.match(p, /You can never delete anything for good/);
+  assert.match(p, /"reason": "used"\|"wasted"\|"removed"/);
+});
+
+test('bought: only entries that are on this home\'s shopping list can be ticked', () => {
+  const req = readRequest({ ...base, type: 'text', text: 'I bought the eggs', shopping: [{ id: 's1', name: 'eggs', quantity: 6, secret: 'x' }, { id: 's2', name: 'butter' }, 'tea', { name: '' }] });
+  assert.deepEqual(req.shopping, [{ id: 's1', name: 'eggs', quantity: 6 }, { id: 's2', name: 'butter' }, { name: 'tea' }]);
+  const out = normalize(JSON.stringify({ reply: 'r', bought: ['s1', 's1', 'unknown', 7, null] }), req);
+  assert.deepEqual(out.bought, ['s1']);
+  assert.deepEqual(normalize('plain text', req).bought, []);
+  assert.match(systemPrompt(req), /Shopping list \(not bought yet; JSON\): \[\{"id":"s1","name":"eggs","quantity":6\}/);
+});
+
+test('category: an update can move an item to a category by name', () => {
+  const out = normalize(JSON.stringify({ reply: 'r', update: [{ id: 'i1', category: ' Fridge ' }, { id: 'i1', category: 42 }] }), readRequest({ ...base, type: 'text', text: 'x' }));
+  assert.deepEqual(out.update, [{ id: 'i1', set: { category: 'Fridge' } }]);
 });
 
 test('reminders: only ids from "Reminders now", only future local times or null, no duplicates', () => {

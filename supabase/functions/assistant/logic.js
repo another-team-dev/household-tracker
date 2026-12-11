@@ -12,6 +12,7 @@ const UPDATE_FIELDS = ['name', 'quantity', 'unit', 'location', 'notes', 'date_ty
 const MAX_IMAGE_CHARS = 8_000_000; // about 6 MB of pictures once decoded, for all photos of one message together; the app sends far less
 const MAX_IMAGES = 4;               // photos in one message; the app attaches no more than this
 const MAX_TEXT = 2000;
+const ARCHIVE_REASONS = ['used', 'wasted', 'removed']; // the same three reasons the app's own buttons use
 const LANGUAGES = { en: 'English', ko: 'Korean', ru: 'Russian' };
 const TIMEOUT_MS = 45_000; // a photo can take a while; the Edge Function itself stops at about 150 s
 
@@ -37,7 +38,10 @@ export function readRequest(body) {
   const items = (Array.isArray(body.items) ? body.items : []).filter((i) => i && typeof i.id === 'string' && typeof i.name === 'string').slice(0, 80)
     .map((i) => pick(i, ['id', 'name', 'category', 'quantity', 'unit', 'printed_date', 'opened_on', 'after_opening_days']));
   // Open shopping-list entries, so the model does not add the same thing twice.
-  const shopping = (Array.isArray(body.shopping) ? body.shopping : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, 80).map((x) => x.trim().slice(0, 120));
+  // Each entry is { id, name, quantity }, so the model can say which one was bought. A plain name (an older app) is kept without an id.
+  const shopping = (Array.isArray(body.shopping) ? body.shopping : []).map((x) => (typeof x === 'string' ? { name: x } : x))
+    .filter((x) => x && typeof x.name === 'string' && x.name.trim()).slice(0, 80)
+    .map((x) => ({ ...(typeof x.id === 'string' ? { id: x.id } : {}), name: x.name.trim().slice(0, 120), ...(Number.isFinite(Number(x.quantity)) && x.quantity !== null && x.quantity !== undefined ? { quantity: Number(x.quantity) } : {}) }));
   // What the user's Reminders screen shows now: items that are due (pending or snoozed) and purchase reminders.
   const reminders = (Array.isArray(body.reminders) ? body.reminders : [])
     .filter((r) => r && typeof r.id === 'string' && typeof r.name === 'string' && ['item', 'purchase'].includes(r.kind)).slice(0, 60)
@@ -82,8 +86,14 @@ Reply with ONE JSON object and nothing else (no code fence, no explanation):
   "update": [ {             // changes to items that already exist (use their id from the list below)
     "id": string,
     "opened_on"?: "YYYY-MM-DD", "printed_date"?: "YYYY-MM-DD", "quantity"?: number, "running_out"?: boolean,
-    "name"?: string, "after_opening_days"?: number, "location"?: string, "notes"?: string
+    "name"?: string, "after_opening_days"?: number, "location"?: string, "notes"?: string,
+    "category"?: string     // move the item to this category: an existing one when it fits, otherwise a short new name
   } ],
+  "archive": [ {            // items the user no longer has: they move to the archive, from where they can be put back
+    "id": string,           // the item's id from the list below
+    "reason": "used"|"wasted"|"removed"   // used up or finished | thrown away or spoiled | simply not kept any more
+  } ],
+  "bought": [ string ],     // ids of shopping-list entries the user says they have bought: the app ticks them and adds them to the items at home
   "shop": [ {               // entries for the shopping list (things to buy)
     "name": string,
     "quantity": number,     // how many to buy; 1 if not said
@@ -124,6 +134,14 @@ Rules for the shopping list:
 - Do not use "running_out" for shopping requests; "running_out" is only for "we are running low on X".
 - If the thing is already on the shopping list below, do not add it again; say so in "reply".
 
+Rules for finishing, throwing away and removing:
+- "I finished / used up / ate the X", "the X is empty" = "archive" with reason "used". "I threw the X away", "the X went bad" = reason "wasted". "remove the X", "I do not have the X any more" = reason "removed".
+- You can never delete anything for good. If the user asks to delete something, move it to the archive and say in "reply" that it is in the archive, where it can be put back or deleted by hand.
+- If only a part was used ("I used one of the three"), lower "quantity" in "update" instead; use "archive" only when nothing is left.
+- Never put the same item in both "update" and "archive".
+- If more than one item could be meant and you cannot tell which, do not archive anything: ask in "question".
+- "I bought the X" when X is on the shopping list below = put that entry's id in "bought" and do not put X in "add" (the app adds it to the items itself). If X is not on the shopping list, use "add" as usual.
+
 Rules for reminders:
 - "snooze", "remind me later", "not now", "remind me tomorrow" about reminders go in "remind" with the ids from "Reminders now". "all of them" means every reminder that is not snoozed yet.
 - If no time is said, use tomorrow at 09:00. "tonight" = today 21:00, "in an hour" = now + 1 hour. "until" must be later than now.
@@ -131,7 +149,7 @@ Rules for reminders:
 - Snoozing does not change the item itself: do not put it in "update".
 
 Rules for changes:
-- Never say you added, changed or listed something unless it is in "add", "update" or "shop" of this answer.
+- Never say you added, changed, listed, archived or ticked something unless it is in "add", "update", "shop", "archive" or "bought" of this answer.
 - If the user talks about something already in the list (opened it, used some, running low), put it in "update" with that item's id instead of adding it again.
 - If you are asked a question about the items, answer in "reply" and leave "add" and "update" empty.
 - If the photo or text has nothing to record, leave "add" and "update" empty and say so in "reply".
@@ -140,7 +158,7 @@ ${appGuide(lang)}
 
 Existing categories: ${categories.length ? categories.join(', ') : '(none yet)'}
 Items at home (JSON): ${JSON.stringify(items)}
-Shopping list (not bought yet): ${shopping.length ? JSON.stringify(shopping) : '(empty)'}
+Shopping list (not bought yet; JSON): ${shopping.length ? JSON.stringify(shopping) : '(empty)'}
 Reminders now (JSON; status "expired"/"soon" = item date, "purchase" = reminder to buy; snoozed_until = already snoozed): ${reminders.length ? JSON.stringify(reminders) : '(none)'}`;
 }
 
@@ -211,19 +229,27 @@ export function extractJson(text) {
 /** Turns the model's text into { reply, question, add, update, shop, remind }, keeping only valid fields. */
 export function normalize(text, req) {
   const obj = extractJson(text);
-  if (!obj) return { reply: String(text).trim().slice(0, 1000), question: null, corrected_text: null, add: [], update: [], shop: [], remind: [] };
+  if (!obj) return { reply: String(text).trim().slice(0, 1000), question: null, corrected_text: null, add: [], update: [], shop: [], remind: [], archive: [], bought: [] };
   const known = new Set(req.items.map((i) => i.id));
   const add = (Array.isArray(obj.add) ? obj.add : []).map((x) => cleanItem(x, req.today)).filter(Boolean).slice(0, 30);
-  const update = (Array.isArray(obj.update) ? obj.update : []).filter((u) => u && known.has(u.id)).map((u) => {
+  // Moving to the archive: only items of this home, one entry per item, a known reason. Deleting is not among the things the model can ask for.
+  const archive = (Array.isArray(obj.archive) ? obj.archive : []).filter((a) => a && known.has(a.id) && ARCHIVE_REASONS.includes(a.reason))
+    .filter((a, n, all) => all.findIndex((x) => x.id === a.id) === n).map((a) => ({ id: a.id, reason: a.reason }));
+  const gone = new Set(archive.map((a) => a.id));
+  const update = (Array.isArray(obj.update) ? obj.update : []).filter((u) => u && known.has(u.id) && !gone.has(u.id)).map((u) => {
     const set = cleanFields(u, req.today);
+    const category = str(u.category, 60);
+    if (category) set.category = category;
     return Object.keys(set).length ? { id: u.id, set } : null;
   }).filter(Boolean);
+  const listed = new Set(req.shopping.map((x) => x.id).filter(Boolean));
+  const bought = [...new Set((Array.isArray(obj.bought) ? obj.bought : []).filter((id) => typeof id === 'string' && listed.has(id)))];
   const shop = (Array.isArray(obj.shop) ? obj.shop : []).map((x) => cleanShop(x, known)).filter(Boolean).slice(0, 30);
   const due = new Set(req.reminders.map((r) => r.id));
   const remind = (Array.isArray(obj.remind) ? obj.remind : []).filter((r) => r && due.has(r.id) && (r.until === null || (isLocalTime(r.until) && r.until > req.now)))
     .filter((r, n, all) => all.findIndex((x) => x.id === r.id) === n).map((r) => ({ id: r.id, kind: req.reminders.find((x) => x.id === r.id).kind, until: r.until }));
   const corrected = req.source === 'voice' ? str(obj.corrected_text, 2000) || null : null;
-  return { reply: str(obj.reply, 1000) || '', question: str(obj.question, 300) || null, corrected_text: corrected, add, update, shop, remind };
+  return { reply: str(obj.reply, 1000) || '', question: str(obj.question, 300) || null, corrected_text: corrected, add, update, shop, remind, archive, bought };
 }
 
 function cleanItem(x, today) {

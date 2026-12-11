@@ -732,7 +732,7 @@ const chatKey = () => S.user && S.hh ? `ht-chat:${S.user.id}:${S.hh.id}` : null;
 function saveChat() {
   const key = chatKey();
   if (!key) return;
-  const keep = S.chat.filter((m) => m.live).slice(-40).map(({ role, text, heard, voice, items, shop, alerts, error, photo, photoGone }) => ({ role, text, heard, voice, items, shop, alerts, error, photoGone: photoGone || !!photo, live: true }));
+  const keep = S.chat.filter((m) => m.live).slice(-40).map(({ role, text, heard, voice, items, shop, alerts, archived, error, photo, photoGone }) => ({ role, text, heard, voice, items, shop, alerts, archived, error, photoGone: photoGone || !!photo, live: true }));
   try { if (keep.length) localStorage.setItem(key, JSON.stringify(keep)); else localStorage.removeItem(key); } catch { /* storage full or private mode */ }
 }
 function restoreChat() {
@@ -823,6 +823,9 @@ function aiOp(res, household_id, sameSession) {
           const cur = current.get(id);
           if (!cur || !Object.keys(set).length) continue;
           const patch = { ...set };
+          // "category" from the assistant is a name; the item itself stores the category's id.
+          if ('category' in patch) { const c = await catNamed(patch.category, household_id, categories); delete patch.category; if (c) patch.category_id = c.id; if (!sameSession()) return; }
+          if (!Object.keys(patch).length) continue;
           if (patch.printed_date && cur.date_type === 'none' && !patch.date_type) patch.date_type = 'expiration';
           const before = Object.fromEntries(Object.keys(patch).map((key) => [key, cur[key] ?? null]));
           const saved = await api.update('items', id, patch);
@@ -835,6 +838,25 @@ function aiOp(res, household_id, sameSession) {
           const linked = item(x.item_id) || S.items.find((i) => normalizeName(i.name) === normalizeName(x.name));
           const row = await api.insert('shopping_entries', { household_id, name: x.name, quantity: x.quantity ?? 1, unit: x.unit || linked?.unit || '', item_id: linked?.id || null });
           op.applied.push(() => api.removePendingShopping(row.id));
+          op.shopped = true;
+        }
+        // "I finished the milk", "throw the old cream away", "delete the batteries": always the archive, never a real deletion.
+        for (const a of res.archive || []) {
+          if (!sameSession()) return;
+          const cur = current.get(a.id);
+          if (!cur || !['used', 'wasted', 'removed'].includes(a.reason)) continue;
+          await api.update('items', a.id, { archived_at: new Date().toISOString(), archive_reason: a.reason });
+          op.applied.push(() => api.update('items', a.id, { archived_at: null, archive_reason: null }));
+          if (a.reason !== 'removed') log(cur, a.reason === 'used' ? 'consumed' : 'wasted', num(cur.quantity));
+          current.delete(a.id);
+          op.archived = true;
+        }
+        // "I bought the eggs": the entry is ticked exactly as if the user had ticked it, which also puts the eggs into stock.
+        for (const id of res.bought || []) {
+          if (!sameSession()) return;
+          if (!S.shop.some((x) => x.id === id && !x.checked)) continue;
+          await toggleShop(id, true);
+          op.applied.push(() => toggleShop(id, false));
           op.shopped = true;
         }
         for (const r of res.remind || []) {
@@ -884,7 +906,7 @@ async function applyAssistantChanges(op, successText) {
   }
   if (!op.sameSession()) return;
   S.typing = false;
-  const m = say('bot', message, { live: true, error, items: op.shown, shop: !!op.shopped, alerts: !!op.reminded });
+  const m = say('bot', message, { live: true, error, items: op.shown, shop: !!op.shopped, alerts: !!op.reminded, archived: !!op.archived });
   if (op.applied.length) { chatOps[m.id] = op; drawChat(); }
 }
 function aiError(e) {
@@ -907,7 +929,7 @@ async function askAI(payload, shown) {
   S.typing = true; drawChat();
   let res;
   try {
-    res = await api.askAssistant({ ...payload, householdId: home, today: today(), lang: getLang(), categories: S.cats.map((c) => c.name), items: aiItems(), shopping: S.shop.filter((x) => !x.checked).map((x) => x.name), reminders: aiReminders(), now: localTime(new Date()), history });
+    res = await api.askAssistant({ ...payload, householdId: home, today: today(), lang: getLang(), categories: S.cats.map((c) => c.name), items: aiItems(), shopping: S.shop.filter((x) => !x.checked).map((x) => ({ id: x.id, name: x.name, quantity: num(x.quantity) })), reminders: aiReminders(), now: localTime(new Date()), history });
   } catch (e) {
     console.error(e);
     if (sameSession()) { S.typing = false; say('bot', aiError(e), { error: true }); }
@@ -1062,6 +1084,7 @@ function vAssistant() {
     const acts = (m.items || []).filter(item).map((id) => `<a class="link" href="#/item/${id}">${esc(t('viewItem', { name: item(id).name }))}</a>`).join('')
       + (m.shop ? `<a class="link" href="#/shopping">${esc(t('shoppingList'))}</a>` : '')
       + (m.alerts ? `<a class="link" href="#/alerts">${esc(t('reminders'))}</a>` : '')
+      + (m.archived ? `<a class="link" href="#/archive">${esc(t('archive'))}</a>` : '')
       + (op && !m.undone ? `<button class="link" data-act="chatUndo" data-id="${m.id}" ${S.typing ? 'disabled' : ''}>${t('undo')}</button>` : '')
       + (m.redoOf && !m.redone ? `<button class="link" data-act="chatRedo" data-id="${m.id}" ${S.typing ? 'disabled' : ''}>${t('addBack')}</button>` : '');
     const voiceReview = m.voiceDay && !m.answered ? `<div class="row-btns">
