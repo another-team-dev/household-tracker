@@ -28,7 +28,7 @@ All four were found on 2026-12-11 while testing the live site in desktop Chrome 
 ## 3. A package date in the past is saved without a word
 - **Symptom:** typing a year wrong (2025 for 2026) saved the item; it then appeared as expired.
 - **Cause:** the form checks only that the date is a real date. Past dates must stay allowed (people do add things that are already past their date).
-- **Fix:** an amber note under the field, "This date has already passed (N days ago). Check the year." It does not block Save, and is not shown when editing an item whose saved date is unchanged.
+- **Fix:** an amber note under the field, "This date passed N days ago. Is it right?" It does not block Save, and is not shown when editing an item whose saved date is unchanged.
 
 ## 4. Old and new files mixed for up to 10 minutes after a release
 - **Symptom:** right after the Pages build, the app loaded the new `app.js` with the old `i18n.js`; new buttons showed their internal names instead of text.
