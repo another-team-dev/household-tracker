@@ -228,6 +228,12 @@ with sync_playwright() as p:
     ok(pg.locator('.chat-intro >> text=Add by voice').count() == 1 and pg.locator('#assistant-form #chat-in:not([disabled])').count() == 1 and pg.locator('text=Play the photo example').count() == 0, 'assistant with ?ai=local: photo and voice buttons, typing is open, no examples')
     ok('test mode and may make mistakes' in pg.inner_text('.notice.test-mode'), 'the real assistant warns that it is in test mode')
     photo = [{'name': 'milk.png', 'mimeType': 'image/png', 'buffer': base64.b64decode(PNG)}]
+    pg.click('.composer [data-act=aiPhoto]'); pg.wait_for_selector('.sheet >> text=Take a photo')
+    ok(pg.locator('.sheet >> text=Choose from gallery').count() == 1 and pg.get_attribute('#camera-in', 'capture') == 'environment' and pg.get_attribute('#photo-in', 'capture') is None, 'photo button offers the camera and the gallery separately (Chrome on Android opens only the gallery otherwise)')
+    with pg.expect_file_chooser() as chooser: pg.click('.sheet >> text=Take a photo')
+    chooser.value.set_files(photo); pg.wait_for_selector('.composer .pending-photo img')
+    ok(pg.locator('.sheet').count() == 0 and len(calls) == 0, 'a photo from the camera is attached the same way as one from the gallery')
+    pg.click('[data-act=dropPhoto]'); pg.wait_for_selector('.composer .pending-photo', state='detached')
     pg.set_input_files('#photo-in', files=photo); pg.wait_for_selector('.composer .pending-photo img')
     ok(len(calls) == 0 and pg.locator('.bub.me').count() == 0, 'choosing a photo only attaches it; nothing is sent yet')
     pg.click('[data-act=dropPhoto]'); pg.wait_for_selector('.composer .pending-photo', state='detached'); ok(len(calls) == 0, 'an attached photo can be removed before sending')

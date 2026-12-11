@@ -926,7 +926,7 @@ function toggleVoice() {
 }
 function aiComposer() {
   const photo = S.pendingPhoto ? `<div class="pending-photo"><img src="${esc(S.pendingPhoto.thumb)}" alt="${t('photoAttached')}"><span class="muted">${t('photoAttached')}</span><button type="button" class="round" data-act="dropPhoto" aria-label="${t('removePhoto')}">${icon('close')}</button></div>` : '';
-  return `<input type="file" id="photo-in" accept="image/*" hidden><form id="assistant-form" class="composer">${photo}<button type="button" class="round" data-act="aiPhoto" ${S.typing ? 'disabled' : ''} aria-label="${t('addByPhoto')}">${icon('camera')}</button><button type="button" class="round${recognizer ? ' on' : ''}" data-act="aiVoice" aria-pressed="${!!recognizer}" ${S.typing ? 'disabled' : ''} aria-label="${t('addByVoice')}">${icon('mic')}</button><input name="message" id="chat-in" autocomplete="off" maxlength="2000" enterkeyhint="send" value="${esc(S.assistantDraft || '')}" placeholder="${chatHint()}" aria-label="${t('chatPlaceholder')}"><button class="round send" type="submit" ${S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>`;
+  return `<input type="file" id="photo-in" accept="image/*" hidden><input type="file" id="camera-in" accept="image/*" capture="environment" hidden><form id="assistant-form" class="composer">${photo}<button type="button" class="round" data-act="aiPhoto" ${S.typing ? 'disabled' : ''} aria-label="${t('addByPhoto')}">${icon('camera')}</button><button type="button" class="round${recognizer ? ' on' : ''}" data-act="aiVoice" aria-pressed="${!!recognizer}" ${S.typing ? 'disabled' : ''} aria-label="${t('addByVoice')}">${icon('mic')}</button><input name="message" id="chat-in" autocomplete="off" maxlength="2000" enterkeyhint="send" value="${esc(S.assistantDraft || '')}" placeholder="${chatHint()}" aria-label="${t('chatPlaceholder')}"><button class="round send" type="submit" ${S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>`;
 }
 function vAssistant() {
   const bubble = (m) => {
@@ -1269,7 +1269,13 @@ const A = {
     try { await DEMO.voice(m.voiceDay); }
     finally { m.saving = false; m.answered = true; drawChat(); }
   }),
-  aiPhoto: () => { if (!S.typing) $('#photo-in')?.click(); },
+  // Chrome on Android shows only the gallery for a plain image picker, so the camera gets its own input (capture).
+  // Both inputs are clicked right after the tap on a choice, which browsers still count as the user's own action.
+  aiPhoto: async () => {
+    if (S.typing) return;
+    const from = await choose({ title: t('addByPhoto'), options: [{ value: 'camera-in', label: t('takePhoto'), on: true }, { value: 'photo-in', label: t('fromGallery') }] });
+    if (from) $('#' + from)?.click();
+  },
   aiVoice: () => { if (!S.typing) toggleVoice(); },
   dropPhoto: () => { S.pendingPhoto = null; render(); chatBox()?.focus({ preventScroll: true }); },
   chatUndo: (d) => run(async () => {
@@ -1489,7 +1495,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target;
-  if (el.id === 'photo-in' && el.files?.[0]) { const file = el.files[0]; el.value = ''; run(() => attachPhoto(file)); }
+  if ((el.id === 'photo-in' || el.id === 'camera-in') && el.files?.[0]) { const file = el.files[0]; el.value = ''; run(() => attachPhoto(file)); }
   if (el.dataset.shop) run(async () => {
     const id = el.dataset.shop;
     if (pendingShopChanges.has(id)) return;
