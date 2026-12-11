@@ -251,6 +251,9 @@ with sync_playwright() as p:
         elif body['text'] == 'I bought the tea':
             sid = next(x['id'] for x in body['shopping'] if x['name'] == 'Green tea')
             ans = {'reply': 'Ticked Green tea off the list.', 'question': None, 'add': [], 'update': [], 'bought': [sid]}
+        elif body['text'] == 'take the tea off the list':
+            sid = next(x['id'] for x in body['shopping'] if x['name'] == 'Green tea')
+            ans = {'reply': 'Green tea is ticked off; nothing was added at home.', 'question': None, 'add': [], 'update': [], 'crossed': [sid]}
         elif body['text'] == 'put Milk 3 in the pantry':
             mid = next(i['id'] for i in body['items'] if i['name'] == 'Milk 3')
             ans = {'reply': 'Milk 3 is in Pantry now.', 'question': None, 'add': [], 'update': [{'id': mid, 'set': {'category': 'Pantry'}}]}
@@ -393,6 +396,11 @@ with sync_playwright() as p:
     go(pg, '#/assistant', 'text=Ticked Green tea off the list.'); undo_last('Ticked Green tea')
     go(pg, '#/shopping', '#shop-form'); unticked = not pg.locator('.shop-row:has-text("Green tea") input[type=checkbox]').is_checked()
     go(pg, '#/items/all', '.chips'); ok(unticked and pg.locator('#results a.row:has-text("Green tea")').count() == 0, 'assistant: Undo unticks the entry and takes the tea out of stock again')
+    go(pg, '#/assistant', '#chat-in'); pg.fill('#chat-in', 'take the tea off the list'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=nothing was added at home')
+    go(pg, '#/shopping', '#shop-form'); crossed = pg.locator('.shop-row:has-text("Green tea") input[type=checkbox]').is_checked()
+    go(pg, '#/items/all', '.chips'); ok(crossed and pg.locator('#results a.row:has-text("Green tea")').count() == 0, 'assistant: "take the tea off the list" ticks the entry off without deleting it and without putting tea into stock')
+    go(pg, '#/assistant', 'text=nothing was added at home'); undo_last('nothing was added at home')
+    go(pg, '#/shopping', '#shop-form'); ok(not pg.locator('.shop-row:has-text("Green tea") input[type=checkbox]').is_checked(), 'assistant: Undo puts the entry back on the open list')
     go(pg, '#/shopping', '#shop-form'); pg.click('.shop-row:has-text("Green tea") [data-act=delShop]'); pg.wait_for_selector('.shop-row:has-text("Green tea")', state='detached'); pg.click('.toast-x')
     go(pg, '#/assistant', '#chat-in'); pg.fill('#chat-in', 'put Milk 3 in the pantry'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=Milk 3 is in Pantry now.')
     go(pg, '#/items/all', '.chips'); ok('Pantry' in pg.inner_text('#results a.row:has-text("Milk 3")'), 'assistant: an item can be moved to a category by name, and a new category is made when needed')

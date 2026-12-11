@@ -250,6 +250,11 @@ test('bought: only entries that are on this home\'s shopping list can be ticked'
   const out = normalize(JSON.stringify({ reply: 'r', bought: ['s1', 's1', 'unknown', 7, null] }), req);
   assert.deepEqual(out.bought, ['s1']);
   assert.deepEqual(normalize('plain text', req).bought, []);
+  // taken off the list without being bought: same id check, and never both at once
+  const off = normalize(JSON.stringify({ reply: 'r', bought: ['s1'], crossed: ['s1', 's2', 's2', 'unknown', 7] }), req);
+  assert.deepEqual([off.bought, off.crossed], [['s1'], ['s2']]);
+  assert.deepEqual(normalize('plain text', req).crossed, []);
+  assert.match(systemPrompt(req), /"crossed"[\s\S]*You cannot delete an entry/);
   assert.match(systemPrompt(req), /Shopping list \(not bought yet; JSON\): \[\{"id":"s1","name":"eggs","quantity":6\}/);
 });
 
