@@ -24,7 +24,7 @@ related: [app/js/app.js, app/styles.css, app/js/i18n.js, app/js/i18n-ru.js, app/
   - `ICONS.stop`; `recClock()` for the time shown in the bar.
 - `app/styles.css`: `.rec-bar`, `.rec-dot`, `.rec-time`, red `.round.on` with a pulse ring; animations only when the system allows motion; the toast moves up while recording.
 - `app/js/i18n.js`, `app/js/i18n-ru.js`: new `voiceRec`, `voiceStop`; `voiceStart` reworded (EN, KO, RU).
-- `app/sw.js`: cache `v24`.
+- `app/sw.js`: cache `v25`.
 - `tests/e2e.py`: the stand-in recognizers now speak once and stay silent on later starts; five new checks; the count of "Eye drops" in the list is 3 because one more voice message is sent.
 
 ## How it works
