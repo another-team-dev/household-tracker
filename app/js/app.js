@@ -507,7 +507,8 @@ function shopDialog(source, edit = false) {
       ${field('shop-name', t('name'), textCtl('shop-name', source.name, 'maxlength="120" data-v="name"'), { req: true })}
       <div class="grid2">${field('shop-qty', t('howMany'), textCtl('shop-qty', source.quantity, 'inputmode="decimal" data-v="qty"'), { req: true })}
       ${field('shop-unit', t('unit'), textCtl('shop-unit', source.unit, 'maxlength="20"'))}</div>
-      ${source.rebuy || edit ? `<label class="check"><input type="checkbox" name="remind" ${source.purchase_remind_at ? 'checked' : ''}>${source.purchase_remind_at ? esc(t('purchaseReminderAt', { d: fmtDateTime(source.purchase_remind_at) })) : t('buyTomorrow')}</label>` : ''}
+      ${source.rebuy || edit ? `<label class="check"><input type="checkbox" name="remind" ${source.purchase_remind_at ? 'checked' : ''}>${t('purchaseRemind')}</label>
+      <div id="shop-when" ${source.purchase_remind_at ? '' : 'hidden'}>${field('shop-when', t('exactMoment'), `<input id="f-shop-when" name="shop-when" type="datetime-local" value="${localInput(source.purchase_remind_at || tomorrowAtNine().toISOString())}">`)}</div>` : ''}
       <div class="row-btns"><button type="button" class="btn soft" data-ask="cancel">${t('cancel')}</button><button type="submit" class="btn pri">${t(edit ? 'save' : 'add')}</button></div></form></div>`;
     const form = $('#shop-edit');
     const done = (value) => { closeDialog(trigger); resolve(value); };
@@ -519,10 +520,14 @@ function shopDialog(source, edit = false) {
       if (Number(quantity.toFixed(2)) !== quantity) {
         const el = form.elements['shop-qty']; mark(el, t('shopDecimalLimit')); return el.focus();
       }
-      const remind = form.elements.remind;
-      const reminder = remind ? { purchase_remind_at: remind.checked ? source.purchase_remind_at || tomorrowAtNine().toISOString() : null } : {};
+      // The reminder to buy has its own date and time; tomorrow 09:00 is only the starting value.
+      const remind = form.elements.remind, whenBox = form.elements['shop-when'];
+      const when = remind?.checked ? new Date(whenBox.value) : null;
+      if (when && (Number.isNaN(+when) || +when <= Date.now())) { mark(whenBox, t('errFutureTime')); return whenBox.focus(); }
+      const reminder = remind ? { purchase_remind_at: when ? when.toISOString() : null } : {};
       done({ name: form.elements['shop-name'].value.trim(), quantity, unit: form.elements['shop-unit'].value.trim(), ...reminder });
     });
+    form.elements.remind?.addEventListener('change', (e) => { $('#shop-when').hidden = !e.target.checked; });
     form.querySelector('[data-ask]').addEventListener('click', () => done(null));
     dismissable(() => done(null));
     form.elements[edit ? 'shop-name' : 'shop-qty'].focus();

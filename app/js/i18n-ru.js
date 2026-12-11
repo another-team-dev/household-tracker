@@ -439,6 +439,7 @@ export default {
   purchaseReminderAt: 'Напомнить о покупке: {d}',
   purchaseScheduled: 'Напоминание о покупке сохранено.',
   buyTomorrow: 'Напомнить о покупке завтра в 09:00',
+  purchaseRemind: 'Напомнить о покупке', errFutureTime: 'Выберите дату и время, которые ещё не прошли.',
   rebuyTitle: 'Купить «{name}» снова?',
   openShopping: 'Открыть список покупок',
   skip: 'Пропустить',
