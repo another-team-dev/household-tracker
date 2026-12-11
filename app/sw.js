@@ -1,7 +1,7 @@
 // Keeps the app shell available offline. Network first, so a new version is used as soon as it is online;
 // the cache is only the fallback. Data requests (Supabase) are never cached.
 const CACHE_PREFIX = 'ht-shell-';
-const CACHE = CACHE_PREFIX + 'v23';
+const CACHE = CACHE_PREFIX + 'v24';
 const SHELL = ['./', './index.html', './styles.css', './js/app.js', './js/api.js', './js/push.js', './js/i18n.js', './js/i18n-ru.js', './js/config.js', './manifest.webmanifest', './icons/icon.svg', './icons/google-g.png', './assets/seoul-milk-demo.jpg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -27,16 +27,22 @@ self.addEventListener('push', (event) => {
   const route = typeof data.route === 'string' && /^(shopping|item\/[a-f0-9-]{36})$/.test(data.route) ? data.route : 'alerts';
   const app = new URL('./', self.registration.scope);
   app.hash = '/' + route;
+  // "Remind me later" buttons, only on an item's notification and only the two kinds this worker knows.
+  const actions = !route.startsWith('item/') || !Array.isArray(data.actions) ? []
+    : data.actions.filter((a) => a && LATER[a.action] && typeof a.title === 'string' && a.title).slice(0, 2).map((a) => ({ action: a.action, title: a.title.slice(0, 40) }));
   event.waitUntil(self.registration.showNotification(data.title, {
     body: String(data.body || ''),
     icon: new URL('./icons/icon-192.png', self.registration.scope).href,
-    tag: typeof data.tag === 'string' ? data.tag : undefined, data: { url: app.href },
+    tag: typeof data.tag === 'string' ? data.tag : undefined, data: { url: app.href }, actions,
   }));
 });
+// A button on the notification opens the item with "?later=…"; the app, which holds the sign-in, then puts the reminder off.
+const LATER = { later5: '5', tomorrow: 'tomorrow' };
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const app = new URL(event.notification.data?.url || self.registration.scope);
   if (!app.href.startsWith(self.registration.scope)) return;
+  if (LATER[event.action] && /^#\/item\/[a-f0-9-]{36}$/.test(app.hash)) app.hash += '?later=' + LATER[event.action];
   event.waitUntil((async () => {
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const current = clients.find((c) => c.url.startsWith(self.registration.scope) && !new URL(c.url).searchParams.has('mock'));

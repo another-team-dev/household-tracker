@@ -1093,6 +1093,8 @@ function render() {
   $('#offline').textContent = t('offline');
   if (!S.user) { $('#app').innerHTML = vWelcome(); return; }
   if (!S.ready) { $('#app').innerHTML = `<main class="page"><p class="empty">${t('loading')}</p></main>`; return; }
+  // Opened from a button on a phone notification (#/item/<id>?later=5 or =tomorrow): the address is cleaned first, so a reload does not repeat it.
+  if (r.name === 'item' && r.q.has('later')) { const how = r.q.get('later'); history.replaceState(null, '', `#/item/${r.id}`); run(() => laterFromNotification(r.id, how)); }
   const key = location.hash;
   if (key !== lastRoute) {
     // Leaving a list always clears its filter and search, so nothing stays hidden by a forgotten filter.
@@ -1120,6 +1122,15 @@ function render() {
   if (r.name === 'items' && r.q.get('focus') && !S.q) $('#search')?.focus();
   // Redrawing a form (opening More details, picking a category) must not lose the red marks.
   if (r.name === 'edit') document.querySelectorAll('#item-form [data-v]').forEach((el) => { if (el.value) check(el, false); });
+}
+
+// "In 5 minutes" / "Tomorrow 09:00" on a notification: the same as choosing that time under "Remind me later", with the same Undo.
+async function laterFromNotification(id, how) {
+  const i = item(id), when = new Date();
+  if (how === '5') when.setTime(when.getTime() + 5 * 6e4);
+  else if (how === 'tomorrow') { when.setDate(when.getDate() + 1); when.setHours(9, 0, 0, 0); }
+  else return;
+  if (i) await patchItem(i, { snoozed_until: when.toISOString() }, t('snoozeDone', { d: fmtDateTime(when) }));
 }
 
 // ---------- actions ----------

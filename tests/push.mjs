@@ -37,4 +37,24 @@ await dispatch('notificationclick', { notification: { close() {}, data: notices[
 assert.deepEqual(opened, [scope + '#/shopping']);
 await dispatch('push', { data: { json: () => ({ title: 'Test', route: 'https://other.example/' }) } });
 assert.equal(notices[1].data.url, scope + '#/alerts');
-console.log('PASS push provider policy, payload localization and worker deep links');
+assert.equal(notices[0].actions.length, 0, 'a purchase reminder has no buttons');
+
+// An item's notification carries two "remind me later" buttons; a tap on one opens the item with ?later=…
+const itemId = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const expiry = { title: 'Milk', language: 'ru', event_kind: 'expiry', source_key: 'rule:test', target: 'item/' + itemId };
+assert.deepEqual(notificationFor(expiry).actions, [{ action: 'later5', title: 'Через 5 минут' }, { action: 'tomorrow', title: 'Завтра в 09:00' }]);
+assert.deepEqual(notificationFor({ ...expiry, language: 'xx' }).actions.map((a) => a.title), ['In 5 minutes', 'Tomorrow 09:00']);
+assert.equal('actions' in notificationFor(row), false);
+await dispatch('push', { data: { json: () => notificationFor(expiry) } });
+assert.deepEqual(notices[2].actions.map((a) => a.action), ['later5', 'tomorrow']);
+const click = (action, data = notices[2].data) => dispatch('notificationclick', { action, notification: { close() {}, data } });
+await click('later5'); await click('tomorrow'); await click(''); await click('delete-everything');
+assert.deepEqual(opened.slice(1), [scope + '#/item/' + itemId + '?later=5', scope + '#/item/' + itemId + '?later=tomorrow', scope + '#/item/' + itemId, scope + '#/item/' + itemId]);
+await click('later5', notices[0].data);
+assert.equal(opened.at(-1), scope + '#/shopping', 'a button id on another kind of notification changes nothing');
+// Buttons the worker does not know, or on a notification that is not about one item, are dropped.
+await dispatch('push', { data: { json: () => ({ ...notificationFor(expiry), actions: [{ action: 'wipe', title: 'x' }, { action: 'later5', title: 'L'.repeat(90) }, { action: 'tomorrow' }, 'later5'] }) } });
+assert.deepEqual(JSON.parse(JSON.stringify(notices[3].actions)), [{ action: "later5", title: "L".repeat(40) }]);
+await dispatch('push', { data: { json: () => ({ ...notificationFor(expiry), route: 'shopping' }) } });
+assert.equal(notices[4].actions.length, 0);
+console.log('PASS push provider policy, payload localization, worker deep links and remind-later buttons');

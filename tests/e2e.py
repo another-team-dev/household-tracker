@@ -176,6 +176,15 @@ with sync_playwright() as p:
     pg.click('#later-form button[type=submit]'); pg.wait_for_selector('text=COMING BACK LATER'); ok(True, 'own time: snoozes the item')
     # Undo bar does not follow you around
     pg.click('[data-act=wake]'); pg.wait_for_selector('.toast'); go(pg, '#/home', '.assist-card'); go(pg, '#/more', 'text=Language'); ok(pg.locator('.toast').count() == 0, 'the Undo bar disappears after you move on')
+    # a "remind me later" button on a phone notification opens the item with ?later=…
+    add(pg, 'Yogurt', d(0, '%Y.%m.%d')); go(pg, '#/items/all', '.chips'); pg.click('a.row:has-text("Yogurt")'); pg.wait_for_selector('[data-act=snooze]'); yogurt = pg.url.split('#')[1]
+    go(pg, '#' + yogurt + '?later=5', '.toast:has-text("I will remind you again")')
+    ok(pg.url.endswith('#' + yogurt) and 'mock=1' in pg.url and pg.locator('[data-act=wake]').count() == 1 and pg.locator('[data-act=snooze]').count() == 0, 'notification button "In 5 minutes": the reminder is put off, and the address is cleaned so a reload does not repeat it')
+    pg.click('.toast button:has-text("Undo")'); pg.wait_for_selector('[data-act=snooze]'); ok(pg.locator('[data-act=wake]').count() == 0, 'putting off from a notification can be undone')
+    pg.wait_for_selector('.toast:has-text("Undone")'); pg.click('.toast-x')
+    go(pg, '#' + yogurt + '?later=tomorrow', '.toast:has-text("I will remind you again")'); ok('09:00' in pg.inner_text('.toast') and pg.locator('[data-act=wake]').count() == 1, 'notification button "Tomorrow 09:00" puts the reminder off until tomorrow morning'); pg.click('.toast-x')
+    pg.click('[data-act=wake]'); pg.wait_for_selector('[data-act=snooze]'); pg.click('.toast-x')
+    go(pg, '#' + yogurt + '?later=forever', '[data-act=snooze]'); ok(pg.url.endswith('#' + yogurt) and pg.locator('.toast').count() == 0, 'an unknown value in the address changes nothing')
     # guest can sign out and come back with the home ID
     go(pg, '#/more', 'text=Language'); ok(pg.inner_text('[data-testid=home-id]') == 'a1b2c3d4e5f6a7b8c9', 'the home ID is visible in More without signing out'); pg.click('[data-act=signOut]'); pg.wait_for_selector('.sheet')
     ok('a1b2c3d4e5f6a7b8c9' in pg.inner_text('.sheet') and pg.locator('.sheet button:has-text("Copy home ID")').count() == 1, 'guest sign-out shows the home ID with a Copy button')
