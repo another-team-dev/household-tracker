@@ -2,6 +2,8 @@
 // Run:  node --test tests/assistant_logic.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { APP_LABELS, appGuide } from '../supabase/functions/assistant/app_guide.js';
 import { readRequest, systemPrompt, buildMessages, callModel, extractJson, normalize, handle, isDate, isLocalTime } from '../supabase/functions/assistant/logic.js';
 
 const TODAY = '2026-12-03';
@@ -232,4 +234,27 @@ test('on Supabase the reminders come from the database too', async () => {
   const out = await handle(body, env, fake, { items: [], categories: [], reminders: [{ id: 'db1', kind: 'item', name: '안약', status: 'soon' }] });
   assert.deepEqual(out.remind, [{ id: 'db1', kind: 'item', until: '2026-12-08T09:00' }]);
   assert.doesNotMatch(prompt, /theirs/);
+});
+
+test('app guide: every screen and button name is the one the app really shows', () => {
+  // The guide quotes names from the app. If a button is renamed in i18n.js or i18n-ru.js, this fails until app_guide.js follows.
+  const enKo = readFileSync(new URL('../app/js/i18n.js', import.meta.url), 'utf8');
+  const ru = readFileSync(new URL('../app/js/i18n-ru.js', import.meta.url), 'utf8');
+  const quoted = (text) => `'${text.replaceAll("'", "\\'")}'`;
+  for (const [key, [en, ko, russian]] of Object.entries(APP_LABELS)) {
+    assert.ok(enKo.includes(`${key}: [${quoted(en)}, ${quoted(ko)}]`), `i18n.js no longer has ${key}: ${en} / ${ko}`);
+    assert.ok(ru.includes(`${key}: ${quoted(russian)}`), `i18n-ru.js no longer has ${key}: ${russian}`);
+  }
+});
+
+test('app guide: names follow the language of the screen, and the guide is part of the prompt', () => {
+  assert.match(appGuide('en'), /"Settings" → "Home and family" → "Home ID" → "Copy"/);
+  assert.match(appGuide('ko'), /"설정" → "집과 가족" → "집 ID" → "복사"/);
+  assert.match(appGuide('ru'), /"Настройки" → "Уведомления на устройстве"/);
+  assert.equal(appGuide('xx'), appGuide('en'));
+  assert.doesNotMatch(appGuide('en'), /undefined/);
+  const prompt = systemPrompt({ today: TODAY, lang: 'ko', categories: [], items: [] });
+  assert.match(prompt, /How the app works/);
+  assert.match(prompt, /never invent a screen, a button or a setting/);
+  assert.ok(prompt.indexOf('How the app works') < prompt.indexOf('Existing categories'), 'the guide comes before the user data');
 });

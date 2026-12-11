@@ -5,6 +5,8 @@
 // OpenAI-compatible chat model for one JSON object, then check every field before the app saves
 // anything. A field that does not pass the checks is dropped, never guessed.
 
+import { appGuide } from './app_guide.js';
+
 export const DATE_TYPES = ['expiration', 'sellBy', 'bestBefore', 'replaceBy', 'none'];
 const UPDATE_FIELDS = ['name', 'quantity', 'unit', 'location', 'notes', 'date_type', 'printed_date', 'manufactured_on', 'opened_on', 'after_opening_days', 'interval_days', 'running_out'];
 const MAX_IMAGE_CHARS = 8_000_000; // about 6 MB of picture once decoded; the app sends far less
@@ -126,6 +128,8 @@ Rules for changes:
 - If the user talks about something already in the list (opened it, used some, running low), put it in "update" with that item's id instead of adding it again.
 - If you are asked a question about the items, answer in "reply" and leave "add" and "update" empty.
 - If the photo or text has nothing to record, leave "add" and "update" empty and say so in "reply".
+
+${appGuide(lang)}
 
 Existing categories: ${categories.length ? categories.join(', ') : '(none yet)'}
 Items at home (JSON): ${JSON.stringify(items)}
