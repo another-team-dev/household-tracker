@@ -9,7 +9,8 @@ import { appGuide } from './app_guide.js';
 
 export const DATE_TYPES = ['expiration', 'sellBy', 'bestBefore', 'replaceBy', 'none'];
 const UPDATE_FIELDS = ['name', 'quantity', 'unit', 'location', 'notes', 'date_type', 'printed_date', 'manufactured_on', 'opened_on', 'after_opening_days', 'interval_days', 'running_out'];
-const MAX_IMAGE_CHARS = 8_000_000; // about 6 MB of picture once decoded; the app sends far less
+const MAX_IMAGE_CHARS = 8_000_000; // about 6 MB of pictures once decoded, for all photos of one message together; the app sends far less
+const MAX_IMAGES = 4;               // photos in one message; the app attaches no more than this
 const MAX_TEXT = 2000;
 const LANGUAGES = { en: 'English', ko: 'Korean', ru: 'Russian' };
 const TIMEOUT_MS = 45_000; // a photo can take a while; the Edge Function itself stops at about 150 s
@@ -22,11 +23,13 @@ export function readRequest(body) {
   const type = body.type;
   if (type !== 'image' && type !== 'text') return { error: 'type must be "image" or "text"' };
   const text = typeof body.text === 'string' ? body.text.trim().slice(0, MAX_TEXT) : '';
-  const image = typeof body.image === 'string' ? body.image : '';
+  // One photo comes as "image"; several come as "images" (the app then also repeats the first one in "image").
+  const images = Array.isArray(body.images) && body.images.length ? body.images : [body.image];
   if (type === 'text' && !text) return { error: 'text is empty' };
   if (type === 'image') {
-    if (!/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(image)) return { error: 'image must be a base64 data URL (jpeg, png, webp or gif)' };
-    if (image.length > MAX_IMAGE_CHARS) return { error: 'image is too large' };
+    if (images.length > MAX_IMAGES) return { error: `at most ${MAX_IMAGES} images in one message` };
+    if (!images.every((image) => typeof image === 'string' && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(image))) return { error: 'image must be a base64 data URL (jpeg, png, webp or gif)' };
+    if (images.reduce((sum, image) => sum + image.length, 0) > MAX_IMAGE_CHARS) return { error: 'image is too large' };
   }
   const today = isDate(body.today) ? body.today : new Date().toISOString().slice(0, 10);
   const lang = ['en', 'ko', 'ru'].includes(body.lang) ? body.lang : 'en';
@@ -46,7 +49,7 @@ export function readRequest(body) {
   // Spoken input: speech recognition often mishears words (유통기한 → 홍기현), so the model is told and gets the other guesses.
   const source = body.source === 'voice' ? 'voice' : 'typed';
   const alternatives = source === 'voice' ? (Array.isArray(body.alternatives) ? body.alternatives : []).filter((a) => typeof a === 'string' && a.trim()).slice(0, 5).map((a) => a.trim().slice(0, 300)) : [];
-  return { type, text, image, today, now, lang, categories, items, shopping, reminders, history, source, alternatives };
+  return { type, text, images: type === 'image' ? images : [], today, now, lang, categories, items, shopping, reminders, history, source, alternatives };
 }
 
 // ---------- what we send to the model ----------
@@ -108,6 +111,10 @@ Rules for speech input (the message starts with [speech recognition]):
 - The other recognition guesses, if given, can help. Do not change what the user clearly meant (names of products, numbers, dates).
 - Put the fixed sentence in "corrected_text" (the same sentence if nothing was wrong), and act on the fixed sentence.
 
+Rules for several photos in one message:
+- The photos can show different items, or the same item more than once (for example the front of a package and the date printed on its back, or a product and its receipt). Save each different item once, and combine what the photos say about the same item.
+- If you cannot tell whether two photos show the same item, save one item and ask in "question".
+
 Rules for names:
 - Keep item names in the language and spelling the user used ("гранатовый сок" stays "гранатовый сок", "우유" stays "우유"). Never translate a name. For a photo, use the name as printed on the package.
 - If the user asks to rename something you just saved, put the new "name" in "update" with that item's id.
@@ -143,8 +150,10 @@ export function buildMessages(req) {
   const alts = req.alternatives.length ? `\n(other guesses: ${req.alternatives.join(' | ')})` : '';
   const said = req.text && req.source === 'voice' ? `[speech recognition] ${req.text}${alts}` : req.text;
   if (req.type === 'image') {
-    const ask = said || ({ ko: '이 사진 속 물품을 기록해 줘.', ru: 'Запиши товар с этой фотографии.' }[req.lang] ?? 'Please record the item in this photo.');
-    messages.push({ role: 'user', content: [{ type: 'text', text: ask }, { type: 'image_url', image_url: { url: req.image } }] });
+    const many = req.images.length > 1;
+    const ask = said || (many ? ({ ko: '이 사진들 속 물품을 기록해 줘.', ru: 'Запиши товары с этих фотографий.' }[req.lang] ?? 'Please record the items in these photos.')
+      : ({ ko: '이 사진 속 물품을 기록해 줘.', ru: 'Запиши товар с этой фотографии.' }[req.lang] ?? 'Please record the item in this photo.'));
+    messages.push({ role: 'user', content: [{ type: 'text', text: ask }, ...req.images.map((url) => ({ type: 'image_url', image_url: { url } }))] });
   } else {
     messages.push({ role: 'user', content: said });
   }
