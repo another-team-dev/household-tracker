@@ -307,7 +307,7 @@ async function archiveItem(i, message, reason, kind, amount) {
 const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 const ICONS = {
   back: 'm14 5-7 7 7 7', alert: 'M12 4 3 20h18L12 4ZM12 10v4.5M12 17.5v.01', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', close: 'M6 6l12 12M6 18 18 6', search: 'M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
-  settings: 'M9.6 3h4.8l.5 2.3 1.4.8 2.3-.7 2.4 4.2-1.8 1.6v1.6l1.8 1.6-2.4 4.2-2.3-.7-1.4.8-.5 2.3H9.6l-.5-2.3-1.4-.8-2.3.7L3 14.4l1.8-1.6v-1.6L3 9.6l2.4-4.2 2.3.7 1.4-.8L9.6 3ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4', spark: 'm12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z', camera: 'M4 6h4l2-3h4l2 3h4v14H4ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z', mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3', send: 'm5 12 7-7 7 7M12 5v15',
+  settings: 'M9.6 3h4.8l.5 2.3 1.4.8 2.3-.7 2.4 4.2-1.8 1.6v1.6l1.8 1.6-2.4 4.2-2.3-.7-1.4.8-.5 2.3H9.6l-.5-2.3-1.4-.8-2.3.7L3 14.4l1.8-1.6v-1.6L3 9.6l2.4-4.2 2.3.7 1.4-.8L9.6 3ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4', spark: 'm12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z', camera: 'M4 6h4l2-3h4l2 3h4v14H4ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z', mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3', stop: 'M7.5 7.5h9v9h-9Z', send: 'm5 12 7-7 7 7M12 5v15',
   boxes: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   box: 'M4 7l8-4 8 4-8 4-8-4Zm0 0v10l8 4 8-4V7M12 11v10M8 5l8 4',
   check: 'm5 12 4 4L19 6', pencil: 'm4 16-1 5 5-1L20 8l-4-4ZM14 6l4 4', basket: 'M3 9h18l-2 11H5ZM8 9l4-6 4 6M9 13v3m6-3v3',
@@ -952,32 +952,59 @@ async function sendChat(text, voice = {}) {
 // Voice: the browser turns speech into text (Web Speech API); that text goes the same way as typed text.
 const chatHint = () => t(recognizer ? 'listening' : S.pendingPhoto ? 'photoPlaceholder' : 'chatPlaceholder');
 function showListening() {
-  document.querySelectorAll('[data-act=aiVoice]').forEach((b) => { b.classList.toggle('on', !!recognizer); b.setAttribute('aria-pressed', String(!!recognizer)); });
+  const on = !!recognizer, form = $('#assistant-form');
+  document.querySelectorAll('[data-act=aiVoice]').forEach((b) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  // While recording, the composer's microphone becomes a red Stop button, and a bar with a pulsing dot and a running clock sits above the text box.
+  // Both are put into the drawn screen here (and again after every redraw, see render), so the composer markup stays as it is.
+  const mic = form?.querySelector('[data-act=aiVoice]');
+  if (mic) { mic.innerHTML = icon(on ? 'stop' : 'mic'); mic.setAttribute('aria-label', t(on ? 'voiceStop' : 'addByVoice')); }
+  const bar = form?.querySelector('.rec-bar');
+  if (on && form && !bar) form.insertAdjacentHTML('afterbegin', `<div class="rec-bar" role="status"><span class="rec-dot" aria-hidden="true"></span><span class="rec-label">${t('voiceRec')}</span><span class="rec-time">${recClock()}</span></div>`);
+  if (!on) bar?.remove();
+  document.querySelector('main.chat')?.classList.toggle('with-rec', on);
   const box = chatBox(); if (box) box.placeholder = chatHint();
 }
 // Speech language: the screen language, or Korean when the browser is Korean, so Korean speech is understood on an English screen too.
 const VOICE_LANGS = { ko: ['ko-KR', '한국어'], ru: ['ru-RU', 'Русский'], en: ['en-US', 'English'] };
 const voiceLang = () => VOICE_LANGS[getLang() === 'en' && /^ko/i.test(navigator.language || '') ? 'ko' : getLang()] || VOICE_LANGS.en;
+// Voice input listens through pauses. Browsers end recognition at the first pause (always on Android, where
+// "continuous" is not kept), so listening is started again until VOICE_PAUSE_MS pass with no new words,
+// the user taps the button, or VOICE_MAX_MS are over. Only then is the whole sentence sent.
+const VOICE_PAUSE_MS = 4000, VOICE_MAX_MS = 60000;
+let recStarted = 0;
+const recClock = () => { const seconds = Math.floor((Date.now() - recStarted) / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; };
 function toggleVoice() {
-  if (recognizer) { recognizer.stop(); return; }
+  if (recognizer) { recognizer.finish(); return; }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toast(t('voiceUnsupported')); return; }
-  const rec = new SR(), [code, label] = voiceLang();
-  let heard = '', interim = '', complained = false;
+  const rec = new SR(), [code, label] = voiceLang(), started = recStarted = Date.now();
+  let kept = '', finals = [], interim = '', complained = false, finishing = false, fatal = false, quiet = null;
   const alts = [];
   const complain = (key, vars) => { complained = true; toast(t(key, vars)); };
-  rec.lang = code; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 3;
-  rec.onstart = () => toast(t('voiceStart', { l: label }));
+  // Some Android browsers repeat everything said so far in each new result; a result that the next one starts with is dropped.
+  const segment = () => finals.filter((x, n) => x && !(finals[n + 1] || '').trim().toLowerCase().startsWith(x.trim().toLowerCase())).join(' ');
+  const said = () => [kept, segment(), interim].join(' ').replace(/\s+/g, ' ').trim();
+  const finish = () => { if (finishing) return; finishing = true; clearTimeout(quiet); try { rec.stop(); } catch { rec.onend(); } };
+  const tick = setInterval(() => {
+    const clock = document.querySelector('.composer .rec-time');
+    if (clock) clock.textContent = recClock();
+    if (Date.now() - started >= VOICE_MAX_MS) finish();
+  }, 1000);
+  rec.lang = code; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 3;
+  rec.onstart = () => { if (!kept) toast(t('voiceStart', { l: label })); };
   rec.onresult = (e) => {
     interim = '';
     for (let n = e.resultIndex; n < e.results.length; n++) {
       const r = e.results[n];
-      if (r.isFinal) { heard += r[0].transcript; for (let k = 1; k < r.length; k++) if (r[k]?.transcript) alts.push(r[k].transcript.trim()); } else interim += r[0].transcript;
+      if (r.isFinal) { finals[n] = r[0].transcript; for (let k = 1; k < r.length; k++) if (r[k]?.transcript) alts.push(r[k].transcript.trim()); } else interim += r[0].transcript;
     }
-    const box = chatBox(); if (box) box.value = (heard + interim).trim(); // what was heard so far shows in the text box
+    const box = chatBox(); if (box) box.value = said(); // what was heard so far shows in the text box
+    clearTimeout(quiet); quiet = setTimeout(finish, VOICE_PAUSE_MS); // the pause is counted from the last word heard
   };
   rec.onerror = (e) => {
     console.info('[voice] error:', e.error);
+    if (e.error === 'no-speech' && said()) return; // silence after some words: the pause timer decides when to send
+    fatal = true;
     if (/not-allowed|service-not-allowed/.test(e.error)) complain('voiceDenied');
     else if (e.error === 'no-speech') complain('voiceNothing');
     else if (e.error === 'audio-capture') complain('voiceNoMic');
@@ -985,16 +1012,22 @@ function toggleVoice() {
     else if (e.error !== 'aborted') complain('voiceFailedWhy', { e: e.error });
   };
   rec.onend = () => {
+    // The browser stopped at a pause, but the user may only be thinking: keep the words and go on listening.
+    if (!finishing && !fatal && said() && Date.now() - started < VOICE_MAX_MS) {
+      kept = said(); finals = []; interim = ''; // words that were never marked final are kept too
+      try { rec.start(); return; } catch (err) { console.info('[voice] restart failed:', err); }
+    }
+    clearTimeout(quiet); clearInterval(tick);
     recognizer = null; showListening();
-    const text = (heard || interim).trim(); // stopping early can leave words that were never marked final
+    const text = said();
     console.info('[voice] heard:', JSON.stringify(text));
     if (!text) { if (!complained) complain('voiceNothing'); return; }
     closeToast();
     const box = chatBox(); if (box) box.value = '';
     run(() => sendChat(text, { source: 'voice', alternatives: alts }));
   };
-  recognizer = rec;
-  try { rec.start(); } catch (err) { recognizer = null; console.info('[voice] start failed:', err); toast(t('voiceFailed')); }
+  recognizer = { finish };
+  try { rec.start(); } catch (err) { recognizer = null; clearInterval(tick); console.info('[voice] start failed:', err); toast(t('voiceFailed')); }
   showListening();
 }
 function aiComposer() {
@@ -1191,6 +1224,7 @@ function render() {
     if ($('#toast').innerHTML && key !== S.toastRoute && ++S.toastMoves > 1) closeToast();
   }
   $('#app').innerHTML = (VIEWS[r.name] || vHome)(r);
+  if (recognizer) showListening(); // a redraw while recording keeps the recording bar and the Stop button
   if (r.name === 'items' && r.q.get('focus') && !S.q) $('#search')?.focus();
   // Redrawing a form (opening More details, picking a category) must not lose the red marks.
   if (r.name === 'edit') document.querySelectorAll('#item-form [data-v]').forEach((el) => { if (el.value) check(el, false); });
