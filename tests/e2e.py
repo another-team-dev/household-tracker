@@ -229,8 +229,9 @@ with sync_playwright() as p:
     ok('test mode and may make mistakes' in pg.inner_text('.notice.test-mode'), 'the real assistant warns that it is in test mode')
     photo = [{'name': 'milk.png', 'mimeType': 'image/png', 'buffer': base64.b64decode(PNG)}]
     pg.click('.composer [data-act=aiPhoto]'); pg.wait_for_selector('.sheet >> text=Take a photo')
-    ok(pg.locator('.sheet >> text=Choose from gallery').count() == 1 and pg.get_attribute('#camera-in', 'capture') == 'environment' and pg.get_attribute('#photo-in', 'capture') is None, 'photo button offers the camera and the gallery separately (Chrome on Android opens only the gallery otherwise)')
+    ok(pg.locator('.sheet >> text=Choose from gallery').count() == 1, 'photo button offers the camera and the gallery separately (Chrome on Android opens only the gallery otherwise)')
     with pg.expect_file_chooser() as chooser: pg.click('.sheet >> text=Take a photo')
+    ok(pg.get_attribute('#camera-in', 'capture') == 'environment' and pg.get_attribute('#photo-in', 'capture') is None, 'only the camera choice asks the phone for its camera')
     chooser.value.set_files(photo); pg.wait_for_selector('.composer .pending-photo img')
     ok(pg.locator('.sheet').count() == 0 and len(calls) == 0, 'a photo from the camera is attached the same way as one from the gallery')
     pg.click('[data-act=dropPhoto]'); pg.wait_for_selector('.composer .pending-photo', state='detached')

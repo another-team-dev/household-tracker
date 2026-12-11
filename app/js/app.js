@@ -926,7 +926,7 @@ function toggleVoice() {
 }
 function aiComposer() {
   const photo = S.pendingPhoto ? `<div class="pending-photo"><img src="${esc(S.pendingPhoto.thumb)}" alt="${t('photoAttached')}"><span class="muted">${t('photoAttached')}</span><button type="button" class="round" data-act="dropPhoto" aria-label="${t('removePhoto')}">${icon('close')}</button></div>` : '';
-  return `<input type="file" id="photo-in" accept="image/*" hidden><input type="file" id="camera-in" accept="image/*" capture="environment" hidden><form id="assistant-form" class="composer">${photo}<button type="button" class="round" data-act="aiPhoto" ${S.typing ? 'disabled' : ''} aria-label="${t('addByPhoto')}">${icon('camera')}</button><button type="button" class="round${recognizer ? ' on' : ''}" data-act="aiVoice" aria-pressed="${!!recognizer}" ${S.typing ? 'disabled' : ''} aria-label="${t('addByVoice')}">${icon('mic')}</button><input name="message" id="chat-in" autocomplete="off" maxlength="2000" enterkeyhint="send" value="${esc(S.assistantDraft || '')}" placeholder="${chatHint()}" aria-label="${t('chatPlaceholder')}"><button class="round send" type="submit" ${S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>`;
+  return `<input type="file" id="photo-in" accept="image/*" hidden><form id="assistant-form" class="composer">${photo}<button type="button" class="round" data-act="aiPhoto" ${S.typing ? 'disabled' : ''} aria-label="${t('addByPhoto')}">${icon('camera')}</button><button type="button" class="round${recognizer ? ' on' : ''}" data-act="aiVoice" aria-pressed="${!!recognizer}" ${S.typing ? 'disabled' : ''} aria-label="${t('addByVoice')}">${icon('mic')}</button><input name="message" id="chat-in" autocomplete="off" maxlength="2000" enterkeyhint="send" value="${esc(S.assistantDraft || '')}" placeholder="${chatHint()}" aria-label="${t('chatPlaceholder')}"><button class="round send" type="submit" ${S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>`;
 }
 function vAssistant() {
   const bubble = (m) => {
@@ -1274,7 +1274,8 @@ const A = {
   aiPhoto: async () => {
     if (S.typing) return;
     const from = await choose({ title: t('addByPhoto'), options: [{ value: 'camera-in', label: t('takePhoto'), on: true }, { value: 'photo-in', label: t('fromGallery') }] });
-    if (from) $('#' + from)?.click();
+    if (from === 'photo-in') $('#photo-in')?.click();
+    if (from === 'camera-in') cameraInput().click();
   },
   aiVoice: () => { if (!S.typing) toggleVoice(); },
   dropPhoto: () => { S.pendingPhoto = null; render(); chatBox()?.focus({ preventScroll: true }); },
@@ -1468,6 +1469,17 @@ async function saveItem() {
   });
 }
 
+// The camera has its own file input, made the first time it is needed. It lives outside the screen markup,
+// so re-rendering never removes it, and a photo taken with it is attached like one from the gallery.
+function cameraInput() {
+  let el = $('#camera-in');
+  if (el) return el;
+  el = document.createElement('input'); el.type = 'file'; el.id = 'camera-in'; el.accept = 'image/*'; el.hidden = true; el.setAttribute('capture', 'environment');
+  el.addEventListener('change', () => { const file = el.files?.[0]; el.value = ''; if (file) run(() => attachPhoto(file)); });
+  document.body.append(el);
+  return el;
+}
+
 // ---------- events ----------
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
@@ -1495,7 +1507,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target;
-  if ((el.id === 'photo-in' || el.id === 'camera-in') && el.files?.[0]) { const file = el.files[0]; el.value = ''; run(() => attachPhoto(file)); }
+  if (el.id === 'photo-in' && el.files?.[0]) { const file = el.files[0]; el.value = ''; run(() => attachPhoto(file)); }
   if (el.dataset.shop) run(async () => {
     const id = el.dataset.shop;
     if (pendingShopChanges.has(id)) return;

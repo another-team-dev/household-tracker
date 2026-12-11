@@ -18,12 +18,12 @@ Tapping the camera button in the assistant (the round button in the composer, or
 
 ## Files touched
 - `app/js/app.js`
-  - `aiComposer()`: a second hidden input, `#camera-in`, with `accept="image/*" capture="environment"`. `#photo-in` (gallery) is unchanged.
+  - `cameraInput()`: a second hidden input, `#camera-in`, with `accept="image/*" capture="environment"`, created the first time it is needed and kept in `<body>`. `#photo-in` (gallery) and the composer markup are unchanged, so this does not collide with other work on the composer.
   - action `aiPhoto`: shows `choose()` and clicks the chosen input right after the tap, so the browser still treats it as the user's own action.
-  - `change` listener: `#camera-in` is handled the same way as `#photo-in` (`attachPhoto`).
+  - `#camera-in` has its own `change` listener that calls `attachPhoto`, the same function the gallery input uses.
 - `app/js/i18n.js`, `app/js/i18n-ru.js`: `takePhoto`, `fromGallery` (English, Korean, Russian).
 - `app/sw.js`: cache `v24`.
-- `tests/e2e.py`: two checks.
+- `tests/e2e.py`: three checks.
 
 ## How it works
 - On a phone, `capture="environment"` asks for the back camera. On a computer the attribute is ignored and both choices open the file dialog.

@@ -26,5 +26,5 @@ related: [app/js/app.js, docs/implementation/2026-12-11_api-ai_camera-and-galler
 A second input with `capture="environment"` opens the camera directly. The photo button first asks "Take a photo" or "Choose from gallery". See the implementation note.
 
 ## How it was verified
-- `tests/e2e.py`: two new checks (the two choices exist; a photo taken through the camera input is attached like a gallery photo). 112 of 112 checks pass on this branch.
+- `tests/e2e.py`: three new checks (the two choices exist; only the camera choice carries `capture`; a photo from the camera input is attached like a gallery photo). 113 of 113 checks pass on this branch.
 - **Not verified on a real Android phone with Chrome.** This is the first item of the test checklist.

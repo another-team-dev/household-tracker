@@ -13,7 +13,7 @@ related: [docs/implementation/2026-12-11_api-ai_camera-and-gallery-choice.md]
 
 **한국어 요약:** 실제 휴대폰에서 사람이 확인해야 할 항목이다. 아직 기기에서 실행해 본 것은 없다.
 
-Automated: `tests/e2e.py` 112/112 on this branch (desktop Chromium only). Nothing below has been run on a device.
+Automated: `tests/e2e.py` 113/113 on this branch (desktop Chromium only). Nothing below has been run on a device.
 
 ## Android, Chrome
 - [ ] Assistant → camera button → the sheet shows "Take a photo" and "Choose from gallery".
