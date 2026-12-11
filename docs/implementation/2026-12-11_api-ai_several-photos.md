@@ -19,7 +19,7 @@ related: [app/js/app.js, app/styles.css, app/js/i18n.js, app/js/i18n-ru.js, app/
 - `aiComposer()`: one thumbnail per photo, each with its own remove button (`dropPhoto` with the photo's position), and "N photos attached".
 - `sendChat()`: sends `images` (all photos) and `image` (the first). The chat bubble shows every photo that was sent.
 - The gallery input gets `multiple` at the moment the picker opens (a `click` listener in the capture phase), so the composer markup itself did not have to change.
-- `app/styles.css`: `.thumb`, `.thumb-x`, `.chat-photos`. `app/js/i18n*.js`: `photosAttached`, `photoN`, `removePhotoN`, `photoLimit`, `photosUser` (EN, KO, RU). `app/sw.js`: cache `v24`.
+- `app/styles.css`: `.thumb`, `.thumb-x`, `.chat-photos`. `app/js/i18n*.js`: `photosAttached`, `photoN`, `removePhotoN`, `photoLimit`, `photosUser` (EN, KO, RU). `app/sw.js`: cache `v25`.
 
 ## Function
 - `readRequest()`: `images` (1–4 data URLs, each checked like `image` was; total size limit), falling back to `image`. The cleaned request has `images` only.
