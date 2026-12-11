@@ -371,7 +371,7 @@ function vWelcome() {
 
 const ONBOARDING = [
   ['tourHomeTitle', 'tourHomeBody', 'myHome', 'home'],
-  ['tourAddTitle', 'tourAddBody', 'newItem', 'plus'],
+  ['tourAddTitle', 'tourAddBody', 'assistant', 'spark'],
   ['tourShopTitle', 'tourShopBody', 'shoppingList', 'basket'],
   ['tourAlertsTitle', 'tourAlertsBody', 'reminders', 'bell'],
 ];
@@ -386,9 +386,15 @@ function onboardingPreview(step) {
       return tile('boxes', t('viewAllInventory'), t('totalItems', { n: 4 }), true)
         + tile('box', milk, t('daysLeft', { n: 2 }));
     case 1:
-      return `<div class="tour-preview-field"><span>${t('name')}</span><strong>${esc(milk)}</strong></div>
-        <div class="tour-preview-row highlight">${icon('spark')}<span class="grow">${t('addWithAssistant')}</span>${icon('chev')}</div>
-        <div class="tour-preview-tools">${icon('camera')}${icon('mic')}<span>${t('tourAddInputs')}</span></div>`;
+      return `<div class="tour-preview-chat">
+        <p class="tour-chat-user">${t('tourAddExample')}</p>
+        <p class="tour-chat-reply">${icon('check')}<span>${t('tourAddReply')}</span></p>
+      </div>
+      <div class="tour-preview-modes">
+        <span>${icon('pencil')}${t('tourChatMode')}</span>
+        <span>${icon('camera')}${t('tourPhotoMode')}</span>
+        <span>${icon('mic')}${t('tourVoiceMode')}</span>
+      </div>`;
     case 2:
       return `<div class="tour-preview-field"><span>${t('addToBuy')}</span><strong>${icon('plus')}</strong></div>`
         + tile('check', milk, '×2', true);
