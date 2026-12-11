@@ -1360,7 +1360,14 @@ const A = {
     try { await DEMO.voice(m.voiceDay); }
     finally { m.saving = false; m.answered = true; drawChat(); }
   }),
-  aiPhoto: () => { if (!S.typing) $('#photo-in')?.click(); },
+  // Chrome on Android shows only the gallery for a plain image picker, so the camera gets its own input (capture).
+  // Both inputs are clicked right after the tap on a choice, which browsers still count as the user's own action.
+  aiPhoto: async () => {
+    if (S.typing) return;
+    const from = await choose({ title: t('addByPhoto'), options: [{ value: 'camera-in', label: t('takePhoto'), on: true }, { value: 'photo-in', label: t('fromGallery') }] });
+    if (from === 'photo-in') $('#photo-in')?.click();
+    if (from === 'camera-in') cameraInput().click();
+  },
   aiVoice: () => { if (!S.typing) toggleVoice(); },
   dropPhoto: () => { S.pendingPhoto = null; render(); chatBox()?.focus({ preventScroll: true }); },
   chatUndo: (d) => run(async () => {
@@ -1551,6 +1558,17 @@ async function saveItem() {
     await load('items'); S.draft = null; S.q = ''; back();
     toast(t('addedDone', { name }), async () => { await api.remove('items', made.id); await load('items'); render(); toast(t('undone')); });
   });
+}
+
+// The camera has its own file input, made the first time it is needed. It lives outside the screen markup,
+// so re-rendering never removes it, and a photo taken with it is attached like one from the gallery.
+function cameraInput() {
+  let el = $('#camera-in');
+  if (el) return el;
+  el = document.createElement('input'); el.type = 'file'; el.id = 'camera-in'; el.accept = 'image/*'; el.hidden = true; el.setAttribute('capture', 'environment');
+  el.addEventListener('change', () => { const file = el.files?.[0]; el.value = ''; if (file) run(() => attachPhoto(file)); });
+  document.body.append(el);
+  return el;
 }
 
 // ---------- events ----------
