@@ -31,7 +31,7 @@ The line "Check expiry and shopping reminders here. Phone notifications are mana
 - `app/js/app.js`: new `pushNotice()`; used in `vReminders()` (Change reminders, Default reminders) and `vAlerts()` (Reminders tab). **Turn on** calls the existing `togglePush` action, so subscribing works exactly as in Settings.
 - `app/styles.css`: `.notice.push-note`.
 - `app/js/i18n.js`, `app/js/i18n-ru.js`: `pushIsOff`, `pushTurnOn`, `pushIsOn` (EN, KO, RU). `inAppNotice` is no longer used; it is left in place so translations are not lost if the team wants it back.
-- `app/sw.js`: cache `v24`. `tests/e2e.py`: two checks.
+- `app/sw.js`: cache `v25`. `tests/e2e.py`: two checks.
 
 ## How to test
 `python3 tests/e2e.py` covers the local-preview state. The other four states depend on the real browser permission and are in the checklist.
