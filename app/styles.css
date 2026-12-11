@@ -405,11 +405,14 @@ html[lang="ko"] .join-copy { word-break: keep-all; overflow-wrap: anywhere; }
 .composer { bottom: var(--nav-height); min-height: var(--composer-height); padding-block: 9px; display: flex; align-items: center; gap: 7px; }
 #app:has(.chat) ~ #toast { bottom: calc(var(--nav-height) + var(--composer-height) + 12px); }
 .composer .round { color: var(--acc-t); }
-.composer input { min-height: 44px; font-size: 15px; }
+.composer input, .composer textarea { min-height: 44px; font-size: 15px; }
+/* the assistant's text box grows with the text (the height is set in fitComposer) */
+.composer textarea { flex: 1 1 0; min-width: 0; width: auto; resize: none; line-height: 1.4; padding-block: 11px; max-height: 132px; overflow-y: auto; }
+.composer:has(textarea) { align-items: flex-end; }
 .composer .send { background: var(--acc); color: #fff; }
 /* assistant: a photo waits above the text box until sent; the mic is highlighted while listening */
 .composer:has(.pending-photo) { flex-wrap: wrap; }
-.composer:has(.pending-photo) input[name=message] { flex: 1 1 0; width: auto; min-width: 0; }
+.composer:has(.pending-photo) [name=message] { flex: 1 1 0; width: auto; min-width: 0; }
 .composer .pending-photo { flex-basis: 100%; display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .composer .pending-photo img { width: 52px; height: 52px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
 .composer .pending-photo .round { margin-left: auto; }
@@ -417,8 +420,10 @@ html[lang="ko"] .join-copy { word-break: keep-all; overflow-wrap: anywhere; }
 .composer .round.on .ic { fill: currentColor; }
 /* voice: while recording, a bar above the text box shows a pulsing dot, a hint and the time so far */
 .composer:has(.rec-bar) { flex-wrap: wrap; }
-.composer:has(.rec-bar) input[name=message] { flex: 1 1 0; width: auto; min-width: 0; }
-.composer .rec-bar { flex-basis: 100%; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--red); background: var(--red-soft); border-radius: 10px; padding: 7px 10px; }
+.composer:has(.rec-bar) [name=message] { flex: 1 1 0; width: auto; min-width: 0; }
+.composer .rec-bar { flex-basis: 100%; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink); background: var(--soft); border-radius: 10px; padding: 4px 4px 4px 10px; }
+/* only the dot is red: the bar says "recording", not "something went wrong" */
+.rec-cancel { min-height: 36px; padding: 0 10px; border-radius: 8px; font-size: 13px; font-weight: 650; color: var(--acc-t); flex: none; }
 .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); flex: none; }
 .rec-time { margin-left: auto; font-variant-numeric: tabular-nums; }
 .chat.with-rec { padding-bottom: calc(var(--nav-height) + var(--composer-height) + 64px); }
