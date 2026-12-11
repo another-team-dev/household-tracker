@@ -57,6 +57,16 @@ related: [supabase/functions/assistant/index.ts, supabase/functions/assistant/lo
 - 날짜가 없는 물품은 `date_type: "none"`.
 - AI가 JSON 대신 문장만 주면 `reply` 로 그대로 전달, `add`/`update` 는 빈 배열.
 
+## 2026-12-11 추가 필드 (Antonina Chibisova)
+요청:
+- `shopping`: 이름 문자열 배열 대신 `{ id, name, quantity }` 배열. 배포 모드에서는 서버가 DB에서 읽어 채움. 문자열만 보내는 이전 앱도 그대로 동작 (id 없음).
+
+응답:
+- `archive`: `[{ "id": "<item id>", "reason": "used" | "wasted" | "removed" }]`. 물품을 보관함으로 옮김. 요청의 `items` 에 있는 id만, 물품당 한 번만 허용. **삭제 필드는 없음**: 모델은 영구 삭제를 요청할 수 없음.
+- `bought`: `["<shopping entry id>"]`. 장보기 항목을 구매 처리. 요청의 `shopping` 에 있는 id만 허용.
+- `update[].set.category`: 카테고리 이름(최대 60자). 앱이 같은 이름의 카테고리를 찾거나 새로 만들어 물품을 옮김.
+- `archive` 에 들어간 물품은 `update` 에서 제외됨.
+
 ## 오류
 | 상태 | 본문 | 의미 |
 |---|---|---|
