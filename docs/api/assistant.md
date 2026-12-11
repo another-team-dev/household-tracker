@@ -23,6 +23,7 @@ related: [supabase/functions/assistant/index.ts, supabase/functions/assistant/lo
 |---|---|---|---|
 | `type` | `"image"` \| `"text"` | ✅ | 입력 종류에 따른 분기 |
 | `image` | `data:image/jpeg;base64,...` | type=image | 브라우저에서 긴 변 1600px로 줄인 JPEG. 최대 약 8MB 문자열 |
+| `images` | `data:image/...` 배열 (1~4개) | 선택 | 한 메시지에 사진 여러 장 (2026-12-11 추가). 있으면 `image` 대신 이 배열을 사용. 모든 사진을 합쳐 최대 약 8MB 문자열. 앱은 이전 버전 서버를 위해 첫 사진을 `image` 에도 넣어 보냄 |
 | `text` | string (≤2000자) | type=text | 사진과 함께 보낼 땐 선택 |
 | `householdId` | uuid | 배포 시 ✅ | 집 id. 로컬 서버는 무시 |
 | `today` | `YYYY-MM-DD` | | 연도 없는 날짜·"어제" 해석 기준. 없으면 서버 날짜 |
