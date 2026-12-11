@@ -25,7 +25,7 @@ Usability session 2 (2026-12-09), while adding an item by hand (transcript 05:23
 - `app/js/app.js`: `vEdit()`, the assistant entry for a new item (`.assist-entry`).
 - `app/styles.css`: `.assist-entry`.
 - `app/js/i18n.js`, `app/js/i18n-ru.js`: new `addWithAssistantSub`; `assistCard` reworded (EN, KO, RU).
-- `app/sw.js`: cache `v24`. `tests/e2e.py`: two checks.
+- `app/sw.js`: cache `v25`. `tests/e2e.py`: two checks.
 
 ## Notes for the design lead
 This is wording and one card, made as a proposal. Alternatives that were not built: two separate shortcuts (Photo, Voice) on the form that open the camera or start recording directly; a second button next to "Add item by hand" on Home. Both change the layout more and are the design lead's call.
