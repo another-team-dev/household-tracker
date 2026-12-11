@@ -592,7 +592,8 @@ function vEdit(r) {
   const d = S.draft;
   return `<main class="page with-save"><div class="top"><button class="link" data-act="back">${t('cancel')}</button><h1 class="h-small">${r.id === 'new' ? t('newItem') : t('editItem')}</h1><span class="spacer"></span></div>
     <form id="item-form" novalidate>
-    ${AI_ON ? `<button type="button" class="btn soft" data-act="itemToAssistant">${icon('spark')}${t(d.id ? 'editWithAssistant' : 'addWithAssistant')}</button>` : ''}
+    ${!AI_ON ? '' : d.id ? `<button type="button" class="btn soft" data-act="itemToAssistant">${icon('spark')}${t('editWithAssistant')}</button>`
+      : `<button type="button" class="assist-entry" data-act="itemToAssistant"><span class="assist-icon">${icon('camera')}</span><span class="grow"><span class="row-t">${t('addWithAssistant')}</span><span class="row-m">${t('addWithAssistantSub')}</span></span>${icon('chev', 'chev')}</button>`}
     <p class="small muted"><span class="req">*</span> ${t('required')}</p>
     ${field('name', t('name'), textCtl('name', d.name, 'data-v="name" maxlength="120"'), { req: true })}
     <div class="field"><div class="lab-row"><span class="lab">${t('category')}</span>${infoBtn()}</div><p class="tip" hidden>${t('tip_category')}</p><div class="chips wrap">${S.cats.map((c) => `<button type="button" class="chip big ${d.category_id === c.id ? 'on' : ''}" aria-pressed="${d.category_id === c.id}" data-act="pickCat" data-id="${c.id}">${esc(c.name)}</button>`).join('')}<button type="button" class="chip big dashed" data-act="newCatInForm">${t('newCategory')}</button></div></div>

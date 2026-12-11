@@ -232,6 +232,10 @@ input[type=checkbox], input[type=radio] { width: 22px; height: 22px; margin: 0; 
 .empty:has(.empty-icon) { display: flex; align-items: center; gap: 11px; }
 .empty-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--acc-t); background: var(--surface); }
 .empty-icon .ic { width: 17px; height: 17px; }
+/* new item form: the way into the assistant says what it does (photo, voice), not only its name */
+.assist-entry { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; border-radius: 16px; color: var(--ink); background: var(--tint); }
+.assist-entry .assist-icon { background: #fff; }
+.assist-entry .row-m { display: block; white-space: normal; }
 .row-icon, .assist-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 13px; color: var(--acc-t); background: var(--tint); }
 .assist-card { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 10px; background: var(--soft); border-radius: var(--radius); color: var(--ink); }
 .assist-icon { width: 42px; height: 42px; border-radius: 13px; }
