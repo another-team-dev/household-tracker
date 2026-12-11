@@ -367,6 +367,8 @@ html[lang="ko"] .join-copy { word-break: keep-all; overflow-wrap: anywhere; }
 .info::after { content: ""; position: absolute; inset: -9px; }
 .info[aria-expanded=true] { background: var(--tint); color: var(--acc-t); }
 [aria-invalid=true], .stepper:has([aria-invalid=true]) { border-color: var(--red); background: var(--red-soft); }
+/* a note under a field that is not an error: the value is allowed but looks unusual */
+.msg.warn { color: var(--amber); }
 .stepper input[aria-invalid=true] { border: 0; background: transparent; }
 .datebox { display: flex; align-items: center; gap: 4px; position: relative; }
 .native-date { position: absolute; right: 0; bottom: 0; width: 44px; height: 1px; min-height: 0; opacity: 0; pointer-events: none; padding: 0; border: 0; }

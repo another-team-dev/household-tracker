@@ -26,6 +26,8 @@ const today = () => iso(new Date());
 const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
 const diff = (a, b) => Math.round((parse(a) - parse(b)) / 864e5);
+// The deadline an item gets when it is opened on `day`: opening + N days, but never later than the date printed on the package.
+const useByIfOpened = (i, day) => { const after = addDays(day, i.after_opening_days); return i.date_type !== 'none' && i.printed_date && i.printed_date < after ? i.printed_date : after; };
 const num = (v) => Number(v);
 const normalizeName = (name) => name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 const shoppingLink = (entry, source) => source && normalizeName(entry.name) === normalizeName(source.name) && entry.unit === (source.unit || '') ? source.id : null;
@@ -67,7 +69,7 @@ function meta(i, withCat = true) {
   const parts = [];
   if (withCat) parts.push(catName(i.category_id));
   parts.push(qty(i));
-  if (i.opened_on) parts.push(t('openedAgo', { n: diff(today(), i.opened_on) }));
+  if (i.opened_on) parts.push(diff(today(), i.opened_on) > 0 ? t('openedAgo', { n: diff(today(), i.opened_on) }) : t('openedTodayNote'));
   else if (i.after_opening_days) parts.push(t('notOpened'));
   if (i.running_out) parts.push(t('runningLow'));
   return parts.map(esc).join(' · ');
@@ -209,6 +211,13 @@ function check(el, final = false) {
     else if (el.dataset.max === 'today' && st.iso > today()) m = t('errFutureOpen');
   }
   mark(el, m);
+  // A package date that has already passed can be right (an old medicine found in a drawer), but more often it is a typo,
+  // so it is pointed out without blocking Save. Not shown for the date an existing item already has.
+  if (kind === 'date' && el.name === 'printed_date') {
+    const st = val ? dateState(val) : null, note = el.closest('.field, .fl-wrap')?.querySelector('.msg');
+    const past = !m && st?.state === 'ok' && st.iso < today() && st.iso !== item(route().id)?.printed_date;
+    if (note) { note.classList.toggle('warn', past); if (past) note.textContent = t('warnPastDate', { n: diff(today(), st.iso) }); }
+  }
   return m;
 }
 function mark(el, m) {
@@ -432,7 +441,9 @@ const infoBtn = () => `<button type="button" class="info" data-act="tip" aria-ex
 const SECTION_VIEW = {
   attention() {
     const list = S.items.filter(needsAttention).sort(urgency);
-    return `<section><div class="h2"><h2>${t('needsAttention')}</h2>${list.length > 3 ? `<a class="link" href="#/alerts">${t('seeAll', { n: list.length })}</a>` : ''}</div>${list.length ? card(list.slice(0, 3).map((i) => itemRow(i)).join('')) : empty(t('nothingDue'), 'check')}</section>`;
+    // Items whose reminder was put off are still due: the empty state says so instead of "nothing is due".
+    const later = S.items.filter((i) => dueSoon(i) && snoozed(i)).length;
+    return `<section><div class="h2"><h2>${t('needsAttention')}</h2>${list.length > 3 ? `<a class="link" href="#/alerts">${t('seeAll', { n: list.length })}</a>` : !list.length && later ? `<a class="link" href="#/alerts">${t('reminders')}</a>` : ''}</div>${list.length ? card(list.slice(0, 3).map((i) => itemRow(i)).join('')) : empty(later ? t('nothingNowLater', { n: later }) : t('nothingDue'), 'check')}</section>`;
   },
   categories() {
     const tile = (href, name, list, dark = '') => {
@@ -556,7 +567,7 @@ function vItem(r) {
   const openBlock = i.after_opening_days
     ? (i.opened_on
       ? `${kv(t('opened'), fmtDate(i.opened_on))}<p class="small muted">${t('useBy', { d: fmtDate(i.due_date) })}</p><button class="btn line" data-act="unopen" data-id="${i.id}">${t('clearOpened')}</button>`
-      : `${kv(t('opened'), t('notYet'))}<p class="q">${t('haveYouOpened')}</p><div class="row-btns"><button class="btn pri" data-act="openToday" data-id="${i.id}">${t('openedToday')}</button><button class="btn line" data-act="openOther" data-id="${i.id}">${t('anotherDate')}</button></div><p class="small muted">${t('ifOpenedToday', { d: fmtDate(addDays(today(), i.after_opening_days)) })}</p>`)
+      : `${kv(t('opened'), t('notYet'))}<p class="q">${t('haveYouOpened')}</p><div class="row-btns"><button class="btn pri" data-act="openToday" data-id="${i.id}">${t('openedToday')}</button><button class="btn line" data-act="openOther" data-id="${i.id}">${t('anotherDate')}</button></div><p class="small muted">${t('ifOpenedToday', { d: fmtDate(useByIfOpened(i, today())) })}</p>`)
     : `<button class="link" data-act="setPao" data-id="${i.id}">${t('addAfterOpening')}</button>`;
   const own = ownRules(i), effective = rulesFor(i);
   return `<main class="page">${top(catName(i.category_id), `<a class="link" href="#/edit/${i.id}">${t('edit')}</a>`)}
@@ -1364,8 +1375,8 @@ const A = {
   usedOne: (d) => run(async () => { const i = item(d.id), q = num(i.quantity) - 1; if (q <= 0) return archiveItem(i, t('usedUpDone', { name: i.name }), 'used', 'consumed', num(i.quantity)); await patchItem(i, { quantity: q }, t('usedOneDone', { name: i.name }), 'consumed', 1); }),
   usedUp: (d) => run(async () => { const i = item(d.id); await archiveItem(i, t('usedUpDone', { name: i.name }), 'used', 'consumed', num(i.quantity)); }),
   threw: (d) => run(async () => { const i = item(d.id); await archiveItem(i, t('threwDone', { name: i.name }), 'wasted', 'wasted', num(i.quantity)); }),
-  openToday: (d) => run(async () => { const i = item(d.id); await patchItem(i, { opened_on: today() }, t('openedDone', { d: fmtDate(addDays(today(), i.after_opening_days)) }), 'opened', 0); }),
-  openOther: (d) => run(async () => { const i = item(d.id); const v = await ask({ title: t('whenOpened'), input: fmtDate(today()), v: 'date', max: 'today', placeholder: datePlaceholder(), ok: t('save') }); const day = v && toIso(v); if (!day) return; await patchItem(i, { opened_on: day }, t('openedDone', { d: fmtDate(addDays(day, i.after_opening_days)) }), 'opened', 0); }),
+  openToday: (d) => run(async () => { const i = item(d.id); await patchItem(i, { opened_on: today() }, t('openedDone', { d: fmtDate(useByIfOpened(i, today())) }), 'opened', 0); }),
+  openOther: (d) => run(async () => { const i = item(d.id); const v = await ask({ title: t('whenOpened'), input: fmtDate(today()), v: 'date', max: 'today', placeholder: datePlaceholder(), ok: t('save') }); const day = v && toIso(v); if (!day) return; await patchItem(i, { opened_on: day }, t('openedDone', { d: fmtDate(useByIfOpened(i, day)) }), 'opened', 0); }),
   unopen: (d) => run(async () => { await patchItem(item(d.id), { opened_on: null }, t('markedUnopened')); }),
   setPao: (d) => run(async () => { const v = await ask({ title: t('afterOpeningUse'), body: t('afterOpeningHint'), input: '', v: 'days', placeholder: t('days'), ok: t('save') }); if (!v) return; await patchItem(item(d.id), { after_opening_days: Number(v) }, t('saved')); }),
   replaced: (d) => run(async () => { const i = item(d.id); await patchItem(i, { date_type: 'replaceBy', printed_date: addDays(today(), i.interval_days), acquired_on: today(), opened_on: null, planned_install_on: null, quantity: Math.max(1, num(i.quantity)), running_out: false, estimated: false }, t('replacedDone', { d: fmtDate(addDays(today(), i.interval_days)) })); }),
