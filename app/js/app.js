@@ -618,7 +618,7 @@ function vReminders(r) {
   const shownRules = inherited ? defaults : own;
   const body = `${inherited ? `<p class="hint">${t('usingDefaultsLong')}</p>` : ''}${shownRules.map((x, n) => box(x, n + 1)).join('') || empty(t('noReminders'))}<button class="btn dashed" data-act="addRule" data-id="${r.id}">${t('addReminder')}</button>${!isDefault && own.length ? `<button class="link center" data-act="useDefaults" data-id="${r.id}">${t('backToDefaults')}</button>` : ''}`;
   return `<main class="page">${top(t('back'))}${h1(isDefault ? t('defaultReminders') : t('reminderSettings'), isDefault ? t('defaultRemindersSub') : `${i.name}${i.due_date ? ' · ' + t('dueOn', { d: fmtDate(i.due_date) }) : ''}`)}
-    <p class="small muted">${t('autoSaved')}</p><p class="notice">${t('inAppNotice')}</p>${body}</main>`;
+    <p class="small muted">${t('autoSaved')}</p>${pushNotice()}${body}</main>`;
 }
 const localInput = (isoStr) => { const d = new Date(isoStr); return `${iso(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function fireText(x, i) {
@@ -634,7 +634,7 @@ function purchaseRow(x) {
 function vAlerts() {
   const purchases = duePurchases(), upcoming = purchaseReminders().filter((x) => +new Date(x.purchase_remind_at) > Date.now());
   const list = S.items.filter(needsAttention).sort(urgency), later = S.items.filter((i) => dueSoon(i) && snoozed(i)).sort(urgency);
-  return `<main class="page with-nav">${h1(t('reminders'), list.length + purchases.length ? t('toDealWith', { n: list.length + purchases.length }) : t('allClear'))}<p class="notice">${t('inAppNotice')}</p>
+  return `<main class="page with-nav">${h1(t('reminders'), list.length + purchases.length ? t('toDealWith', { n: list.length + purchases.length }) : t('allClear'))}${pushNotice()}
     ${list.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i)}</span></span>${pill(i)}</a>${quickBtns(i)}<button class="btn line" data-act="snooze" data-id="${i.id}">${t('remindLater')}</button></div>`).join('') || (!purchases.length ? empty(t('nothingDue'), 'check') : '')}
     ${purchases.length ? `<section><div class="h2"><h2>${t('purchaseReminders')}</h2></div>${card(purchases.map(purchaseRow).join(''))}</section>` : ''}
     ${upcoming.length ? `<section><div class="h2"><h2>${t('plannedPurchases')}</h2></div>${card(upcoming.map(purchaseRow).join(''))}</section>` : ''}
@@ -1001,6 +1001,13 @@ function pushSettings() {
   return setRow({ title: t('pushTitle'), sub: t('push_' + state), control });
 }
 
+// On the reminder screens: says whether this device gets phone notifications and lets the user turn them on right there,
+// so nobody has to guess that the switch is in Settings.
+function pushNotice() {
+  const state = MOCK_MODE ? 'mock' : pushState();
+  if (state === 'available' && !S.pushOn) return `<div class="notice push-note"><span>${t('pushIsOff')}</span><button type="button" class="btn pri" data-act="togglePush">${t('pushTurnOn')}</button></div>`;
+  return `<p class="notice push-note"><span>${t(state === 'available' ? 'pushIsOn' : 'push_' + state)}</span><a class="link" href="#/more">${t('settings')}</a></p>`;
+}
 function vMore() {
   const group = (title, rows) => `<section class="settings-group"><h2>${esc(title)}</h2><div>${rows.join('')}</div></section>`;
   const status = t(S.user?.is_anonymous ? 'guestMode' : 'signedIn');

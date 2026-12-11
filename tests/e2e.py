@@ -77,6 +77,9 @@ with sync_playwright() as p:
     pg.click('form.rule [aria-label="Close this reminder"]'); pg.wait_for_timeout(300); txt = pg.inner_text('#app')
     ok('3 days before' in txt and '2 hours before' in txt and 'every 30 minutes ×5' in txt and pg.locator('form.rule').count() == 0, 'item gets its own reminders: edited default + new one, boxes collapse')
     go(pg, '#/reminders/default', 'button[data-act=openRule]'); ok('7 days before' in pg.inner_text('#app'), 'home defaults are untouched by the item change')
+    note = pg.locator('.notice.push-note')
+    ok(note.count() == 1 and 'Device notifications are off in the local preview' in note.inner_text() and note.locator('a[href="#/more"]').count() == 1, 'reminder settings say whether this device gets phone notifications and link to where they are managed')
+    go(pg, '#/alerts', '.notice.push-note'); ok(pg.locator('.notice.push-note a[href="#/more"]').count() == 1, 'the Reminders tab shows the same phone notification state')
     # one reminder becomes a default: the app asks who gets it
     add(pg, 'Rice')
     go(pg, '#/items/all', '.chips'); pg.click('a.row:has-text("Soy sauce")'); pg.click('text=Change reminders'); pg.wait_for_selector('button[data-act=openRule]')
