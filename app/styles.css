@@ -126,6 +126,11 @@ h2 { font-size: 19px; line-height: 1.35; font-weight: 700; letter-spacing: -.025
 .warn { color: var(--amber); }
 .notice.test-mode { display: flex; gap: 8px; align-items: flex-start; color: var(--amber); background: var(--amber-soft); font-weight: 600; }
 .notice.test-mode .ic { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+/* reminder screens: the state of phone notifications, with the action next to it */
+.notice.push-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.notice.push-note span { flex: 1 1 180px; }
+.notice.push-note .btn { width: auto; min-height: 36px; padding: 6px 16px; flex: none; }
+.notice.push-note .link { flex: none; }
 .empty { color: var(--grey); background: var(--soft); border-radius: var(--radius); padding: 17px 16px; font-size: 14px; overflow-wrap: anywhere; }
 .notice, .hint, .tip { font-size: 13px; line-height: 1.45; color: var(--acc-t); background: var(--tint); border-radius: 12px; padding: 11px 13px; }
 .notes { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--soft); border-radius: var(--radius); padding: 16px; }
