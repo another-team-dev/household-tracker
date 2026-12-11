@@ -42,7 +42,7 @@ with sync_playwright() as p:
     ok(help_copy.is_visible() and 'Home ID' in help_copy.inner_text() and 'share it only' in help_copy.inner_text(), 'home ID instructions explain where to find it and how to share it')
     help_toggle.click()
     ok(not help_copy.is_visible() and pg.input_value('[name=code]') == 'abc123', 'closing the instructions keeps the entered home ID')
-    pg.click('text=Start without an account'); pg.wait_for_selector('text=My home')
+    pg.click('text=Start without an account'); pg.click('.tour-header button'); pg.wait_for_selector('h1:has-text("My home")')
     ok('0 items in total' in pg.inner_text('body'), 'home shows total count on empty start')
     ok(pg.locator('a.btn:has-text("Add item by hand")').count() == 1, 'Home has a visible "add by hand" button')
     pg.click('text=+ New category'); pg.fill('#ask-input', 'Fridge'); pg.click('#ask-form button[type=submit]'); pg.wait_for_selector('.tile:has-text("Fridge")')
@@ -189,7 +189,7 @@ with sync_playwright() as p:
     go(pg, '#/more', 'text=Language'); ok(pg.inner_text('[data-testid=home-id]') == 'a1b2c3d4e5f6a7b8c9', 'the home ID is visible in More without signing out'); pg.click('[data-act=signOut]'); pg.wait_for_selector('.sheet')
     ok('a1b2c3d4e5f6a7b8c9' in pg.inner_text('.sheet') and pg.locator('.sheet button:has-text("Copy home ID")').count() == 1, 'guest sign-out shows the home ID with a Copy button')
     pg.click('.sheet button.danger-t'); pg.wait_for_selector('button:has-text("Start without an account")'); pg.wait_for_timeout(300)
-    pg.fill('[name=code]', 'a1b2c3d4e5f6a7b8c9'); pg.click('#join-form button.btn'); pg.wait_for_selector('.nav')
+    pg.fill('[name=code]', 'a1b2c3d4e5f6a7b8c9'); pg.click('#join-form button.btn'); pg.click('.tour-header button'); pg.wait_for_selector('.nav')
     go(pg, '#/items/all', '.page'); ok('Soy sauce' in pg.inner_text('#app'), 'entering the home ID after signing out opens the same items again')
     # assistant: the real flow, turned on for developers with ?ai=local. The test stands in for the
     # AI server at localhost:8787, so no key and no network are needed.
@@ -204,7 +204,7 @@ with sync_playwright() as p:
         source = source.replace(original, "async insert(table, row) { if (table === 'items' && row.name === 'Second apple') throw new Error('simulated item save failure'); const r = derive")
         route.fulfill(response=response, body=source)
     pg.route('**/js/api.js', fail_second_save)
-    pg.goto(URL + '&ai=local'); pg.click('text=Start without an account'); pg.wait_for_selector('text=My home')
+    pg.goto(URL + '&ai=local'); pg.click('text=Start without an account'); pg.click('.tour-header button'); pg.wait_for_selector('h1:has-text("My home")')
     # assistant: the real flow. The test stands in for the AI server at localhost:8787, so no key and no network are needed.
     calls = []
     def ai(route):

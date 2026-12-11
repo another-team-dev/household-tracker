@@ -15,7 +15,7 @@ const DEFAULT_LAYOUT = { order: SECTIONS, hidden: ['low'] };
 const UNITS = ['minutes', 'hours', 'days', 'weeks'];
 const SCOPES = ['new_and_empty', 'all', 'new'];
 
-const S = { user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false, assistantDraft: '', pendingPhoto: null, itemHandoff: null };
+const S = { user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false, assistantDraft: '', pendingPhoto: null, itemHandoff: null, onboardingStep: null };
 let api;
 
 // ---------- helpers ----------
@@ -239,6 +239,22 @@ async function enter() {
   await load();
   restoreChat();
 }
+
+const onboardingKey = () => `ht-onboarding:${S.user.id}`;
+function setOnboardingStep(step) {
+  S.onboardingStep = step;
+  try { localStorage.setItem(onboardingKey(), step === null ? 'done' : String(step)); } catch { /* storage unavailable */ }
+}
+function resumeOnboarding() {
+  try {
+    const step = Number(localStorage.getItem(onboardingKey()) ?? 'done');
+    S.onboardingStep = ONBOARDING[step] ? step : null;
+  } catch { /* storage unavailable */ }
+}
+async function signInNewGuest() {
+  S.user = await api.signInGuest();
+  setOnboardingStep(0);
+}
 const log = (i, kind, quantity) => api.insert('activity_log', { household_id: S.hh.id, item_id: i.id, item_name: i.name, kind, quantity, unit: i.unit || '' }).catch(() => {});
 
 // Change an item and offer Undo that restores the exact previous values.
@@ -351,6 +367,63 @@ function vWelcome() {
       </details>
     </section>
     </main>`;
+}
+
+const ONBOARDING = [
+  ['tourHomeTitle', 'tourHomeBody', 'myHome', 'home'],
+  ['tourAddTitle', 'tourAddBody', 'assistant', 'spark'],
+  ['tourShopTitle', 'tourShopBody', 'shoppingList', 'basket'],
+  ['tourAlertsTitle', 'tourAlertsBody', 'reminders', 'bell'],
+];
+
+function onboardingPreview(step) {
+  const tile = (symbol, label, detail, active = false) => `<div class="tour-preview-row${active ? ' highlight' : ''}">
+    <span class="tour-preview-icon">${icon(symbol)}</span><span class="grow">${esc(label)}</span>${detail ? `<small>${esc(detail)}</small>` : ''}
+  </div>`;
+  const milk = t('demoSeoulMilk');
+  switch (step) {
+    case 0:
+      return tile('boxes', t('viewAllInventory'), t('totalItems', { n: 4 }), true)
+        + tile('box', milk, t('daysLeft', { n: 2 }));
+    case 1:
+      return `<div class="tour-preview-chat">
+        <p class="tour-chat-user">${t('tourAddExample')}</p>
+        <p class="tour-chat-reply">${icon('check')}<span>${t('tourAddReply')}</span></p>
+      </div>
+      <div class="tour-preview-modes">
+        <span>${icon('pencil')}${t('tourChatMode')}</span>
+        <span>${icon('camera')}${t('tourPhotoMode')}</span>
+        <span>${icon('mic')}${t('tourVoiceMode')}</span>
+      </div>`;
+    case 2:
+      return `<div class="tour-preview-field"><span>${t('addToBuy')}</span><strong>${icon('plus')}</strong></div>`
+        + tile('check', milk, '×2', true);
+    case 3:
+      return tile('bell', milk, t('daysLeft', { n: 2 }))
+        + tile('settings', t('pushTitle'), '', true);
+  }
+}
+
+function vOnboarding(step) {
+  const [title, body, screen, symbol] = ONBOARDING[step];
+  const last = step === ONBOARDING.length - 1;
+  return `<main class="page onboarding" aria-labelledby="tour-heading">
+    <header class="tour-header"><span class="tour-brand">${icon('home')}${t('appName')}</span>
+      <button type="button" class="link" data-act="endOnboarding">${t('skip')}</button></header>
+    <div class="tour-content">
+      <div class="tour-progress" role="img" aria-label="${esc(t('tourProgress', { step: step + 1, total: ONBOARDING.length }))}">
+        ${ONBOARDING.map((_, n) => `<span class="${n === step ? 'current' : ''}"></span>`).join('')}
+      </div>
+      <div class="tour-copy"><h1 id="tour-heading" tabindex="-1">${t(title)}</h1><p>${t(body)}</p></div>
+      <div class="tour-preview" aria-hidden="true"><div class="tour-screen">
+        <div class="tour-screen-title">${icon(symbol)}<strong>${t(screen)}</strong></div>
+        ${onboardingPreview(step)}
+      </div></div>
+    </div>
+    <footer class="tour-actions">${step > 0 ? `<button type="button" class="btn soft" data-act="onboardingStep" data-step="${step - 1}">${t('tourPrevious')}</button>` : ''}
+      ${last ? `<button type="button" class="btn pri big" data-act="endOnboarding">${t('tourStart')}</button>`
+        : `<button type="button" class="btn pri big" data-act="onboardingStep" data-step="${step + 1}">${t('tourNext')}</button>`}</footer>
+  </main>`;
 }
 // Input whose label starts inside the box and moves up onto its top edge once you type, so it never disappears.
 const floating = (name, label, attrs = '') => `<label class="fl"><input name="${name}" placeholder=" " autocomplete="off" ${attrs}><span>${esc(label)}</span></label>`;
@@ -1093,6 +1166,7 @@ function render() {
   $('#offline').textContent = t('offline');
   if (!S.user) { $('#app').innerHTML = vWelcome(); return; }
   if (!S.ready) { $('#app').innerHTML = `<main class="page"><p class="empty">${t('loading')}</p></main>`; return; }
+  if (Number.isInteger(S.onboardingStep)) { $('#app').innerHTML = vOnboarding(S.onboardingStep); return; }
   // Opened from a button on a phone notification (#/item/<id>?later=5 or =tomorrow): the address is cleaned first, so a reload does not repeat it.
   if (r.name === 'item' && r.q.has('later')) { const how = r.q.get('later'); history.replaceState(null, '', `#/item/${r.id}`); run(() => laterFromNotification(r.id, how)); }
   const key = location.hash;
@@ -1135,6 +1209,23 @@ async function laterFromNotification(id, how) {
 
 // ---------- actions ----------
 const A = {
+  onboardingStep: (d) => {
+    const step = Number(d.step);
+    if (!Number.isInteger(S.onboardingStep) || !ONBOARDING[step]) return;
+    setOnboardingStep(step);
+    render();
+    window.scrollTo(0, 0);
+    $('#tour-heading').focus({ preventScroll: true });
+  },
+  endOnboarding: () => {
+    if (!Number.isInteger(S.onboardingStep)) return;
+    setOnboardingStep(null);
+    history.replaceState(null, '', '#/home');
+    render();
+    const heading = $('#app h1');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus({ preventScroll: true });
+  },
   back: () => {
     const r = route();
     if (r.name === 'reminders') return run(async () => { await saveOpenRule(); await settleTemplate(); back(); });
@@ -1153,7 +1244,7 @@ const A = {
   undo: () => { const u = S.undo; closeToast(); if (u) run(u); },
   closeToast,
   setLang: (d) => run(async () => { if (d.v === getLang()) return; setLang(d.v); render(); if (S.user) await api.saveSettings(S.user.id, { language: getLang() }).catch(() => {}); }),
-  guest: () => run(async () => { S.user = await api.signInGuest(); await start(); }),
+  guest: () => run(async () => { await signInNewGuest(); await start(); }),
   signOut: () => run(async () => {
     const guest = S.user?.is_anonymous;
     if (guest) {
@@ -1167,7 +1258,7 @@ const A = {
     }
     await api.signOut();
     forgetChats(); // a shared phone should not show the last person's chat
-    Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], chat: [], typing: false, assistantDraft: '', pendingPhoto: null, itemHandoff: null, layout: DEFAULT_LAYOUT, scope: null });
+    Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], chat: [], typing: false, assistantDraft: '', pendingPhoto: null, itemHandoff: null, onboardingStep: null, layout: DEFAULT_LAYOUT, scope: null });
     if (location.hash === '#/home') render();
     else go('#/home'); // hashchange renders once, so a freshly typed home ID is not cleared.
   }),
@@ -1485,7 +1576,7 @@ document.addEventListener('submit', (e) => {
   const f = e.target;
   if (f.id === 'item-form') saveItem();
   if (f.id === 'assistant-form' && AI_ON && !S.typing) run(() => sendChat(f.elements.message.value.trim()));
-  if (f.id === 'join-form') { const el = f.elements.code; if (!el.value.trim()) { mark(el, t('errCodeFormat')); return el.focus(); } if (check(el, true)) return el.focus(); run(async () => { S.user = (await api.user()) || (await api.signInGuest()); await api.rpc('join_household', { code: el.value.trim().toLowerCase() }); await start(); }); }
+  if (f.id === 'join-form') { const el = f.elements.code; if (!el.value.trim()) { mark(el, t('errCodeFormat')); return el.focus(); } if (check(el, true)) return el.focus(); run(async () => { S.user = await api.user(); if (!S.user) await signInNewGuest(); await api.rpc('join_household', { code: el.value.trim().toLowerCase() }); await start(); }); }
   if (f.id === 'shop-form') run(async () => { const name = f.elements.name.value.trim(); if (!name) return; const linked = S.items.find((i) => i.name.toLowerCase() === name.toLowerCase()); await api.insert('shopping_entries', { household_id: S.hh.id, name, quantity: 1, unit: linked?.unit || '', item_id: linked?.id || null }); await load('shop'); render(); $('#shop-form input')?.focus(); });
 });
 document.addEventListener('input', (e) => {
@@ -1544,7 +1635,9 @@ async function start() {
   if (st?.date_format) setDateFormat(st.date_format);
   S.scope = st?.template_scope || null;
   S.pushOn = !MOCK_MODE && pushState() === 'available' && Boolean(await existingSubscription().catch(() => null));
+  resumeOnboarding();
   S.ready = true; render();
+  $('#tour-heading')?.focus({ preventScroll: true });
 }
 (async () => {
   $('#offline').hidden = navigator.onLine;
