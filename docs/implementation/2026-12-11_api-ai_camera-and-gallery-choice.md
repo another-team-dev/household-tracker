@@ -22,7 +22,7 @@ Tapping the camera button in the assistant (the round button in the composer, or
   - action `aiPhoto`: shows `choose()` and clicks the chosen input right after the tap, so the browser still treats it as the user's own action.
   - `#camera-in` has its own `change` listener that calls `attachPhoto`, the same function the gallery input uses.
 - `app/js/i18n.js`, `app/js/i18n-ru.js`: `takePhoto`, `fromGallery` (English, Korean, Russian).
-- `app/sw.js`: cache `v24`.
+- `app/sw.js`: cache `v25`.
 - `tests/e2e.py`: three checks.
 
 ## How it works
