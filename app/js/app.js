@@ -15,7 +15,7 @@ const DEFAULT_LAYOUT = { order: SECTIONS, hidden: ['low'] };
 const UNITS = ['minutes', 'hours', 'days', 'weeks'];
 const SCOPES = ['new_and_empty', 'all', 'new'];
 
-const S = { user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false, assistantDraft: '', pendingPhoto: null, itemHandoff: null };
+const S = { user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false, assistantDraft: '', pendingPhotos: [], itemHandoff: null };
 let api;
 
 // ---------- helpers ----------
@@ -861,23 +861,30 @@ function shrinkImage(file, max = 1600) {
   });
 }
 const chatBox = () => $('#assistant-form input[name=message]');
-// Choosing a photo only attaches it above the text box; it is sent together with what you type.
-async function attachPhoto(file) {
-  const [image, thumb] = await Promise.all([shrinkImage(file), shrinkImage(file, 480)]);
-  S.pendingPhoto = { image, thumb };
+// Choosing photos only attaches them above the text box; they are sent together with what you type.
+// Several photos can wait there: different products, or the front of one package and the date on its back.
+const MAX_PHOTOS = 4; // the assistant function accepts the same number
+async function attachPhoto(...files) {
+  const room = Math.max(MAX_PHOTOS - S.pendingPhotos.length, 0);
+  for (const file of files.slice(0, room)) {
+    const [image, thumb] = await Promise.all([shrinkImage(file), shrinkImage(file, 480)]);
+    S.pendingPhotos.push({ image, thumb });
+  }
   render(); chatBox()?.focus({ preventScroll: true });
+  if (files.length > room) toast(t('photoLimit', { n: MAX_PHOTOS }));
 }
 async function sendChat(text, voice = {}) {
   if (S.typing) return;
-  const photo = S.pendingPhoto;
-  if (!text && !photo) return;
-  S.assistantDraft = ''; S.pendingPhoto = null;
-  if (photo) await askAI({ type: 'image', image: photo.image, text, ...voice }, { text: text || t('photoUser'), extra: { photo: photo.thumb, voice: !!voice.source } });
+  const photos = S.pendingPhotos;
+  if (!text && !photos.length) return;
+  S.assistantDraft = ''; S.pendingPhotos = [];
+  // "image" (the first photo) stays in the request so an assistant function that does not know "images" yet still answers.
+  if (photos.length) await askAI({ type: 'image', image: photos[0].image, images: photos.map((p) => p.image), text, ...voice }, { text: text || t(photos.length > 1 ? 'photosUser' : 'photoUser'), extra: { photo: photos[0].thumb, photos: photos.map((p) => p.thumb), voice: !!voice.source } });
   else await askAI({ type: 'text', text, ...voice }, { text, extra: { voice: !!voice.source } });
   if (route().name === 'assistant') chatBox()?.focus({ preventScroll: true });
 }
 // Voice: the browser turns speech into text (Web Speech API); that text goes the same way as typed text.
-const chatHint = () => t(recognizer ? 'listening' : S.pendingPhoto ? 'photoPlaceholder' : 'chatPlaceholder');
+const chatHint = () => t(recognizer ? 'listening' : S.pendingPhotos.length ? 'photoPlaceholder' : 'chatPlaceholder');
 function showListening() {
   document.querySelectorAll('[data-act=aiVoice]').forEach((b) => { b.classList.toggle('on', !!recognizer); b.setAttribute('aria-pressed', String(!!recognizer)); });
   const box = chatBox(); if (box) box.placeholder = chatHint();
@@ -925,13 +932,14 @@ function toggleVoice() {
   showListening();
 }
 function aiComposer() {
-  const photo = S.pendingPhoto ? `<div class="pending-photo"><img src="${esc(S.pendingPhoto.thumb)}" alt="${t('photoAttached')}"><span class="muted">${t('photoAttached')}</span><button type="button" class="round" data-act="dropPhoto" aria-label="${t('removePhoto')}">${icon('close')}</button></div>` : '';
+  const count = S.pendingPhotos.length, note = count > 1 ? t('photosAttached', { n: count }) : t('photoAttached');
+  const photo = count ? `<div class="pending-photo many">${S.pendingPhotos.map((p, n) => `<span class="thumb"><img src="${esc(p.thumb)}" alt="${esc(t('photoN', { n: n + 1 }))}"><button type="button" class="thumb-x" data-act="dropPhoto" data-n="${n}" aria-label="${esc(t('removePhotoN', { n: n + 1 }))}">${icon('close')}</button></span>`).join('')}<span class="muted">${esc(note)}</span></div>` : '';
   return `<input type="file" id="photo-in" accept="image/*" hidden><form id="assistant-form" class="composer">${photo}<button type="button" class="round" data-act="aiPhoto" ${S.typing ? 'disabled' : ''} aria-label="${t('addByPhoto')}">${icon('camera')}</button><button type="button" class="round${recognizer ? ' on' : ''}" data-act="aiVoice" aria-pressed="${!!recognizer}" ${S.typing ? 'disabled' : ''} aria-label="${t('addByVoice')}">${icon('mic')}</button><input name="message" id="chat-in" autocomplete="off" maxlength="2000" enterkeyhint="send" value="${esc(S.assistantDraft || '')}" placeholder="${chatHint()}" aria-label="${t('chatPlaceholder')}"><button class="round send" type="submit" ${S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>`;
 }
 function vAssistant() {
   const bubble = (m) => {
     if (m.role === 'user') {
-      const photo = m.photoGone ? `<span class="attach">${icon('camera')}${t('photoTag')}</span>` : !m.photo ? '' : m.live ? `<img class="chat-photo" src="${esc(m.photo)}" alt="${esc(t('photoTag'))}">`
+      const photo = m.photoGone ? `<span class="attach">${icon('camera')}${t('photoTag')}</span>` : !m.photo ? '' : m.live ? `<span class="chat-photos">${(m.photos || [m.photo]).map((src) => `<img class="chat-photo" src="${esc(src)}" alt="${esc(t('photoTag'))}">`).join('')}</span>`
         : `<img class="chat-photo" src="${esc(m.photo)}" width="427" height="760" alt="${esc(t('demoPhotoTag'))}">`;
       const voice = m.voice ? `<span class="attach">${icon('mic')}${t(m.live ? 'voiceTag' : 'demoVoiceTag')}</span>` : '';
       const heard = m.heard ? `<span class="heard">${esc(t('heardAs', { h: m.heard }))}</span>` : '';
@@ -949,7 +957,7 @@ function vAssistant() {
       <button type="button" class="btn pri" data-act="decideDemoVoice" data-id="${m.id}" data-save="yes" ${m.saving ? 'disabled' : ''}>${t('demoConfirmSave')}</button></div>` : '';
     return `<div class="bub bot">${esc(m.text)}${voiceReview}${acts ? `<div class="bub-acts">${acts}</div>` : ''}</div>${replies}`;
   };
-  return `<main class="page chat${AI_ON && S.pendingPhoto ? ' with-photo' : ''}">${top(t('home'), S.chat.length && !S.typing && !S.chat.some((m) => m.saving) ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
+  return `<main class="page chat${AI_ON && S.pendingPhotos.length ? ' with-photo' : ''}">${top(t('home'), S.chat.length && !S.typing && !S.chat.some((m) => m.saving) ? `<button class="link" data-act="clearChat">${t('clearChat')}</button>` : '')}${h1(t('assistant'), t('assistantSub'))}
     ${AI_ON ? `<p class="small muted">${t({ sample: 'assistantMockNote', local: 'assistantLocalNote' }[ASSISTANT_TARGET] || 'assistantLiveNote')}</p>` : ''}
     ${AI_ON ? `<p class="notice test-mode" role="note">${icon('alert')}<span>${t('aiTestMode')}</span></p>` : ''}
     <p class="notice">${t(AI_ON ? 'aiNote' : 'demoNote')}</p>
@@ -1105,7 +1113,7 @@ function render() {
       const handoff = S.itemHandoff;
       S.itemHandoff = null;
       S.assistantDraft = handoff.assistantDraft;
-      S.pendingPhoto = handoff.pendingPhoto;
+      S.pendingPhotos = handoff.pendingPhotos;
       if (key === handoff.route) {
         S.draft = handoff.draft; S.draftStart = handoff.draftStart; S.more = handoff.more;
       }
@@ -1134,9 +1142,9 @@ const A = {
     if (!AI_ON || !S.draft) return;
     readForm();
     S.itemHandoff = { route: location.hash, draft: S.draft, draftStart: S.draftStart,
-      more: S.more, assistantDraft: S.assistantDraft, pendingPhoto: S.pendingPhoto };
+      more: S.more, assistantDraft: S.assistantDraft, pendingPhotos: S.pendingPhotos };
     S.assistantDraft = itemAssistantDraft(S.draft, JSON.parse(S.draftStart));
-    S.pendingPhoto = null;
+    S.pendingPhotos = [];
     go('#/assistant');
   },
   undo: () => { const u = S.undo; closeToast(); if (u) run(u); },
@@ -1156,7 +1164,7 @@ const A = {
     }
     await api.signOut();
     forgetChats(); // a shared phone should not show the last person's chat
-    Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], chat: [], typing: false, assistantDraft: '', pendingPhoto: null, itemHandoff: null, layout: DEFAULT_LAYOUT, scope: null });
+    Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], chat: [], typing: false, assistantDraft: '', pendingPhotos: [], itemHandoff: null, layout: DEFAULT_LAYOUT, scope: null });
     if (location.hash === '#/home') render();
     else go('#/home'); // hashchange renders once, so a freshly typed home ID is not cleared.
   }),
@@ -1271,7 +1279,7 @@ const A = {
   }),
   aiPhoto: () => { if (!S.typing) $('#photo-in')?.click(); },
   aiVoice: () => { if (!S.typing) toggleVoice(); },
-  dropPhoto: () => { S.pendingPhoto = null; render(); chatBox()?.focus({ preventScroll: true }); },
+  dropPhoto: (d) => { S.pendingPhotos.splice(Number(d.n) || 0, 1); render(); chatBox()?.focus({ preventScroll: true }); },
   chatUndo: (d) => run(async () => {
     const m = S.chat.find((x) => x.id === Number(d.id));
     const op = chatOps[m?.id];
@@ -1463,6 +1471,8 @@ async function saveItem() {
 }
 
 // ---------- events ----------
+// The gallery picker lets the user choose several photos at once. The flag is set as the picker is about to open.
+document.addEventListener('click', (e) => { if (e.target.id === 'photo-in') e.target.multiple = true; }, true);
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
@@ -1489,7 +1499,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target;
-  if (el.id === 'photo-in' && el.files?.[0]) { const file = el.files[0]; el.value = ''; run(() => attachPhoto(file)); }
+  if (el.id === 'photo-in' && el.files?.[0]) { const files = [...el.files]; el.value = ''; run(() => attachPhoto(...files)); }
   if (el.dataset.shop) run(async () => {
     const id = el.dataset.shop;
     if (pendingShopChanges.has(id)) return;

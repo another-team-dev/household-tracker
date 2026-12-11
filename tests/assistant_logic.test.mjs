@@ -233,3 +233,26 @@ test('on Supabase the reminders come from the database too', async () => {
   assert.deepEqual(out.remind, [{ id: 'db1', kind: 'item', until: '2026-12-08T09:00' }]);
   assert.doesNotMatch(prompt, /theirs/);
 });
+
+test('several photos: "images" is checked like "image", up to four, within the same total size', () => {
+  const two = readRequest({ ...base, type: 'image', image: PNG, images: [PNG, PNG] });
+  assert.deepEqual(two.images, [PNG, PNG]);
+  assert.deepEqual(readRequest({ ...base, type: 'image', image: PNG }).images, [PNG], 'one photo sent the old way still works');
+  assert.deepEqual(readRequest({ ...base, type: 'image', image: PNG, images: [] }).images, [PNG], 'an empty list falls back to "image"');
+  assert.deepEqual(readRequest({ ...base, type: 'text', text: 'x', images: [PNG] }).images, [], 'a text message carries no photos');
+  assert.match(readRequest({ ...base, type: 'image', images: [PNG, PNG, PNG, PNG, PNG] }).error, /at most 4 images/);
+  assert.match(readRequest({ ...base, type: 'image', images: [PNG, 'https://example.com/a.jpg'] }).error, /data URL/);
+  assert.match(readRequest({ ...base, type: 'image', images: [PNG, 42] }).error, /data URL/);
+  const big = 'data:image/jpeg;base64,' + 'A'.repeat(4_100_000);
+  assert.match(readRequest({ ...base, type: 'image', images: [big, big] }).error, /too large/, 'the size limit is for all photos together');
+});
+
+test('several photos: each goes to the model as its own image part, with rules for the same item on two photos', () => {
+  const second = PNG.replace('AAAADUlEQVR42', 'AAAADUlEQVR43');
+  const msg = buildMessages(readRequest({ ...base, type: 'image', images: [PNG, second] })).at(-1);
+  assert.deepEqual(msg.content.map((part) => part.type), ['text', 'image_url', 'image_url']);
+  assert.deepEqual(msg.content.slice(1).map((part) => part.image_url.url), [PNG, second]);
+  assert.match(msg.content[0].text, /사진들/, 'the default request speaks of photos, in the screen language');
+  assert.match(buildMessages(readRequest({ ...base, type: 'image', images: [PNG] })).at(-1).content[0].text, /이 사진 속/);
+  assert.match(systemPrompt({ today: TODAY, lang: 'en', categories: [], items: [] }), /Save each different item once/);
+});

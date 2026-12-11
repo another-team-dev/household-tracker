@@ -202,7 +202,9 @@ with sync_playwright() as p:
         r = route.request
         if r.method == 'OPTIONS': return route.fulfill(status=204, headers=CORS)
         body = r.post_data_json; calls.append({'body': body, 'headers': r.headers})
-        if body['type'] == 'image':
+        if body['type'] == 'image' and len(body.get('images', [])) > 1:
+            ans = {'reply': 'These photos show the milk you already have.', 'question': None, 'add': [], 'update': []}
+        elif body['type'] == 'image':
             ans = {'reply': 'I added Seoul Milk.', 'question': 'When is it due, and when did you open it?', 'add': [{'name': 'Seoul Milk', 'quantity': 1, 'unit': 'carton', 'category': 'Dairy', 'date_type': 'expiration', 'printed_date': d(10, '%Y-%m-%d'), 'after_opening_days': 3, 'confidence': 'low'}], 'update': []}
         elif 'opened' in body['text']:
             mid = next(i['id'] for i in body['items'] if i['name'] == 'Seoul Milk')
@@ -238,6 +240,24 @@ with sync_playwright() as p:
     ok(pg.locator('.bub.me img.chat-photo').count() == 1 and pg.get_attribute('.bub.me img.chat-photo', 'src').startswith('data:image/jpeg') and 'milk from the fridge' in pg.inner_text('.bub.me'), 'the photo shows in the chat bubble with the typed text')
     ok(sent['body']['type'] == 'image' and sent['body']['image'].startswith('data:image/jpeg;base64,') and sent['body']['today'] == d(0, '%Y-%m-%d'), 'photo is made smaller in the browser and sent as an image with today\'s date')
     ok(not any(k.lower() in ('x-api-key', 'authorization') for k in sent['headers']), 'no key leaves the browser')
+    # several photos in one message; the picker is opened the way a user does it, with or without a camera/gallery choice in between
+    def gallery():
+        with pg.expect_file_chooser() as chooser:
+            pg.click('.composer [data-act=aiPhoto]')
+            if pg.locator('.sheet').count(): pg.click('.sheet >> text=Choose from gallery')
+        return chooser.value
+    pg.wait_for_selector('.bub.typing', state='detached'); n = len(calls); picker = gallery()
+    ok(picker.is_multiple(), 'the gallery lets the user pick several photos at once')
+    picker.set_files(photo * 2); pg.wait_for_function("document.querySelectorAll('.composer .pending-photo img').length === 2")
+    ok('2 photos attached' in pg.inner_text('.composer .pending-photo') and pg.locator('.composer [data-act=dropPhoto]').count() == 2, 'two chosen photos wait above the text box, each with its own remove button')
+    gallery().set_files(photo * 3); pg.wait_for_selector('.toast:has-text("Up to 4 photos")')
+    ok(pg.locator('.composer .pending-photo img').count() == 4 and len(calls) == n, 'more photos are added to the ones already waiting, up to four; the rest are refused out loud'); pg.click('.toast-x')
+    pg.click('.composer [data-act=dropPhoto][data-n="1"]'); pg.wait_for_function("document.querySelectorAll('.composer .pending-photo img').length === 3")
+    pg.press('#chat-in', 'Enter'); pg.wait_for_selector('.composer .pending-photo', state='detached'); pg.wait_for_selector('.bub.typing', state='detached')
+    sent_many = calls[-1]['body']
+    ok(len(sent_many['images']) == 3 and all(i.startswith('data:image/jpeg;base64,') for i in sent_many['images']) and sent_many['image'] == sent_many['images'][0], 'all waiting photos are sent in one message; the first is repeated in "image" for an older assistant function')
+    ok(pg.locator('.bub.me').last.locator('img.chat-photo').count() == 3 and 'these photos' in pg.locator('.bub.me').last.inner_text() and pg.locator('.composer .pending-photo').count() == 0, 'the chat bubble shows every photo that was sent, and the preview clears')
+    pg.wait_for_selector('.bub.typing', state='detached')
     ok('When is it due, and when did you open it?' in pg.inner_text('.bub.bot'), 'the date follow-up question is shown in chat')
     ok(pg.locator('.bub-acts button:has-text("Undo")').count() == 1, 'the assistant answer carries an Undo button straight away')
     go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Seoul Milk")').count() == 1 and 'Dairy' in pg.inner_text('#results a.row:has-text("Seoul Milk")'), 'the item from the photo is saved, in a new category')
