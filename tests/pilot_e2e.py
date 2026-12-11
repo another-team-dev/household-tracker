@@ -18,7 +18,69 @@ def go(page, path, selector):
 def start(page, params="mock"):
     page.goto(f"{URL}?{params}")
     page.get_by_role("button", name="Start without an account").click()
+    skip_onboarding(page)
+
+
+def skip_onboarding(page):
+    page.locator(".tour-header button").click()
     expect(page.locator(".stock-summary")).to_be_visible()
+
+
+def onboarding(page):
+    def keep_guest_session(route):
+        response = route.fetch()
+        source = response.text().replace(
+            "let user = null, household = null, settings = null;",
+            "let user = JSON.parse(localStorage.getItem('fixture-guest') || 'null'), household = null, settings = null;",
+        ).replace(
+            "user = { id: uid(), is_anonymous: true }; return user;",
+            "user = { id: uid(), is_anonymous: true }; localStorage.setItem('fixture-guest', JSON.stringify(user)); return user;",
+        )
+        route.fulfill(response=response, body=source)
+
+    page.route("**/js/api.js", keep_guest_session)
+    page.goto(f"{URL}?mock")
+    page.get_by_role("button", name="Start without an account").click()
+    heading = page.locator("#tour-heading")
+    next_step = page.get_by_role("button", name="Next", exact=True)
+    expect(heading).to_have_text("See what’s at home")
+    expect(page.get_by_role("button", name="Skip")).to_be_visible()
+    capture(page, "onboarding-home")
+    next_step.click()
+    expect(heading).to_have_text("Add an item with Assistant")
+    expect(heading).to_be_focused()
+    expect(page.locator(".tour-preview")).to_contain_text("Add with Assistant")
+    capture(page, "onboarding-add")
+    page.reload()
+    expect(heading).to_have_text("Add an item with Assistant")
+    page.get_by_role("button", name="Previous", exact=True).click()
+    expect(heading).to_have_text("See what’s at home")
+    next_step.click()
+    next_step.click()
+    expect(heading).to_have_text("Keep a shopping list")
+    capture(page, "onboarding-shopping")
+    next_step.click()
+    expect(heading).to_have_text("Get reminders before items expire")
+    expect(page.get_by_role("button", name="Skip")).to_be_visible()
+    capture(page, "onboarding-reminders")
+    page.get_by_role("button", name="Get started").click()
+    expect(page.locator(".stock-summary")).to_be_visible()
+    page.reload()
+    expect(page.locator(".stock-summary")).to_be_visible()
+    expect(heading).to_have_count(0)
+
+    # Existing sessions without a marker take the usual home route.
+    page.evaluate("localStorage.setItem('fixture-guest', JSON.stringify({ id: crypto.randomUUID(), is_anonymous: true }))")
+    page.reload()
+    expect(page.locator(".stock-summary")).to_be_visible()
+    expect(heading).to_have_count(0)
+
+    page.evaluate("localStorage.removeItem('fixture-guest')")
+    start(page)
+    page.reload()
+    expect(page.locator(".stock-summary")).to_be_visible()
+    expect(heading).to_have_count(0)
+    print("PASS onboarding steps, skip, reload, and existing sessions")
 
 
 def date_text(days):
@@ -174,6 +236,8 @@ def pilot(page):
     page.get_by_role("dialog").get_by_role("button", name="Sign out", exact=True).click()
     page.locator("#join-form input").fill(code)
     page.locator('#join-form button.btn').click()
+    expect(page.locator("#tour-heading")).to_be_visible()
+    skip_onboarding(page)
     expect(page.locator("h1")).to_have_text("Pilot home")
     go(page, "more", ".language-row")
     expect(page.locator("main")).to_contain_text("Only the home owner can change its name.")
@@ -301,7 +365,7 @@ def layouts(browser):
         page = browser.new_page(viewport={"width": width, "height": 844}, locale="en-GB", reduced_motion="reduce")
         welcome_layouts(page, width)
         page.get_by_role("button", name="Start without an account").click()
-        expect(page.locator(".stock-summary")).to_be_visible()
+        skip_onboarding(page)
         check_nav(page, "home")
         page.get_by_role("link", name="Settings", exact=True).click()
         expect(page.get_by_role("heading", name="Settings", exact=True)).to_be_visible()
@@ -355,7 +419,7 @@ def layouts(browser):
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(channel=environ.get("HT_BROWSER_CHANNEL"))
     errors = []
-    for check in (pilot, assistant):
+    for check in (onboarding, pilot, assistant):
         page = browser.new_page(viewport={"width": 390, "height": 844}, locale="en-GB")
         page.on("pageerror", lambda error: errors.append(str(error)))
         check(page)

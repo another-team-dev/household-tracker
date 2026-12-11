@@ -3,6 +3,17 @@ import RUSSIAN from './i18n-ru.js';
 // All interface text, English and Korean side by side: key: [en, ko].
 // {n}, {name} … are filled in; {s} becomes "s" when n is not 1 (English only).
 const TEXT = {
+  tourProgress: ['Step {step} of {total}', '{total}단계 중 {step}단계'],
+  tourPrevious: ['Previous', '이전'], tourNext: ['Next', '다음'], tourStart: ['Get started', '시작하기'],
+  tourHomeTitle: ['See what’s at home', '우리 집 물품을 한눈에'],
+  tourHomeBody: ['Open the full list from Home and see which items are due soon.', '홈에서 전체 물품을 열어 보고, 기한이 다가오는 물품을 확인해요.'],
+  tourAddTitle: ['Add an item with Assistant', '도우미로 물품 추가하기'],
+  tourAddBody: ['Choose Add with Assistant in the item form. Send a photo, speak, or type.', '물품 추가 화면에서 도우미로 추가를 눌러 사진, 음성, 글로 기록해요.'],
+  tourAddInputs: ['Photo, voice or text', '사진·음성·글'],
+  tourShopTitle: ['Keep a shopping list', '살 물건을 장보기 목록에'],
+  tourShopBody: ['Add what you need. Tick it off after buying to add it to your inventory.', '필요한 물건을 적고, 구매한 뒤 체크하면 재고에 추가돼요.'],
+  tourAlertsTitle: ['Get reminders before items expire', '기한이 오기 전에 알림 받기'],
+  tourAlertsBody: ['Check what’s due in Reminders. Turn on device notifications in Settings to get alerts when the app is closed.', '알림 탭에서 기한을 확인해요. 앱을 닫아도 받으려면 설정에서 기기 푸시 알림을 켜세요.'],
   addWithAssistant: ['Add with Assistant', '도우미로 추가'], editWithAssistant: ['Edit with Assistant', '도우미로 수정'],
   handoffAdd: ['Add an item to my inventory.', '재고에 물품을 추가해 주세요.'], handoffAddNamed: ['Add “{name}” to my inventory.', '재고에 “{name}”을(를) 추가해 주세요.'],
   handoffEdit: ['Update the existing item “{name}”.', '기존 물품 “{name}”을(를) 수정해 주세요.'],
