@@ -64,6 +64,7 @@ related: [supabase/functions/assistant/index.ts, supabase/functions/assistant/lo
 응답:
 - `archive`: `[{ "id": "<item id>", "reason": "used" | "wasted" | "removed" }]`. 물품을 보관함으로 옮김. 요청의 `items` 에 있는 id만, 물품당 한 번만 허용. **삭제 필드는 없음**: 모델은 영구 삭제를 요청할 수 없음.
 - `bought`: `["<shopping entry id>"]`. 장보기 항목을 구매 처리. 요청의 `shopping` 에 있는 id만 허용.
+- `crossed`: `["<shopping entry id>"]`. 사지 않기로 한 장보기 항목을 체크 처리만 함 (재고에 추가하지 않음, 삭제하지 않음). 요청의 `shopping` 에 있는 id만 허용하며 `bought` 와 겹치면 `bought` 우선.
 - `update[].set.category`: 카테고리 이름(최대 60자). 앱이 같은 이름의 카테고리를 찾거나 새로 만들어 물품을 옮김.
 - `archive` 에 들어간 물품은 `update` 에서 제외됨.
 

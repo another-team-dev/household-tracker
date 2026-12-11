@@ -870,6 +870,16 @@ function aiOp(res, household_id, sameSession) {
           op.applied.push(() => toggleShop(id, false));
           op.shopped = true;
         }
+        // "take the lemons off the list": the entry is ticked off, but nothing goes into stock (and it is never deleted).
+        for (const id of res.crossed || []) {
+          if (!sameSession()) return;
+          const x = S.shop.find((e) => e.id === id && !e.checked);
+          if (!x) continue;
+          // The link to an item is dropped, so that unticking later does not take a quantity back that was never added.
+          await api.update('shopping_entries', id, { checked: true, item_id: null });
+          op.applied.push(() => api.update('shopping_entries', id, { checked: false, item_id: x.item_id ?? null }));
+          op.shopped = true;
+        }
         for (const r of res.remind || []) {
           if (!sameSession()) return;
           const when = r.until ? new Date(r.until) : null; // a time without zone is read as the user's local time

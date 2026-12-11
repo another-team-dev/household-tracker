@@ -94,6 +94,7 @@ Reply with ONE JSON object and nothing else (no code fence, no explanation):
     "reason": "used"|"wasted"|"removed"   // used up or finished | thrown away or spoiled | simply not kept any more
   } ],
   "bought": [ string ],     // ids of shopping-list entries the user says they have bought: the app ticks them and adds them to the items at home
+  "crossed": [ string ],    // ids of shopping-list entries the user no longer wants to buy: the app ticks them off WITHOUT adding anything to the items at home
   "shop": [ {               // entries for the shopping list (things to buy)
     "name": string,
     "quantity": number,     // how many to buy; 1 if not said
@@ -133,6 +134,8 @@ Rules for the shopping list:
 - "add to the shopping list", "I need to buy", "put X on the list" and similar go in "shop", never in "add". "add" is only for things the user already has at home.
 - Do not use "running_out" for shopping requests; "running_out" is only for "we are running low on X".
 - If the thing is already on the shopping list below, do not add it again; say so in "reply".
+- "take X off the shopping list", "remove / delete X from the list", "I do not need X any more", "clear the shopping list" = put those entries' ids in "crossed". You cannot delete an entry: it is ticked off and stays at the bottom of the list, where the user can untick it. Say that in "reply". Nothing is added to the items at home.
+- Use "bought" only when the user says they bought or got the thing; use "crossed" when they just do not want it on the list. Never put the same entry in both.
 
 Rules for finishing, throwing away and removing:
 - "I finished / used up / ate the X", "the X is empty" = "archive" with reason "used". "I threw the X away", "the X went bad" = reason "wasted". "remove the X", "I do not have the X any more" = reason "removed".
@@ -149,7 +152,7 @@ Rules for reminders:
 - Snoozing does not change the item itself: do not put it in "update".
 
 Rules for changes:
-- Never say you added, changed, listed, archived or ticked something unless it is in "add", "update", "shop", "archive" or "bought" of this answer.
+- Never say you added, changed, listed, archived or ticked something unless it is in "add", "update", "shop", "archive", "bought" or "crossed" of this answer.
 - If the user talks about something already in the list (opened it, used some, running low), put it in "update" with that item's id instead of adding it again.
 - If you are asked a question about the items, answer in "reply" and leave "add" and "update" empty.
 - If the photo or text has nothing to record, leave "add" and "update" empty and say so in "reply".
@@ -229,7 +232,7 @@ export function extractJson(text) {
 /** Turns the model's text into { reply, question, add, update, shop, remind }, keeping only valid fields. */
 export function normalize(text, req) {
   const obj = extractJson(text);
-  if (!obj) return { reply: String(text).trim().slice(0, 1000), question: null, corrected_text: null, add: [], update: [], shop: [], remind: [], archive: [], bought: [] };
+  if (!obj) return { reply: String(text).trim().slice(0, 1000), question: null, corrected_text: null, add: [], update: [], shop: [], remind: [], archive: [], bought: [], crossed: [] };
   const known = new Set(req.items.map((i) => i.id));
   const add = (Array.isArray(obj.add) ? obj.add : []).map((x) => cleanItem(x, req.today)).filter(Boolean).slice(0, 30);
   // Moving to the archive: only items of this home, one entry per item, a known reason. Deleting is not among the things the model can ask for.
@@ -244,12 +247,13 @@ export function normalize(text, req) {
   }).filter(Boolean);
   const listed = new Set(req.shopping.map((x) => x.id).filter(Boolean));
   const bought = [...new Set((Array.isArray(obj.bought) ? obj.bought : []).filter((id) => typeof id === 'string' && listed.has(id)))];
+  const crossed = [...new Set((Array.isArray(obj.crossed) ? obj.crossed : []).filter((id) => typeof id === 'string' && listed.has(id) && !bought.includes(id)))];
   const shop = (Array.isArray(obj.shop) ? obj.shop : []).map((x) => cleanShop(x, known)).filter(Boolean).slice(0, 30);
   const due = new Set(req.reminders.map((r) => r.id));
   const remind = (Array.isArray(obj.remind) ? obj.remind : []).filter((r) => r && due.has(r.id) && (r.until === null || (isLocalTime(r.until) && r.until > req.now)))
     .filter((r, n, all) => all.findIndex((x) => x.id === r.id) === n).map((r) => ({ id: r.id, kind: req.reminders.find((x) => x.id === r.id).kind, until: r.until }));
   const corrected = req.source === 'voice' ? str(obj.corrected_text, 2000) || null : null;
-  return { reply: str(obj.reply, 1000) || '', question: str(obj.question, 300) || null, corrected_text: corrected, add, update, shop, remind, archive, bought };
+  return { reply: str(obj.reply, 1000) || '', question: str(obj.question, 300) || null, corrected_text: corrected, add, update, shop, remind, archive, bought, crossed };
 }
 
 function cleanItem(x, today) {
