@@ -879,13 +879,15 @@ async function sendChat(text, voice = {}) {
 // Voice: the browser turns speech into text (Web Speech API); that text goes the same way as typed text.
 const chatHint = () => t(recognizer ? 'listening' : S.pendingPhoto ? 'photoPlaceholder' : 'chatPlaceholder');
 function showListening() {
-  const on = !!recognizer;
+  const on = !!recognizer, form = $('#assistant-form');
   document.querySelectorAll('[data-act=aiVoice]').forEach((b) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-  // The composer's own button becomes a red Stop button, and a bar with a pulsing dot and a running clock shows that recording is on.
-  const mic = document.querySelector('.composer [data-act=aiVoice]');
+  // While recording, the composer's microphone becomes a red Stop button, and a bar with a pulsing dot and a running clock sits above the text box.
+  // Both are put into the drawn screen here (and again after every redraw, see render), so the composer markup stays as it is.
+  const mic = form?.querySelector('[data-act=aiVoice]');
   if (mic) { mic.innerHTML = icon(on ? 'stop' : 'mic'); mic.setAttribute('aria-label', t(on ? 'voiceStop' : 'addByVoice')); }
-  const bar = document.querySelector('.composer .rec-bar');
-  if (bar) { bar.hidden = !on; if (on) bar.querySelector('.rec-time').textContent = '0:00'; }
+  const bar = form?.querySelector('.rec-bar');
+  if (on && form && !bar) form.insertAdjacentHTML('afterbegin', `<div class="rec-bar" role="status"><span class="rec-dot" aria-hidden="true"></span><span class="rec-label">${t('voiceRec')}</span><span class="rec-time">${recClock()}</span></div>`);
+  if (!on) bar?.remove();
   document.querySelector('main.chat')?.classList.toggle('with-rec', on);
   const box = chatBox(); if (box) box.placeholder = chatHint();
 }
@@ -896,11 +898,13 @@ const voiceLang = () => VOICE_LANGS[getLang() === 'en' && /^ko/i.test(navigator.
 // "continuous" is not kept), so listening is started again until VOICE_PAUSE_MS pass with no new words,
 // the user taps the button, or VOICE_MAX_MS are over. Only then is the whole sentence sent.
 const VOICE_PAUSE_MS = 4000, VOICE_MAX_MS = 60000;
+let recStarted = 0;
+const recClock = () => { const seconds = Math.floor((Date.now() - recStarted) / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; };
 function toggleVoice() {
   if (recognizer) { recognizer.finish(); return; }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toast(t('voiceUnsupported')); return; }
-  const rec = new SR(), [code, label] = voiceLang(), started = Date.now();
+  const rec = new SR(), [code, label] = voiceLang(), started = recStarted = Date.now();
   let kept = '', finals = [], interim = '', complained = false, finishing = false, fatal = false, quiet = null;
   const alts = [];
   const complain = (key, vars) => { complained = true; toast(t(key, vars)); };
@@ -909,9 +913,9 @@ function toggleVoice() {
   const said = () => [kept, segment(), interim].join(' ').replace(/\s+/g, ' ').trim();
   const finish = () => { if (finishing) return; finishing = true; clearTimeout(quiet); try { rec.stop(); } catch { rec.onend(); } };
   const tick = setInterval(() => {
-    const seconds = Math.floor((Date.now() - started) / 1000), clock = document.querySelector('.composer .rec-time');
-    if (clock) clock.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-    if (seconds * 1000 >= VOICE_MAX_MS) finish();
+    const clock = document.querySelector('.composer .rec-time');
+    if (clock) clock.textContent = recClock();
+    if (Date.now() - started >= VOICE_MAX_MS) finish();
   }, 1000);
   rec.lang = code; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 3;
   rec.onstart = () => { if (!kept) toast(t('voiceStart', { l: label })); };
@@ -955,7 +959,7 @@ function toggleVoice() {
 }
 function aiComposer() {
   const photo = S.pendingPhoto ? `<div class="pending-photo"><img src="${esc(S.pendingPhoto.thumb)}" alt="${t('photoAttached')}"><span class="muted">${t('photoAttached')}</span><button type="button" class="round" data-act="dropPhoto" aria-label="${t('removePhoto')}">${icon('close')}</button></div>` : '';
-  return `<input type="file" id="photo-in" accept="image/*" hidden><form id="assistant-form" class="composer">${photo}<div class="rec-bar" role="status" ${recognizer ? '' : 'hidden'}><span class="rec-dot" aria-hidden="true"></span><span class="rec-label">${t('voiceRec')}</span><span class="rec-time">0:00</span></div><button type="button" class="round" data-act="aiPhoto" ${S.typing ? 'disabled' : ''} aria-label="${t('addByPhoto')}">${icon('camera')}</button><button type="button" class="round${recognizer ? ' on' : ''}" data-act="aiVoice" aria-pressed="${!!recognizer}" ${S.typing ? 'disabled' : ''} aria-label="${t(recognizer ? 'voiceStop' : 'addByVoice')}">${icon(recognizer ? 'stop' : 'mic')}</button><input name="message" id="chat-in" autocomplete="off" maxlength="2000" enterkeyhint="send" value="${esc(S.assistantDraft || '')}" placeholder="${chatHint()}" aria-label="${t('chatPlaceholder')}"><button class="round send" type="submit" ${S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>`;
+  return `<input type="file" id="photo-in" accept="image/*" hidden><form id="assistant-form" class="composer">${photo}<button type="button" class="round" data-act="aiPhoto" ${S.typing ? 'disabled' : ''} aria-label="${t('addByPhoto')}">${icon('camera')}</button><button type="button" class="round${recognizer ? ' on' : ''}" data-act="aiVoice" aria-pressed="${!!recognizer}" ${S.typing ? 'disabled' : ''} aria-label="${t('addByVoice')}">${icon('mic')}</button><input name="message" id="chat-in" autocomplete="off" maxlength="2000" enterkeyhint="send" value="${esc(S.assistantDraft || '')}" placeholder="${chatHint()}" aria-label="${t('chatPlaceholder')}"><button class="round send" type="submit" ${S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>`;
 }
 function vAssistant() {
   const bubble = (m) => {
@@ -1146,6 +1150,7 @@ function render() {
     if ($('#toast').innerHTML && key !== S.toastRoute && ++S.toastMoves > 1) closeToast();
   }
   $('#app').innerHTML = (VIEWS[r.name] || vHome)(r);
+  if (recognizer) showListening(); // a redraw while recording keeps the recording bar and the Stop button
   if (r.name === 'items' && r.q.get('focus') && !S.q) $('#search')?.focus();
   // Redrawing a form (opening More details, picking a category) must not lose the red marks.
   if (r.name === 'edit') document.querySelectorAll('#item-form [data-v]').forEach((el) => { if (el.value) check(el, false); });

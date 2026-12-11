@@ -285,7 +285,7 @@ with sync_playwright() as p:
     ok(len(calls) == n and pg.evaluate('window.__continuous') is True, 'voice: a pause does not send the message; the app keeps listening')
     ok(pg.locator('.composer .rec-bar').is_visible() and 'Recording' in pg.inner_text('.composer .rec-bar') and mic.get_attribute('aria-label') == 'Finish recording' and 'on' in mic.get_attribute('class').split(), 'voice: a recording bar and a red Finish button show that recording is on')
     mic.click(); pg.wait_for_selector('text=View Eye drops')
-    ok(pg.locator('.composer .rec-bar').is_hidden() and mic.get_attribute('aria-label') == 'Add by voice', 'voice: the recording bar goes away when recording ends')
+    ok(pg.locator('.composer .rec-bar').count() == 0 and mic.get_attribute('aria-label') == 'Add by voice', 'voice: the recording bar goes away when recording ends')
     ok(calls[-1]['body'] == {**calls[-1]['body'], 'type': 'text', 'text': 'add eye drops'} and pg.locator('.bub.me .attach:has-text("Voice")').count() == 1, 'voice: spoken words are sent as text, marked as a voice message')
     pg.evaluate("""() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.__lang = this.lang; setTimeout(() => { this.onstart && this.onstart(); this.onerror({ error: 'no-speech' }); this.onend(); }, 50); } stop() {} }; }""")
     n = len(calls); pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('.toast:has-text("did not catch anything")')

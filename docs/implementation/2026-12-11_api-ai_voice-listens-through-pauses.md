@@ -20,8 +20,8 @@ related: [app/js/app.js, app/styles.css, app/js/i18n.js, app/js/i18n-ru.js, app/
 ## Files touched
 - `app/js/app.js`
   - `toggleVoice()`: `continuous = true`; `kept` holds the words from earlier parts; `onend` starts the recognizer again while the user has not finished; a `quiet` timer (4 s from the last result) and a 60 s limit call `finish()`; `recognizer` is now `{ finish }`.
-  - `showListening()`: swaps the composer button between the microphone and a Stop square, shows or hides `.rec-bar`, adds `with-rec` to the chat for spacing.
-  - `aiComposer()`: the `.rec-bar` element (`role="status"`); `ICONS.stop`.
+  - `showListening()`: swaps the composer button between the microphone and a Stop square, adds or removes the `.rec-bar` element (`role="status"`) at the top of the composer, adds `with-rec` to the chat for spacing. `render()` calls it again after a redraw while recording, so the composer markup itself is unchanged.
+  - `ICONS.stop`; `recClock()` for the time shown in the bar.
 - `app/styles.css`: `.rec-bar`, `.rec-dot`, `.rec-time`, red `.round.on` with a pulse ring; animations only when the system allows motion; the toast moves up while recording.
 - `app/js/i18n.js`, `app/js/i18n-ru.js`: new `voiceRec`, `voiceStop`; `voiceStart` reworded (EN, KO, RU).
 - `app/sw.js`: cache `v24`.
