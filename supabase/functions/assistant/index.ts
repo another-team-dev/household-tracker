@@ -78,7 +78,7 @@ async function serveSupabase(req: Request): Promise<Response> {
     sdk.from('items').select('id,name,category_id,quantity,unit,printed_date,opened_on,after_opening_days')
       .eq('household_id', body.householdId).is('archived_at', null).order('updated_at', { ascending: false }).limit(80),
     sdk.from('categories').select('id,name').eq('household_id', body.householdId).limit(80),
-    sdk.from('shopping_entries').select('id,name,purchase_remind_at').eq('household_id', body.householdId).eq('checked', false).limit(80),
+    sdk.from('shopping_entries').select('id,name,quantity,purchase_remind_at').eq('household_id', body.householdId).eq('checked', false).limit(80),
   ]);
   if (items.error || cats.error || shop.error) return respond({ error: 'inventory' }, 502);
   // Reminders: the app says which items its Reminders screen shows (it works out the dates); the rows
@@ -97,7 +97,7 @@ async function serveSupabase(req: Request): Promise<Response> {
   const catName = new Map((cats.data as Row[]).map((c) => [c.id, c.name]));
   const context = {
     categories: (cats.data as Row[]).map((c) => String(c.name)),
-    shopping: (shop.data as Row[]).map((s) => String(s.name)),
+    shopping: (shop.data as Row[]).map((s) => ({ id: String(s.id), name: String(s.name), quantity: Number(s.quantity) })),
     reminders,
     items: (items.data as Row[]).map(({ category_id, ...i }) => ({ ...i, category: catName.get(category_id) ?? null })),
   };
