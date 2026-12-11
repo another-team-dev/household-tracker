@@ -75,7 +75,7 @@ jobs:
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$apk" "$RUNNER_TEMP/aligned.apk"
           rm -f "$key" out/*.idsig
           # What the finished file says about itself, as a check that it is a well-formed app.
-          facts=$("$tools/aapt2" dump badging "$apk" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label:|launchable-activity)" | sed "s/^/    /")
+          facts=$("$tools/aapt2" dump badging "$apk" | grep -E "^(package|sdkVersion|minSdkVersion|targetSdkVersion|application-label:|launchable-activity)" | sed "s/^/    /")
           echo "$facts"
           echo "$facts" | grep -q "package: name='$package' versionCode=" || { echo "The APK does not carry the expected package id"; exit 1; }
           print=$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr a-f A-F | sed 's/../&:/g; s/:$//')

@@ -1,0 +1,55 @@
+---
+title: Steps to a release APK
+date: 2026-12-11
+author: Antonina Chibisova
+area: platform
+type: guide
+status: draft
+summary_en: What a person has to do once so that the workflow produces a release APK that opens without the address bar: make the signing key, add four repository secrets, publish assetlinks.json.
+related: [.github/workflows/android-apk.yml, docs/implementation/2026-12-11_platform_android-apk-build.md]
+---
+
+# Steps to a release APK
+
+**한국어 요약:** 정식 APK를 만들기 위해 사람이 한 번 해야 하는 일: (1) 서명 키 만들기, (2) 저장소 시크릿 4개 추가, (3) 워크플로 실행, (4) `assetlinks.json` 을 조직 Pages 저장소에 올리기, (5) 휴대폰에서 확인. 키 파일과 비밀번호는 저장소나 채팅에 올리지 않는다.
+
+A test APK needs none of this: open **Actions → Android APK**, choose the latest run, and download `household-tracker-apk` at the bottom of the page.
+
+## 1. Make the signing key (once, 5 min)
+On a computer with Java (it comes with Android Studio):
+
+```
+keytool -genkeypair -v -keystore household-tracker.keystore -storetype PKCS12 -alias household-tracker -keyalg RSA -keysize 2048 -validity 10000
+```
+
+It asks for a password and a name. **Keep the file and the password in the team's private place** (for example a password manager two people can open). Never commit it and never paste it into a chat. Without this key no update of the same app can be made; with it, anyone can sign an app that passes as ours.
+
+No Java? pwabuilder.com → enter the app's address → Package for stores → Android → signing key "New" gives a zip with `signing.keystore` and `signing-key-info.txt` (alias and passwords). Use those in step 2.
+
+## 2. Add four repository secrets (5 min)
+GitHub → the repository → Settings → Secrets and variables → Actions → New repository secret.
+
+| Name | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | The key file as text. macOS: `base64 -i household-tracker.keystore \| pbcopy`. Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("household-tracker.keystore")) \| Set-Clipboard`. Linux: `base64 -w0 household-tracker.keystore`. |
+| `ANDROID_KEYSTORE_PASSWORD` | The password of the file |
+| `ANDROID_KEY_ALIAS` | `household-tracker` (or the alias from `signing-key-info.txt`) |
+| `ANDROID_KEY_PASSWORD` | The same password (PWABuilder may give a second one; use that) |
+
+## 3. Run the build (3 min)
+Actions → Android APK → **Run workflow** (after the workflow is on `main`), or **Re-run all jobs** on the latest run. The run's summary must say "release build" and show the fingerprint. Download the artifact: it holds the APK and `assetlinks.json`.
+
+## 4. Publish the proof of ownership (5 min)
+1. Create a public repository named exactly `another-team-dev.github.io` in the organization.
+2. Add an empty file `.nojekyll` and the file `.well-known/assetlinks.json` from the artifact.
+3. Settings → Pages → deploy from the `main` branch.
+4. Open `https://another-team-dev.github.io/.well-known/assetlinks.json`: it must show the JSON, not a 404.
+
+## 5. Check on a phone
+- [ ] The APK installs (Android asks once to allow installing from this source).
+- [ ] The app opens **without** an address bar. If the bar shows: the file from step 4 is missing or has another key's fingerprint; clearing Chrome's data for the site and reopening can also be needed after the file is first published.
+- [ ] Open with a home ID, turn phone notifications on, receive one.
+- [ ] Take a photo and use voice in the assistant.
+
+## Later builds
+Raise `appVersionCode` by one (and `appVersion` if you like) in `android/twa-manifest.json`; pushing that change starts a build.
