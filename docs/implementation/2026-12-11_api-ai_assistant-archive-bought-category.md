@@ -28,7 +28,7 @@ related: [supabase/functions/assistant/logic.js, supabase/functions/assistant/in
   - `bought`: calls `toggleShop(id, true)`, the function behind the checkbox; undo calls `toggleShop(id, false)`.
 - The chat bubble of such an answer shows a link to the archive; the flag is kept when the chat is saved.
 - The request sends the shopping list with ids (used by the local assistant server; on Supabase the function reads it itself).
-- `app/sw.js`: cache `v27`.
+- `app/sw.js`: cache `v26`.
 
 ## Tests
 - `tests/assistant_logic.test.mjs`: 3 new (29 pass): archive rules including "no way to ask for a deletion", bought, category.
