@@ -16,7 +16,7 @@ related: [app/manifest.webmanifest, app/sw.js, docs/web-push.md]
 Status: **not started.** Nothing in the app changes for this plan. The APK could not be built in the Claude Code session that wrote this, because that session cannot download the Android build tools.
 
 ## Problem
-Participants open the app as a web page from a link. In usability session 2 (2026-12-09) the camera and notifications behaved differently in Chrome and in Samsung Internet on Android, so "which browser did you open it in" became part of every test. The team lead asked for an APK: one file to send to testers, and an icon like any other app.
+Participants open the app as a web page from a link. In usability session 2 (2026-12-09) the camera and notifications behaved differently in Chrome and in Samsung Internet on Android, so "which browser did you open it in" became part of every test. Antonina asked whether an APK can be made: one file to send to testers, and an icon like any other app.
 
 ## What we already have without an APK
 The app has a manifest, icons and a service worker, so Chrome and Samsung Internet on Android should offer **Install app / Add to Home screen** for it today (**TO VERIFY on a phone**). That gives an icon, a full-screen window and notifications. For the usability tests this may be enough; check it first.
