@@ -162,6 +162,7 @@ const TEXT = {
   purchaseReminderAt: ['Buy at {d}', '{d}에 구매 알림'],
   purchaseScheduled: ['Shopping reminder saved.', '구매 알림을 저장했어요.'],
   buyTomorrow: ['Remind me to buy tomorrow at 09:00', '내일 오전 9시에 구매 알림'],
+  openedTodayNote: ['opened today', '오늘 개봉'], nothingNowLater: ['Nothing right now. {n} reminder{s} put off until later.', '지금은 없어요. 나중으로 미룬 알림이 {n}개 있어요.'], warnPastDate: ['This date passed {n} day{s} ago. Is it right?', '{n}일 전에 지난 날짜예요. 맞게 입력했나요?'],
   purchaseRemind: ['Remind me to buy it', '구매 알림 받기'], errFutureTime: ['Choose a date and time that are still ahead.', '아직 지나지 않은 날짜와 시간을 골라 주세요.'],
   rebuyTitle: ['Buy “{name}” again?', '“{name}”을(를) 다시 살까요?'],
   openShopping: ['Open shopping list', '장보기 목록 열기'],
