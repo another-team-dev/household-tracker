@@ -486,7 +486,7 @@ with sync_playwright() as p:
     go(pg, '#/more', '.settings-footer'); ok(f'Version {running}' in pg.inner_text('.settings-footer'), 'Settings show the running version'); go(pg, '#/home', '.assist-card')
     # someone who used the app before this release: told once what is new
     pg.evaluate("localStorage.setItem('ht-version', '1.0.0')"); pg.reload(); pg.wait_for_selector('#notice')
-    ok(f'updated to version {running}' in pg.inner_text('#notice h2') and pg.locator('#notice .notice-list li').count() == len(info['log'][0]['en']) and pg.locator('#notice [data-notice=no]').count() == 0, 'after an update the app says once what is new, in the user language')
+    ok(f'updated to version {running}' in pg.inner_text('#notice h2') and pg.locator('#notice .notice-list li').count() == min(8, sum(len(e['en']) for e in info['log'])) and pg.locator('#notice [data-notice=no]').count() == 0, 'after an update the app says once what is new, in the user language')
     pg.click('#notice [data-notice=yes]'); pg.wait_for_selector('#notice', state='detached'); pg.reload(); pg.wait_for_selector('h1:has-text("My home")'); pg.wait_for_timeout(500)
     ok(pg.locator('#notice').count() == 0, 'the "what is new" notice is not repeated')
     # an app left open while a new release came out: offered once, with Later
