@@ -20,8 +20,8 @@
     "path": "./signing.keystore",
     "alias": "household-tracker"
   },
-  "appVersion": "1.0.1",
-  "appVersionCode": 2,
+  "appVersion": "1.0.2",
+  "appVersionCode": 3,
   "shortcuts": [],
   "generatorApp": "bubblewrap-core",
   "webManifestUrl": "https://another-team-dev.github.io/household-tracker/app/manifest.webmanifest",

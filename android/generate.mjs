@@ -31,4 +31,30 @@ for (const [language, n] of Object.entries(names)) {
   fs.writeFileSync(path.join(dir, 'strings.xml'), `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="appName">${xml(n.name)}</string>\n    <string name="launcherName">${xml(n.launcherName)}</string>\n</resources>\n`);
   console.log(`Name for system language "${language}": ${n.launcherName}`);
 }
+// Which browser shows the app. The library takes the phone's default browser. On 13 Dec 2026 Samsung Internet 31 did not
+// keep the notification permission, while Chrome on the same phone did, so the shell asks for Chrome when it is
+// installed and turned on, and otherwise does what the library does (default browser, then any browser that can).
+const PREFERRED_BROWSER = 'com.android.chrome';
+const launcher = path.join(path.resolve(out), 'app/src/main/java', ...manifest.packageId.split('.'), 'LauncherActivity.java');
+const java = fs.readFileSync(launcher, 'utf8'), anchor = '    @Override\n    protected Uri getLaunchingUrl() {';
+if (!java.includes(anchor)) { console.error('LauncherActivity.java has changed: the place for the browser choice was not found'); process.exit(1); }
+fs.writeFileSync(launcher, java.replace(anchor, `    @Override
+    protected com.google.androidbrowserhelper.trusted.TwaLauncher createTwaLauncher() {
+        try {
+            if (getPackageManager().getApplicationInfo("${PREFERRED_BROWSER}", 0).enabled) {
+                return new com.google.androidbrowserhelper.trusted.TwaLauncher(this, "${PREFERRED_BROWSER}");
+            }
+        } catch (android.content.pm.PackageManager.NameNotFoundException notInstalled) {
+            // no Chrome on this phone: the usual choice below
+        }
+        return super.createTwaLauncher();
+    }
+
+${anchor}`));
+// Android 11 and later hide other apps unless the manifest names them.
+const androidManifest = path.join(path.resolve(out), 'app/src/main/AndroidManifest.xml');
+const xmlText = fs.readFileSync(androidManifest, 'utf8'), app = xmlText.indexOf('<application');
+if (app < 0) { console.error('AndroidManifest.xml has no <application>'); process.exit(1); }
+fs.writeFileSync(androidManifest, `${xmlText.slice(0, app)}<queries>\n        <package android:name="${PREFERRED_BROWSER}" />\n    </queries>\n\n    ${xmlText.slice(app)}`);
+console.log(`Preferred browser: ${PREFERRED_BROWSER} (falls back to the default browser)`);
 console.log(`Android project for ${manifest.packageId} ${manifest.appVersionName} (${manifest.appVersionCode}) written to ${out}`);
