@@ -599,7 +599,7 @@ function vItem(r) {
     ${i.interval_days ? `<button class="btn line" data-act="replaced" data-id="${i.id}">${t('replacedToday', { n: i.interval_days })}</button>` : ''}
     <div class="card pad"><div class="kv"><span>${t('remindersN', { n: effective.length })}</span><b>${own.length ? t('ownReminders') : t('usingDefaults')}</b></div><p class="small muted">${esc(effective.map(ruleSummary).join(' · ') || t('noReminders'))}</p><a class="btn line" href="#/reminders/${i.id}">${icon('bell')}${t('changeReminders')}</a>
       ${snoozed(i) ? `<p class="small muted">${esc(t('snoozedUntil', { d: fmtDateTime(i.snoozed_until) }))}</p><button class="btn line" data-act="wake" data-id="${i.id}">${t('remindNow')}</button>`
-        : dueSoon(i) ? `<button class="btn soft" data-act="snooze" data-id="${i.id}">${t('remindLater')}</button>` : ''}</div>
+        : dueSoon(i) ? `<button class="btn line" data-act="snooze" data-id="${i.id}">${t('remindLater')}</button>` : ''}</div>
     <button class="btn line" data-act="toShop" data-id="${i.id}">${t('addToShopping')}</button>
     ${i.notes ? `<p class="notes">${esc(i.notes)}</p>` : ''}
     <button class="btn line" data-act="toArchive" data-id="${i.id}">${t('moveToArchive')}</button>
