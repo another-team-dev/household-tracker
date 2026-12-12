@@ -13,7 +13,9 @@ related: [app/manifest.webmanifest, app/sw.js, docs/web-push.md]
 
 **한국어 요약:** 지금의 웹앱(PWA)을 PWABuilder로 감싸 Android APK를 만드는 계획이다. 주소창 없이 열리려면 조직 Pages 저장소(`another-team-dev.github.io`)에 `assetlinks.json` 을 올려야 하고, 서명 키는 저장소에 넣지 않는다. 아직 만들지 않았다.
 
-Status: **not started.** Nothing in the app changes for this plan. The APK could not be built in the Claude Code session that wrote this, because that session cannot download the Android build tools.
+Status (updated 2026-12-11, evening): **build automated, release not made.** The APK is now built in GitHub Actions instead of on the PWABuilder site (step 2 below); see `docs/implementation/2026-12-11_platform_android-apk-build.md` and `docs/guides/2026-12-11_platform_android-apk-release-steps.md`. The steps about the key, `assetlinks.json` and the phone checks still apply.
+
+Earlier status: not started. Nothing in the app changes for this plan. The APK could not be built in the Claude Code session that wrote this, because that session cannot download the Android build tools.
 
 ## Problem
 Participants open the app as a web page from a link. In usability session 2 (2026-12-09) the camera and notifications behaved differently in Chrome and in Samsung Internet on Android, so "which browser did you open it in" became part of every test. Antonina asked whether an APK can be made: one file to send to testers, and an icon like any other app.
