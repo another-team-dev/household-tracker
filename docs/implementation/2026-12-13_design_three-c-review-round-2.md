@@ -5,13 +5,13 @@ author: Antonina Chibisova
 area: design
 type: implementation
 status: final
-summary_en: Second 3C review, on the app as it is on 13 Dec (version 1.1.4), 30 screens and dialogs in English, Korean and Russian. Two plain inconsistencies were fixed (the look of "Remind me later", three section labels in capitals), and one gap in Control reported during the review (no way to undo while the "buy again?" question is open). Twelve findings that would change how a screen looks or behaves are listed for the team and were not changed. The five rules of round 1 still hold, with one exception noted.
+summary_en: Second 3C review, on the app as it is on 13 Dec (version 1.1.4), 30 screens and dialogs in English, Korean and Russian. Two plain inconsistencies were fixed (the look of "Remind me later", three section labels in capitals), one gap in Control reported during the review (no way to undo while the "buy again?" question is open), and the order of Settings was changed on Antonina's decision. Eleven findings that would change how a screen looks or behaves are listed for the team and were not changed. The five rules of round 1 still hold, with one exception noted.
 related: [docs/ux-3c-review.md, docs/implementation/2026-11-29_design_three-c-review-round.md, docs/plans/2026-12-12_team_findings-for-further-research.md, docs/research/findings/README.md, app/js/app.js, app/js/i18n.js, app/js/i18n-ru.js]
 ---
 
 # 3C review, round 2 — the app after the redesign
 
-**한국어 요약:** 11월 29일의 3C 검토(일관성, 명확성, 제어)는 12월 3일 리디자인 이전 화면이 대상이었습니다. 이번에는 현재 앱(1.1.4)의 화면과 대화상자 30개를 영어·한국어·러시아어로 다시 보았습니다. 명백한 불일치 2건만 고쳤습니다("나중에 다시 알림" 버튼 모양, 대문자로 쓴 구역 이름 3개). 화면의 모양이나 동작을 바꾸게 되는 12건은 고치지 않고 팀이 결정하도록 표로 남겼습니다. 1차 검토의 규칙 5개는 한 가지 예외를 빼고 지켜지고 있습니다. 한국어 화면은 자동 검사와 일부 화면만 눈으로 확인했으므로 한국어 문장은 한국어 사용자가 한 번 읽어 주세요.
+**한국어 요약:** 11월 29일의 3C 검토(일관성, 명확성, 제어)는 12월 3일 리디자인 이전 화면이 대상이었습니다. 이번에는 현재 앱(1.1.4)의 화면과 대화상자 30개를 영어·한국어·러시아어로 다시 보았습니다. 명백한 불일치 2건("나중에 다시 알림" 버튼 모양, 대문자로 쓴 구역 이름 3개)과, 검토 중 보고된 2건("다시 살까요?" 질문에 되돌리기 추가, 설정 순서 변경 — Antonina 결정)을 고쳤습니다. 화면의 모양이나 동작을 바꾸게 되는 11건은 고치지 않고 팀이 결정하도록 표로 남겼습니다. 1차 검토의 규칙 5개는 한 가지 예외를 빼고 지켜지고 있습니다. 한국어 화면은 자동 검사와 일부 화면만 눈으로 확인했으므로 한국어 문장은 한국어 사용자가 한 번 읽어 주세요.
 
 ## Why again
 
@@ -48,6 +48,7 @@ Screens covered: welcome, the four tour steps, Home (empty and filled), new item
 | F1 | Consistency | "Remind me later" is an outlined button on the Reminders tab and plain text without a border on the item screen. Same action, two looks; on the item screen it does not look like a button. Related to `pilot-03` and `session2-03` (people did not find "remind later"). | Item | The item screen uses the same outlined button. |
 | F2 | Consistency | Three section labels are typed in capitals ("SHOWN", "HIDDEN", "COMING BACK LATER"; in Russian too), all other section labels are in sentence case ("App preferences", "Reminders"). | Customize Home, Reminders tab | Sentence case in English and Russian. Korean has no capitals. |
 | F3 | Control | After "Used up" (or "Used one" on the last piece) a large question "buy again?" opens, and the Undo bar comes only after it is answered. To undo, the person first has to press "Skip". Reported by Antonina on 13 Dec from her phone. Rule 2 says a reversible action offers Undo at once. | Item, Reminders tab | The question has a third choice, "Undo: put it back". Nothing else in the question changed. |
+| F4 | Clarity | Settings mixed what a person sets with tools for finding faults: "Test notification" and "Notification log" sat among the reminder settings, "Usage statistics" among the app preferences; language came first although it is set once. | Settings | New order, decided by Antonina on 13 Dec: Reminders (the notification switch first: it was hard to find in the second test, `session2-02`), Home and family, Lists, App preferences (language, date format), Help with problems (test notification, notification log, usage statistics). No row was removed or renamed. |
 
 ## For the team — not changed
 
@@ -57,7 +58,6 @@ Screens covered: welcome, the four tour steps, Home (empty and filled), new item
 | T2 | Clarity | The same two actions are offered twice on one screen: rows "Add by photo" and "Add by voice", and the camera and microphone buttons next to the text box. | Assistant | Removing either changes the layout; `notes-06` and `pilot-06` are about the same area. |
 | T3 | Consistency | Three looks for "add": blue filled ("Add item", "Add"), light-blue filled ("+ New category", "+ Add a reminder"), white outlined ("Add item by hand" on the blue card). Rule 1 does not describe the light-blue one. | Home, Categories, Reminder settings, Shopping | A design decision: extend rule 1 or reduce to two looks. |
 | T4 | Clarity | The Undo bar covers the floating "Add item" button on All items and the lower part of Home for about nine seconds. Round 1 (K4) made it leave when the person moves on; it still covers a control while it is there. | All items, Home | Position of the bar is a layout decision. |
-| T5 | Clarity | Settings mix what a person sets with tools for finding faults: "Test notification" and "Notification log" sit in "Reminders", "Usage statistics" in "App preferences". | Settings | Needs a decision on grouping, for example a "Help with problems" block. |
 | T6 | Consistency | "Sign out" is red. For a guest it can lose the home (the app warns and offers to copy the home ID first), for a Google account it loses nothing. | Settings | Colour by kind of account would be a new rule. |
 | T7 | Consistency | Links that open a full list are worded three ways: "View all items", "View full list", "See all N". Round 1 (C9) set "See all". | Home | The big blue card was a deliberate change of the redesign after `pilot-01`; wording should be decided together with it. |
 | T8 | Clarity | The notification log shows the browser's own words (`default`, `granted`, `denied`, `prompt`) in every language. | Settings → Notification log | It is a tool for reporting a fault; translating the values would make reports harder to compare. Decide whether users should see it at all (see T5). |
@@ -78,5 +78,5 @@ Kept from round 1 and still true: the filter chips run off the screen and scroll
 
 ## Checks
 
-- `python3 tests/e2e.py` — 186 pass, `python3 tests/pilot_e2e.py` — pass, `node --test tests/assistant_logic.test.mjs` — 29 pass (button names in the assistant guide still match).
+- `python3 tests/e2e.py` — 187 pass, `python3 tests/pilot_e2e.py` — pass, `node --test tests/assistant_logic.test.mjs` — 29 pass (button names in the assistant guide still match).
 - The pictures are not stored in the repository; the script that makes them can be run again from `tests/` on request.

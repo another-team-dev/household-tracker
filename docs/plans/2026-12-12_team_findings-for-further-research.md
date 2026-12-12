@@ -55,4 +55,4 @@ Checked against the code on `main` (2026-12-12): none of these was changed.
 
 ## Also to do (added 13 Dec)
 - The 3C review (Consistency, Clarity, Control) was done on 29 Nov, before the redesign of 3 Dec. It has not been repeated on the current screens and should be.
-  - **Done on 13 Dec:** `docs/implementation/2026-12-13_design_three-c-review-round-2.md`. Two plain inconsistencies fixed; twelve findings (T1–T12) wait for the team's decision.
+  - **Done on 13 Dec:** `docs/implementation/2026-12-13_design_three-c-review-round-2.md`. Four things fixed (F1–F4); eleven findings (T1–T12 without T5) wait for the team's decision.

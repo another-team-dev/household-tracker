@@ -538,6 +538,8 @@ with sync_playwright() as p:
     go(hp, '#/items/all', '.chips'); n_before = hp.locator('#results a.row').count()
     hp.click('a.row:has-text("Face tonic")'); hp.click('text=Used up'); hp.get_by_role('button', name='Undo: put it back').click(); hp.wait_for_selector('text=Undone')
     go(hp, '#/items/all', '.chips'); ok(hp.locator('#results a.row').count() == n_before and hp.locator('a.row:has-text("Face tonic")').count() == 1, 'used up: the "buy again?" question has "Undo: put it back", and the item returns')
+    go(hp, '#/more', '.settings-group'); heads = hp.locator('.settings-group h2').all_inner_texts()
+    ok(heads == ['Reminders', 'Home and family', 'Lists', 'App preferences', 'Help with problems'] and hp.locator('.settings-group').nth(4).locator('[data-act=pushTest], [data-act=pushLog], [data-act=toggleStats]').count() == 3, 'Settings: everyday settings first, tools for finding faults in their own last group')
     hp.close()
     b.close()
 print('console errors:', errs)

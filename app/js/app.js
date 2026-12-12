@@ -1305,17 +1305,10 @@ function vMore() {
   const pending = S.shop.filter((x) => !x.checked).length;
   const canRename = S.hh.role === 'owner';
   return `<main class="page settings-page">${top(t('back'))}${h1(t('settings'), `${S.hh.name} · ${status}`)}
-    ${group(t('secApp'), [
-      setRow({ title: t('language'), control: langSwitch(), className: 'language-row' }),
-      setRow({ act: 'dateFmt', title: t('dateFormat'), sub: fmtDate(today()) }),
-      setRow({ title: t('statsTitle'), sub: t('statsSub'), control: `<button type="button" class="settings-switch" role="switch" aria-label="${t('statsTitle')}" aria-checked="${statsOn()}" data-act="toggleStats"><span></span></button>` }),
-    ])}
     ${group(t('secReminders'), [
+      pushSettings(),
       setRow({ href: '#/reminders/default', title: t('defaultReminders'), sub: t('defaultRemindersSub') }),
       setRow({ act: 'scopeSetting', title: t('scopeSetting'), sub: t('scope_' + (S.scope || 'ask')) }),
-      pushSettings(),
-      setRow({ act: 'pushTest', title: t('pushTest'), sub: t('pushTestSub') }),
-      setRow({ act: 'pushLog', title: t('pushLog'), sub: t('pushLogSub') }),
     ])}
     ${group(t('secHome'), [
       setRow({ act: canRename ? 'rename' : '', title: t('homeName'), sub: canRename ? S.hh.name : t('ownerOnlyRename') }),
@@ -1327,6 +1320,15 @@ function vMore() {
     ${group(t('secLists'), [
       setRow({ href: '#/shopping', title: t('shoppingList'), sub: t('nToBuy', { n: pending }) }),
       setRow({ href: '#/archive', title: t('archive'), sub: t('archiveSub'), value: String(S.archive.length) }),
+    ])}
+    ${group(t('secApp'), [
+      setRow({ title: t('language'), control: langSwitch(), className: 'language-row' }),
+      setRow({ act: 'dateFmt', title: t('dateFormat'), sub: fmtDate(today()) }),
+    ])}
+    ${group(t('secHelp'), [
+      setRow({ act: 'pushTest', title: t('pushTest'), sub: t('pushTestSub') }),
+      setRow({ act: 'pushLog', title: t('pushLog'), sub: t('pushLogSub') }),
+      setRow({ title: t('statsTitle'), sub: t('statsSub'), control: `<button type="button" class="settings-switch" role="switch" aria-label="${t('statsTitle')}" aria-checked="${statsOn()}" data-act="toggleStats"><span></span></button>` }),
     ])}
     <footer class="settings-footer">
       <button type="button" class="row" data-act="signOut"><span class="row-t danger">${t('signOut')}</span></button>
