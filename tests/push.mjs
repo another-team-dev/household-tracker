@@ -57,4 +57,14 @@ await dispatch('push', { data: { json: () => ({ ...notificationFor(expiry), acti
 assert.deepEqual(JSON.parse(JSON.stringify(notices[3].actions)), [{ action: "later5", title: "L".repeat(40) }]);
 await dispatch('push', { data: { json: () => ({ ...notificationFor(expiry), route: 'shopping' }) } });
 assert.equal(notices[4].actions.length, 0);
-console.log('PASS push provider policy, payload localization, worker deep links and remind-later buttons');
+// Turning notifications on must not wait for ever when the permission request is never answered.
+globalThis.location = { search: '', hostname: 'example.test' };
+globalThis.window = { isSecureContext: true, PushManager: function () {}, Notification: function () {} };
+Object.defineProperty(globalThis, 'navigator', { value: { serviceWorker: {} }, configurable: true });
+globalThis.Notification = { permission: 'default', requestPermission: () => new Promise(() => {}) };
+const { subscribeToPush } = await import('../app/js/push.js');
+await assert.rejects(subscribeToPush({}, 'user', 50), (e) => e.code === 'push_timeout');
+globalThis.Notification.requestPermission = async () => 'denied';
+assert.equal(await subscribeToPush({}, 'user', 50), false);
+
+console.log('PASS push provider policy, payload localization, worker deep links, remind-later buttons and the permission time-out');

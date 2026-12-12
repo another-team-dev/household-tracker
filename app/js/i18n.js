@@ -156,6 +156,8 @@ const TEXT = {
   push_blocked: ['Notifications are blocked. To receive them, allow this site in your browser settings.', '알림이 차단됐어요. 받으려면 브라우저 설정에서 이 사이트의 알림을 허용해 주세요.'],
   push_mock: ['Device notifications are off in the local preview.', '로컬 미리보기에서는 기기 알림을 보내지 않아요.'],
   pushError: ['Could not change your notification settings. Try again.', '기기 알림 설정을 바꾸지 못했어요. 다시 시도해 주세요.'],
+  pushNoAnswer: ['The permission request got no answer. Allow notifications for this app in your phone settings, or turn them on in the browser instead.', '권한 요청에 응답이 없어요. 휴대폰 설정에서 이 앱의 알림을 허용하거나, 브라우저에서 켜 주세요.'],
+  itemNotHere: ['This item is not in the home that is open here. A notification can be for another home, or for another browser where you use the app.', '여기서 열린 집에는 이 물품이 없어요. 알림이 다른 집이나, 이 앱을 쓰는 다른 브라우저의 것일 수 있어요.'],
   pushIsOff: ['Phone notifications are off on this device, so reminders show only inside the app.', '이 기기의 푸시 알림이 꺼져 있어서 알림이 앱 안에서만 보여요.'], pushTurnOn: ['Turn on', '켜기'], pushIsOn: ['Phone notifications are on for this device.', '이 기기에서 푸시 알림을 받고 있어요.'],
   inAppNotice: ['Check expiry and shopping reminders here. Phone notifications are managed in Settings.', '기한과 구매 알림을 여기서 확인해요. 기기 알림은 설정에서 관리할 수 있어요.'],
   purchaseReminders: ['Shopping reminders', '구매 알림'],
