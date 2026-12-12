@@ -1,8 +1,11 @@
 import { t, setLang, getLang, getLocale, SUPPORTED_LANGUAGES, fmtDate, fmtDateTime, dateState, maskDate, datePlaceholder, getDateFormat, setDateFormat, DATE_FORMATS } from './i18n.js';
 import { createApi } from './api.js';
 import { ASSISTANT_TARGET } from './config.js';
+import { APP_VERSION } from './version.js';
 import { existingSubscription, pushState, subscribeToPush, unsubscribeFromPush } from './push.js';
 const PARAMS = new URLSearchParams(location.search);
+// The name of the installed app follows the phone's language: 집기록 on a Korean system, My home on every other.
+if ((navigator.language || '').toLowerCase().startsWith('ko')) document.querySelector('link[rel=manifest]')?.setAttribute('href', './manifest.ko.webmanifest');
 const MOCK_MODE = PARAMS.has('mock');
 // The real AI assistant (photo, voice, text). Off on the published site until LIVE_ASSISTANT is set
 // in config.js; developers turn it on from localhost with ?ai=local or ?ai=supabase. When it is off,
@@ -138,6 +141,19 @@ function choose({ title, body = '', options, remember = '', cancel = t('cancel')
     $('#modal').querySelectorAll('[data-choice]').forEach((b) => b.addEventListener('click', () => { choose.remembered = !!$('#choose-remember')?.checked; done(options[b.dataset.choice]?.value ?? null); }));
     dismissable(() => done(null));
     $('#modal').querySelector('[data-choice]').focus();
+  });
+}
+
+// A notice with an optional list (what is new in a version). Resolves to true for the main button, false otherwise.
+function notice({ title, body = '', head = '', lines = [], ok = t('ok'), cancel = '' }) {
+  const trigger = document.activeElement;
+  return new Promise((resolve) => {
+    const list = lines.length ? `${head ? `<h3 class="notice-head">${esc(head)}</h3>` : ''}<ul class="notice-list">${lines.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>` : '';
+    $('#modal').innerHTML = `<div class="backdrop"><div class="sheet" id="notice" role="dialog" aria-modal="true" aria-labelledby="notice-title"><h2 id="notice-title">${esc(title)}</h2>${body ? `<p class="muted">${esc(body)}</p>` : ''}${list}<div class="row-btns">${cancel ? `<button type="button" class="btn soft" data-notice="no">${esc(cancel)}</button>` : ''}<button type="button" class="btn pri" data-notice="yes">${esc(ok)}</button></div></div></div>`;
+    const done = (value) => { closeDialog(trigger); resolve(value); };
+    $('#modal').querySelectorAll('[data-notice]').forEach((b) => b.addEventListener('click', () => done(b.dataset.notice === 'yes')));
+    dismissable(() => done(false));
+    $('#modal [data-notice=yes]').focus();
   });
 }
 
@@ -1216,7 +1232,7 @@ function vMore() {
     ])}
     <footer class="settings-footer">
       <button type="button" class="row" data-act="signOut"><span class="row-t danger">${t('signOut')}</span></button>
-      <p class="small muted">${t('version')}</p>
+      <p class="small muted">${t('versionLine', { v: APP_VERSION })}</p>
     </footer></main>`;
 }
 
@@ -1776,6 +1792,41 @@ window.addEventListener('hashchange', () => { render(); if (S.pendingTpl) run(as
 window.addEventListener('online', () => { $('#offline').hidden = true; });
 window.addEventListener('offline', () => { $('#offline').hidden = false; });
 
+// ---------- Updates ----------
+// The app is a website, so a new release arrives by itself the next time the app is opened. Two things are said to the user:
+// (1) an app that has stayed open is running the old release: offer to load the new one;
+// (2) after a new release has loaded: say once what is new. The texts come from version.json, in the user's language.
+const newerVersion = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let n = 0; n < 3; n++) if ((x[n] || 0) !== (y[n] || 0)) return (x[n] || 0) > (y[n] || 0); return false; };
+const kept = (store, key) => { try { return store.getItem(key); } catch { return null; } };
+const keep = (store, key, value) => { try { store.setItem(key, value); } catch { /* private mode */ } };
+const newsSince = (info, since) => (Array.isArray(info.log) ? info.log : []).filter((entry) => newerVersion(entry.version, since)).flatMap((entry) => entry[getLang()] || entry.en || []).slice(0, 8);
+let versionCheckedAt = 0;
+async function checkVersion(knownUser) {
+  // Never on top of another dialog, the first-use tour, a recording or a waiting answer.
+  if ($('#modal').childElementCount || S.onboardingStep !== null || recognizer || S.typing) return;
+  versionCheckedAt = Date.now();
+  let info;
+  try { const r = await fetch('./version.json', { cache: 'no-store' }); if (!r.ok) return; info = await r.json(); } catch { return; }
+  if (typeof info?.version !== 'string' || $('#modal').childElementCount) return;
+  if (newerVersion(info.version, APP_VERSION)) {
+    // Asked once per version in one sitting: "Later" and a reload that did not bring the new files both stop the question.
+    if (kept(sessionStorage, 'ht-update-asked') === info.version) return;
+    keep(sessionStorage, 'ht-update-asked', info.version);
+    if (!(await notice({ title: t('updTitle', { v: info.version }), body: t('updBody'), head: t('newsHead'), lines: newsSince(info, APP_VERSION), ok: t('updNow'), cancel: t('updLater') }))) return;
+    try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch { /* the reload below still asks the server */ }
+    location.reload();
+    return;
+  }
+  const seen = kept(localStorage, 'ht-version');
+  if (seen === APP_VERSION) return;
+  keep(localStorage, 'ht-version', APP_VERSION);
+  if (!seen && !knownUser) return; // a new user has nothing to compare with
+  const lines = newsSince(info, seen || '0');
+  if (lines.length) await notice({ title: t('newsTitle', { v: APP_VERSION }), head: t('newsHead'), lines });
+}
+// An installed app can stay open for days: look again when it comes back to the front, at most every ten minutes.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.ready && Date.now() - versionCheckedAt > 600_000) checkVersion(true); });
+
 async function start() {
   S.ready = false; render();
   await enter();
@@ -1793,7 +1844,9 @@ async function start() {
   try {
     api = await createApi();
     S.user = await api.user();
+    const knownUser = Boolean(S.user);
     if (S.user) await start(); else render();
+    checkVersion(knownUser);
   } catch (e) { console.error(e); $('#app').innerHTML = `<main class="page"><p class="empty">${esc(friendly(e))}</p><button class="btn pri" onclick="location.reload()">${t('retry')}</button></main>`; }
   if ('serviceWorker' in navigator && !MOCK_MODE) navigator.serviceWorker.register('./sw.js').catch(() => {});
 })();

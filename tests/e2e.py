@@ -469,6 +469,38 @@ with sync_playwright() as p:
     go(pg, '#/alerts', '[data-act=snooze]'); pg.click('[data-act=snooze]'); pg.click('text=Tomorrow at 09:00'); pg.wait_for_selector('text=COMING BACK LATER')
     go(pg, '#/home', '.assist-card'); attention = pg.locator('section:has(h2:has-text("Needs attention"))')
     ok('1 reminder put off until later' in attention.inner_text() and 'Nothing is due' not in attention.inner_text() and attention.locator('a[href="#/alerts"]').count() == 1, 'Home does not say "nothing is due" while a due item is only put off; it links to Reminders')
+    # ---- the app's name and the notice about updates ----
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parent.parent / 'app'
+    info = json.loads((root / 'version.json').read_text(encoding='utf-8'))
+    running = re.search(r"APP_VERSION = '([^']+)'", (root / 'js' / 'version.js').read_text(encoding='utf-8')).group(1)
+    names = [json.loads((root / f).read_text(encoding='utf-8')) for f in ('manifest.webmanifest', 'manifest.ko.webmanifest')]
+    ok(info['version'] == running and info['log'][0]['version'] == running and all(info['log'][0].get(k) for k in ('en', 'ko', 'ru')), 'version.json and js/version.js name the same version, with notes in three languages')
+    ok('./js/version.js' in (root / 'sw.js').read_text(encoding='utf-8') and './manifest.ko.webmanifest' in (root / 'sw.js').read_text(encoding='utf-8'), 'the service worker keeps the version file and the Korean manifest')
+    ok([n['name'] for n in names] == ['My home', '집기록'] and [n['short_name'] for n in names] == ['My home', '집기록'] and names[0]['icons'] == names[1]['icons'], 'installed name: My home, and 집기록 in the Korean manifest')
+    ok(pg.get_attribute('link[rel=manifest]', 'href') == './manifest.webmanifest' and pg.title() == 'My home', 'a phone that is not set to Korean installs the app as My home')
+    kr = b.new_page(viewport={'width': 390, 'height': 844}, locale='ko-KR'); kr.goto(URL); kr.wait_for_selector('button[data-act=guest]')
+    ok(kr.get_attribute('link[rel=manifest]', 'href') == './manifest.ko.webmanifest', 'a phone set to Korean installs the app as 집기록'); kr.close()
+    go(pg, '#/home', '.assist-card')
+    ok(pg.locator('#notice').count() == 0 and pg.evaluate("localStorage.getItem('ht-version')") == running, 'a new user sees no update notice; the version is remembered silently')
+    go(pg, '#/more', '.settings-footer'); ok(f'Version {running}' in pg.inner_text('.settings-footer'), 'Settings show the running version'); go(pg, '#/home', '.assist-card')
+    # someone who used the app before this release: told once what is new
+    pg.evaluate("localStorage.setItem('ht-version', '1.0.0')"); pg.reload(); pg.wait_for_selector('#notice')
+    ok(f'updated to version {running}' in pg.inner_text('#notice h2') and pg.locator('#notice .notice-list li').count() == len(info['log'][0]['en']) and pg.locator('#notice [data-notice=no]').count() == 0, 'after an update the app says once what is new, in the user language')
+    pg.click('#notice [data-notice=yes]'); pg.wait_for_selector('#notice', state='detached'); pg.reload(); pg.wait_for_selector('h1:has-text("My home")'); pg.wait_for_timeout(500)
+    ok(pg.locator('#notice').count() == 0, 'the "what is new" notice is not repeated')
+    # an app left open while a new release came out: offered once, with Later
+    newer = {'version': '9.9.9', 'date': '2027-01-01', 'log': [{'version': '9.9.9', 'en': ['Something new'], 'ko': ['새 기능'], 'ru': ['Новое']}] + info['log']}
+    pg.route('**/version.json', lambda route: route.fulfill(status=200, content_type='application/json', body=json.dumps(newer)))
+    pg.reload(); pg.wait_for_selector('#notice')
+    ok('Version 9.9.9 is ready' in pg.inner_text('#notice h2') and pg.locator('#notice .notice-list li').all_inner_texts() == ['Something new'] and pg.inner_text('#notice [data-notice=yes]') == 'Update now', 'a newer release on the server is offered with its notes')
+    pg.click('#notice [data-notice=no]'); pg.wait_for_selector('#notice', state='detached'); pg.reload(); pg.wait_for_selector('h1:has-text("My home")'); pg.wait_for_timeout(500)
+    ok(pg.locator('#notice').count() == 0, 'after "Later" the offer is not repeated in the same sitting')
+    pg.evaluate("sessionStorage.removeItem('ht-update-asked')"); pg.reload(); pg.wait_for_selector('#notice')
+    with pg.expect_navigation(): pg.click('#notice [data-notice=yes]')
+    pg.wait_for_selector('h1:has-text("My home")'); pg.wait_for_timeout(500)
+    ok(pg.locator('#notice').count() == 0, '"Update now" reloads the app, and a reload that brings nothing new does not ask again')
+    pg.unroute('**/version.json')
     b.close()
 print('console errors:', errs)
 sys.exit(1 if fails or errs else 0)
