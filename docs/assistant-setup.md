@@ -55,7 +55,7 @@ On Supabase the function:
 - checks the session and that the user belongs to the household;
 - loads the household's 80 most recently changed items and its categories from the database (the
   items the app sends are ignored there, so an answer can only update the user's own items);
-- reserves one request from the daily budget (12 per user, 100 for the whole project; photos count too);
+- reserves one request from the daily budget (30 per user, 600 for the whole project since 13 Dec 2026, before that 12 and 100; photos count too);
 - calls POSTECH and checks every field of the answer before returning it.
 
 ## Checks before turning it on
