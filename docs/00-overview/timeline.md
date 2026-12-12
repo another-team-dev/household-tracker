@@ -51,8 +51,8 @@ related: [docs/meetings/README.md, docs/research/README.md]
 | 12-02 | Namheon: 팀 문서화 가이드 v2 공유. Ma 교수님 피드백(대상 밖 사용자도 테스트) |
 | 12-03 ~ 12-04 | Beomsoon: 재디자인, 웹 푸시 (PR #5, #6) |
 | 12-03 ~ 12-07 | Jihan: 실제 AI 연결 (PR #7 ~ #10) |
-| 12-08 ~ | Antonina: 5일 일지형 테스트 시작 |
+| 12-07 ~ 12-11 | Antonina: 5일 일지형 테스트 (결과: `research/2026-12-12_team_diary-study-results.md`) |
 | 12-10 | 사용성 테스트 2회차 결과 공유 (13개 발견) |
 | 12-11 | Antonina: 수정 PR #11 ~ #25. Beomsoon: 온보딩 |
 | 12-12 | Namheon: 문서 소급 정리, Google 로그인 계획 |
-| 12-14 | 최종 마감·발표 (채팅에 12/14와 12/15가 모두 나옴, `TO VERIFY`) |
+| 12-14 | 최종 마감·발표 (12/14로 확인: Antonina, 2026-12-12. 12/15는 11/30 회의 메모의 날짜) |

@@ -5,8 +5,8 @@ author: Namheon Kim
 area: team
 type: research
 status: final
-summary_en: Design of the five-day diary-style test Antonina started on 8 Dec: entry form, daily mini-tasks, final form.
-event_date: 2026-12-08
+summary_en: Design of the five-day diary-style test Antonina ran from 7 to 11 Dec: entry form, daily mini-tasks, final form.
+event_date: 2026-12-07
 related: [docs/research/2026-12-02_team_professor-feedback-double-diamond.md]
 ---
 
@@ -15,7 +15,7 @@ related: [docs/research/2026-12-02_team_professor-feedback-double-diamond.md]
 > **기록 방식:** 소급 정리 문서입니다. 2026-12-12에 팀 카카오톡 대화 기록을 근거로 정리했고, 대화에 없는 내용은 쓰지 않았습니다. 확인이 필요한 부분은 `TO VERIFY`로 표시했습니다.
 
 ## 무엇인가
-Antonina가 12/8에 시작한, 며칠에 걸쳐 참여자가 **자기 물건으로** 앱을 쓰고 매일 짧은 설문을 남기는 테스트입니다. 본인이 진행하는 사용성 테스트의 일부라고 설명했습니다. 10월에 꼽은 가장 어려운 문제가 "사용자가 금방 입력을 그만둔다"였다는 점에서, 하루짜리 테스트로는 볼 수 없는 부분을 보는 방식입니다(이 해석은 정리하며 붙인 것).
+Antonina가 12/7(월)에 시작해 12/11(금)까지 진행한, 며칠에 걸쳐 참여자가 **자기 물건으로** 앱을 쓰고 매일 짧은 설문을 남기는 테스트입니다. 본인이 진행하는 사용성 테스트의 일부라고 설명했습니다. 10월에 꼽은 가장 어려운 문제가 "사용자가 금방 입력을 그만둔다"였다는 점에서, 하루짜리 테스트로는 볼 수 없는 부분을 보는 방식입니다(이 해석은 정리하며 붙인 것).
 
 ## 참여 방법 (참여자에게 보낸 안내)
 1. 폰에서 앱을 열고 "계정 없이 시작".
@@ -39,4 +39,6 @@ Antonina가 12/8에 시작한, 며칠에 걸쳐 참여자가 **자기 물건으�
 Antonina가 팀원도 같은 과정을 해 보라고 권했습니다. 통계에도 도움이 되고, 개발자가 사용자와 같은 상황을 겪어 보는 의미가 있다는 이유입니다.
 
 ## 결과
-설문 응답과 분석은 이 저장소에 없습니다. 최종 발표 자료에 들어갈 예정입니다 (`TO VERIFY`).
+중간 결과: `docs/research/2026-12-12_team_diary-study-results.md` (참여자 8명, 일일 설문 36건, 마지막 설문 7건. 마지막 설문 1건이 들어오면 갱신).
+
+> 수정: Antonina Chibisova, 2026-12-12. 시작일을 12/8에서 12/7로 고쳤습니다 (첫 시작 설문이 12/7에 제출됨). 파일 이름의 날짜는 링크를 위해 그대로 두었습니다. 결과 문서 링크 추가.

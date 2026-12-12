@@ -58,7 +58,7 @@ Antonina가 작성한 "Household Tracker: usability test script (Version new)"�
 `moderator-rules.md`, `test-home-setup.md`, `welcome-consent-practice.md`, `measures-seq-and-sus.md`, `severity-scale.md`, `closing-interview.md`, `changes-after-pilot.md`
 
 ## 저장소에 없는 것
-참여자별 결과(성공, 시간, SEQ, SUS)와 심각도가 매겨진 문제 목록. 채팅에 공유된 요약만 `docs/research/`에 옮겨져 있습니다. 대본이 약속한 "결과물"이 저장소에 올라오면 조사 기록이 완성됩니다.
+심각도가 매겨진 문제 목록. 2회차의 과제별 결과(성공, 시간, SEQ, SUS)는 2026-12-12에 추가됐습니다: `docs/research/2026-12-12_team_usability-session-2-results.md` (Antonina). 대본이 계획한 5회 중 기록된 본 세션은 이 1회입니다. 대본이 약속한 "결과물"이 저장소에 올라오면 조사 기록이 완성됩니다.
 
 ## 페르소나 이름
 대본에서 주 페르소나가 **"Dana"**로 불립니다. 10/17 회의의 페르소나 초안에 이름이 붙은 형태입니다.
