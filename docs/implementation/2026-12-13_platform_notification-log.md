@@ -51,3 +51,9 @@ Settings → Reminders → **Notification log**. A dialog with one line about th
 
 ## Version
 1.1.1, cache `v34`. The update note also names the notification fixes of #31. Someone who comes from 1.0.0 sees the notes of both releases, eight lines at most.
+
+## Update, 13 Dec: steps also go to the usage statistics
+
+From version 1.1.2 the steps of this log (step, kind of reminder, number listed, time; no names or texts) are also added to the usage statistics when the app is opened, unless the user turned the statistics off. See `docs/implementation/2026-12-13_platform_usage-statistics.md`.
+
+**한국어:** 1.1.2부터 이 기록의 단계(이름·내용 제외)는 앱을 열 때 사용 통계에도 추가됩니다. 사용자가 통계를 끄면 보내지 않습니다.

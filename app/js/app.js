@@ -3,6 +3,7 @@ import { createApi } from './api.js';
 import { ASSISTANT_TARGET } from './config.js';
 import { APP_VERSION } from './version.js';
 import { existingSubscription, pushState, subscribeToPush, unsubscribeFromPush } from './push.js';
+import { track, flush, startLog, statsOn, setStats, tidy } from './log.js';
 const PARAMS = new URLSearchParams(location.search);
 // The name of the installed app follows the phone's language: 집기록 on a Korean system, My home on every other.
 if ((navigator.language || '').toLowerCase().startsWith('ko')) document.querySelector('link[rel=manifest]')?.setAttribute('href', './manifest.ko.webmanifest');
@@ -91,16 +92,18 @@ const back = () => { if (history.length > 1) history.back(); else go('#/home'); 
 let toastTimer;
 function toast(message, undo) {
   clearTimeout(toastTimer);
-  S.undo = undo || null;
+  S.undo = undo || null; S.undoAct = undo ? lastAct : '';
   S.toastRoute = location.hash; S.toastMoves = 0;
   $('#toast').innerHTML = `<div class="toast" role="status"><span>${esc(message)}</span>${undo ? `<button data-act="undo">${t('undo')}</button>` : ''}<button class="toast-x" data-act="closeToast" aria-label="${t('close')}">${icon('close')}</button></div>`;
   toastTimer = setTimeout(closeToast, undo ? 9000 : 4000);
 }
 function closeToast() { clearTimeout(toastTimer); $('#toast').innerHTML = ''; S.undo = null; }
 function busy(on) { $('#busy').hidden = !on; }
+// The last button pressed, by its internal name: says where an error or an undo happened.
+let lastAct = '';
 async function run(fn) {
   busy(true);
-  try { await fn(); } catch (e) { console.error(e); toast(friendly(e)); } finally { busy(false); }
+  try { await fn(); } catch (e) { console.error(e); track(e?.user ? 'action_refused' : 'action_failed', { act: lastAct, ...(e?.user ? {} : { message: tidy(e) }) }); toast(friendly(e)); } finally { busy(false); }
 }
 const fail = (m) => { throw Object.assign(new Error(m), { user: true }); };
 function friendly(e) {
@@ -966,15 +969,21 @@ async function askAI(payload, shown) {
   if (editId) history.push({ role: 'user', text: `This item form is for editing the existing inventory item with id ${editId}. Only update that item for this request.` });
   const mine = say('user', shown.text, { live: true, ...(shown.extra || {}) });
   S.typing = true; drawChat();
+  const input = payload.type === 'image' ? (payload.text ? 'photo_and_text' : 'photo') : payload.source === 'voice' ? 'voice' : 'text', asked = Date.now(), emptyHome = !S.items.length;
   let res;
   try {
     res = await api.askAssistant({ ...payload, householdId: home, today: today(), lang: getLang(), categories: S.cats.map((c) => c.name), items: aiItems(), shopping: S.shop.filter((x) => !x.checked).map((x) => ({ id: x.id, name: x.name, quantity: num(x.quantity) })), reminders: aiReminders(), now: localTime(new Date()), history });
   } catch (e) {
     console.error(e);
+    const m = String(e?.message || '');
+    track('assistant', { input, outcome: e.assistantLimit ? 'daily_limit' : e.code || (/provider_limit|answered 429/.test(m) ? 'service_busy' : /provider_timeout|timed out/.test(m) ? 'service_slow' : 'failed'), seconds: Math.round((Date.now() - asked) / 1000), ...(e.assistantLimit || e.code ? {} : { message: tidy(e) }) });
     if (sameSession()) { S.typing = false; say('bot', aiError(e), { error: true }); }
     return;
   }
   if (!sameSession()) return;
+  const n = (list) => (Array.isArray(list) ? list.length : 0);
+  track('assistant', { input, outcome: n(res.add) + n(res.update) + n(res.archive) + n(res.shop) + n(res.remind) + n(res.bought) + n(res.crossed) ? 'changed' : res.question ? 'asked_back' : 'answered', added: n(res.add), updated: n(res.update), archived: n(res.archive), asked_back: Boolean(res.question), corrected: Boolean(res.corrected_text), photos: n(payload.images), seconds: Math.round((Date.now() - asked) / 1000) });
+  if (emptyHome && n(res.add)) firstItem('assistant_' + input);
   // Spoken words the assistant corrected by context: show the corrected sentence, keep what was heard underneath.
   if (res.corrected_text && res.corrected_text.trim() !== mine.text.trim()) { mine.heard = mine.text; mine.text = res.corrected_text.trim(); }
   if (editId) {
@@ -1062,7 +1071,7 @@ function toggleVoice() {
   if (recognizer) { recognizer.finish(); return; }
   const draftBefore = S.assistantDraft || '';
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { toast(t('voiceUnsupported')); return; }
+  if (!SR) { track('voice', { step: 'unsupported' }); toast(t('voiceUnsupported')); return; }
   const rec = new SR(), [code, label] = voiceLang(), started = recStarted = Date.now();
   let kept = '', finals = [], interim = '', complained = false, finishing = false, fatal = false, cancelled = false, quiet = null;
   const alts = [];
@@ -1092,6 +1101,7 @@ function toggleVoice() {
   };
   rec.onerror = (e) => {
     console.info('[voice] error:', e.error);
+    if (e.error !== 'aborted' && !(e.error === 'no-speech' && said())) track('voice', { step: 'error', why: String(e.error) });
     if (e.error === 'no-speech' && said()) return; // silence after some words: the pause timer decides when to send
     fatal = true;
     if (/not-allowed|service-not-allowed/.test(e.error)) complain('voiceDenied');
@@ -1111,13 +1121,14 @@ function toggleVoice() {
     if (cancelled) { const box = chatBox(); if (box) { box.value = draftBefore; fitComposer(); } S.assistantDraft = draftBefore; closeToast(); return; }
     const text = said();
     console.info('[voice] heard:', JSON.stringify(text));
+    track('voice', { step: text ? 'heard' : 'nothing', seconds: Math.round((Date.now() - started) / 1000) });
     if (!text) { if (!complained) complain('voiceNothing'); return; }
     closeToast();
     const box = chatBox(); if (box) { box.value = ''; fitComposer(); }
     run(() => sendChat(text, { source: 'voice', alternatives: alts }));
   };
   recognizer = { finish, cancel };
-  try { rec.start(); } catch (err) { recognizer = null; clearInterval(tick); console.info('[voice] start failed:', err); toast(t('voiceFailed')); }
+  try { rec.start(); track('voice', { step: 'started' }); } catch (err) { recognizer = null; clearInterval(tick); console.info('[voice] start failed:', err); track('voice', { step: 'start_failed' }); toast(t('voiceFailed')); }
   showListening();
 }
 function aiComposer() {
@@ -1199,6 +1210,49 @@ function pushSettings() {
   return setRow({ title: t('pushTitle'), sub: t('push_' + state), control });
 }
 
+// The first thing a new home gets: how it was added and how long after the app was first opened on this device.
+function firstItem(via) {
+  const opened = Number(localStorage.getItem('ht-first')) || 0;
+  track('first_item', { via, ...(opened ? { minutes: (Date.now() - opened) / 60000 } : {}) });
+}
+function deviceInfo() {
+  const m = navigator.userAgent.match(/(SamsungBrowser|EdgA?|OPR|Firefox|FxiOS|CriOS|Chrome|Version)\/(\d+)/);
+  const browser = m ? `${{ SamsungBrowser: 'Samsung Internet', Version: 'Safari', CriOS: 'Chrome', FxiOS: 'Firefox', OPR: 'Opera', Edg: 'Edge', EdgA: 'Edge' }[m[1]] || m[1]} ${m[2]}` : '?';
+  return { browser, installed: matchMedia('(display-mode: standalone)').matches || document.referrer.startsWith('android-app://') };
+}
+// Usage statistics (js/log.js): where the counts go, and what is the same for every one of them.
+startLog(async (events) => {
+  if (MOCK_MODE) { (window.__htEvents ||= []).push(...events); return; }
+  if (!S.user) throw new Error('not signed in yet');
+  await api.rpc('log_app_events', { events });
+}, () => { const d = deviceInfo(); return { app_version: APP_VERSION, lang: getLang(), shell: d.installed ? 'app' : 'tab', browser: d.browser }; });
+if (MOCK_MODE) window.__htFlush = flush; // the tests read what would have been sent
+window.addEventListener('error', (e) => track('error', { message: tidy(e.error || e.message), screen: route().name }));
+window.addEventListener('unhandledrejection', (e) => track('error', { message: tidy(e.reason), screen: route().name, promise: true }));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+// The reminder log that the service worker keeps on this device: steps not sent before are added to the statistics.
+async function sendPushLog() {
+  try {
+    const cache = await caches.open('ht-push-log'), key = (await cache.keys())[0];
+    const rows = key ? await (await cache.match(key)).json() : [], last = Number(localStorage.getItem('ht-push-sent')) || 0;
+    const fresh = (Array.isArray(rows) ? rows : []).filter((r) => r && r.at > last).reverse();
+    for (const r of fresh) track('push', { step: String(r.step), about: String(r.kind || ''), ...(Number.isInteger(r.listed) ? { listed: r.listed } : {}), ...(r.error ? { message: tidy(r.error) } : {}), device_time: new Date(r.at).toISOString() });
+    if (fresh.length) localStorage.setItem('ht-push-sent', String(fresh[fresh.length - 1].at));
+  } catch { /* no cache storage: nothing to send */ }
+}
+// Buttons whose press is itself a fact worth counting. Everything else is counted where its result is known.
+function countPress(act, d) {
+  if (act === 'undo') track('undo', { after: S.undoAct || '?' });
+  else if (act === 'chatUndo') track('undo', { after: 'assistant' });
+  else if (act === 'chatRedo') track('redo', { after: 'assistant' });
+  else if (act === 'onboardingStep') track('tour', { step: Number(d.step) + 1, of: ONBOARDING.length });
+  else if (act === 'endOnboarding') track('tour', { step: Number(S.onboardingStep) + 1, of: ONBOARDING.length, ended: Number(S.onboardingStep) + 1 >= ONBOARDING.length ? 'finished' : 'skipped' });
+  else if (act === 'voiceCancel') track('voice', { step: 'cancelled' });
+  else if (act === 'aiPhoto') track('photo', { step: 'opened' });
+  else if (act === 'dropPhoto') track('photo', { step: 'removed' });
+  else if (act === 'guest') track('start', { how: 'guest' });
+}
+
 // The reminder log of this device, written by the service worker (sw.js). Shown as text so it can be copied and sent to the team.
 async function pushLogText() {
   let rows = [];
@@ -1206,9 +1260,7 @@ async function pushLogText() {
     const cache = await caches.open('ht-push-log'), key = (await cache.keys())[0];
     rows = key ? await (await cache.match(key)).json() : [];
   } catch { rows = []; }
-  const ua = navigator.userAgent, m = ua.match(/(SamsungBrowser|EdgA?|OPR|Firefox|FxiOS|CriOS|Chrome|Version)\/(\d+)/);
-  const browser = m ? `${{ SamsungBrowser: 'Samsung Internet', Version: 'Safari', CriOS: 'Chrome', FxiOS: 'Firefox', OPR: 'Opera', Edg: 'Edge', EdgA: 'Edge' }[m[1]] || m[1]} ${m[2]}` : '?';
-  const installed = matchMedia('(display-mode: standalone)').matches || document.referrer.startsWith('android-app://');
+  const { browser, installed } = deviceInfo();
   const permission = 'Notification' in window ? Notification.permission : 'unsupported';
   const head = t('pushLogDevice', { b: browser, a: t(installed ? 'pushLogApp' : 'pushLogTab'), p: permission, on: t(S.pushOn ? 'pushLogSubOn' : 'pushLogSubOff'), v: APP_VERSION });
   const line = (r) => `${fmtDateTime(r.at)}  ${t('pushStep_' + r.step)}${r.step === 'failed' && r.error ? ' ' + r.error : ''}${Number.isInteger(r.listed) ? ' ' + t('pushLogListed', { n: r.listed }) : ''}`;
@@ -1232,6 +1284,7 @@ function vMore() {
     ${group(t('secApp'), [
       setRow({ title: t('language'), control: langSwitch(), className: 'language-row' }),
       setRow({ act: 'dateFmt', title: t('dateFormat'), sub: fmtDate(today()) }),
+      setRow({ title: t('statsTitle'), sub: t('statsSub'), control: `<button type="button" class="settings-switch" role="switch" aria-label="${t('statsTitle')}" aria-checked="${statsOn()}" data-act="toggleStats"><span></span></button>` }),
     ])}
     ${group(t('secReminders'), [
       setRow({ href: '#/reminders/default', title: t('defaultReminders'), sub: t('defaultRemindersSub') }),
@@ -1424,6 +1477,7 @@ const A = {
   filter: (d) => { S.filter = d.f; render(); },
   tip: (d, el) => { const p = el.closest('.field').querySelector('.tip'); p.hidden = !p.hidden; el.setAttribute('aria-expanded', String(!p.hidden)); },
   pick: (d) => { const n = $(`[data-native="${d.for}"]`), cur = toIso($(`#f-${d.for}`).value); if (cur) n.value = cur; try { n.showPicker(); } catch { n.focus(); } },
+  toggleStats: () => { const on = !statsOn(); if (!on) { track('stats_off'); flush(); } setStats(on); render(); },
   pushLog: () => run(async () => {
     const text = await pushLogText();
     if (!await ask({ title: t('pushLog'), body: text, ok: t('copy'), cancel: t('close') })) return;
@@ -1433,9 +1487,9 @@ const A = {
     if (MOCK_MODE || pushState() !== 'available') return;
     try {
       if (S.pushOn) { await unsubscribeFromPush(api, S.user.id); S.pushOn = false; }
-      else S.pushOn = await subscribeToPush(api, S.user.id);
+      else { S.pushOn = await subscribeToPush(api, S.user.id); track('push_switch', { result: S.pushOn ? 'on' : 'refused' }); }
       render();
-    } catch (e) { S.pushOn = Boolean(await existingSubscription().catch(() => null)); render(); toast(t(e?.code === 'push_timeout' ? 'pushNoAnswer' : 'pushError')); }
+    } catch (e) { S.pushOn = Boolean(await existingSubscription().catch(() => null)); render(); track('push_switch', { result: e?.code === 'push_timeout' ? 'no_answer' : 'failed', message: tidy(e) }); toast(t(e?.code === 'push_timeout' ? 'pushNoAnswer' : 'pushError')); }
   }),
   dateFmt: () => run(async () => { const v = await choose({ title: t('dateFormat'), body: t('dateFormatQ'), options: Object.keys(DATE_FORMATS).map((k) => ({ value: k, on: k === getDateFormat(), label: fmtDate(today(), k) + '  ·  ' + datePlaceholder(k) })) }); if (!v) return; setDateFormat(v); render(); await api.saveSettings(S.user.id, { date_format: v }).catch(() => {}); }),
   snooze: (d) => run(async () => {
@@ -1720,7 +1774,12 @@ async function saveItem() {
   }
   if (row.manufactured_on && row.printed_date && row.printed_date < row.manufactured_on) return err(t('errDateOrder'));
   await run(async () => {
-    if (d.id) { await api.update('items', d.id, row); await load('items'); S.draft = null; back(); toast(t('saved')); return; }
+    if (d.id) {
+      const was = item(d.id), minutes = was?.created_at ? (Date.now() - new Date(was.created_at)) / 60000 : null;
+      const changed = was ? ['name', 'quantity', 'unit', 'category_id', 'date_type', 'printed_date', 'opened_on', 'after_opening_days', 'manufactured_on', 'interval_days'].filter((k) => k in row && String(row[k] ?? '') !== String(was[k] ?? '')) : [];
+      if (changed.length) track(minutes !== null && minutes <= 15 ? 'early_edit' : 'edit', { fields: changed.join(' '), ...(minutes !== null && minutes <= 15 ? { minutes } : {}) });
+      await api.update('items', d.id, row); await load('items'); S.draft = null; back(); toast(t('saved')); return;
+    }
     const matches = S.items.filter((i) => normalizeName(i.name) === normalizeName(name));
     if (matches.length) {
       const decision = await choose({ title: t('duplicateTitle', { name }), body: t('duplicateChoices'), cancel: t('keepEditing'),
@@ -1729,7 +1788,10 @@ async function saveItem() {
       if (!decision) return;
       if (decision !== 'new') { S.draft = null; go(`#/item/${decision}`); return; }
     }
+    const emptyHome = !S.items.length;
     const made = await api.insert('items', { household_id: S.hh.id, ...row });
+    track('item_added', { via: 'form', date_type: row.date_type });
+    if (emptyHome) firstItem('form');
     await load('items'); S.draft = null; S.q = ''; back();
     toast(t('addedDone', { name }), async () => { await api.remove('items', made.id); await load('items'); render(); toast(t('undone')); });
   });
@@ -1753,12 +1815,13 @@ document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
   e.preventDefault();
+  lastAct = el.dataset.act; countPress(lastAct, el.dataset);
   A[el.dataset.act]?.(el.dataset, el);
 });
 document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target;
-  if (f.id === 'item-form') saveItem();
+  if (f.id === 'item-form') { lastAct = 'saveItem'; saveItem(); }
   if (f.id === 'assistant-form' && AI_ON && !S.typing) { if (touchScreen()) document.activeElement?.blur(); run(() => sendChat(f.elements.message.value.trim())); }
   if (f.id === 'join-form') { const el = f.elements.code; if (!el.value.trim()) { mark(el, t('errCodeFormat')); return el.focus(); } if (check(el, true)) return el.focus(); run(async () => { S.user = await api.user(); if (!S.user) await signInNewGuest(); await api.rpc('join_household', { code: el.value.trim().toLowerCase() }); await start(); }); }
   if (f.id === 'shop-form') run(async () => { const name = f.elements.name.value.trim(); if (!name) return; const linked = S.items.find((i) => i.name.toLowerCase() === name.toLowerCase()); await api.insert('shopping_entries', { household_id: S.hh.id, name, quantity: 1, unit: linked?.unit || '', item_id: linked?.id || null }); await load('shop'); render(); $('#shop-form input')?.focus(); });
@@ -1781,7 +1844,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target;
-  if (el.id === 'photo-in' && el.files?.[0]) { const files = [...el.files]; el.value = ''; run(() => attachPhoto(...files)); }
+  if (el.id === 'photo-in' && el.files?.[0]) { const files = [...el.files]; el.value = ''; lastAct = 'attachPhoto'; track('photo', { step: 'picked', count: files.length }); run(() => attachPhoto(...files)); }
   if (el.dataset.shop) run(async () => {
     const id = el.dataset.shop;
     if (pendingShopChanges.has(id)) return;
@@ -1864,6 +1927,9 @@ async function start() {
   S.pushOn = !MOCK_MODE && pushState() === 'available' && Boolean(await existingSubscription().catch(() => null));
   resumeOnboarding();
   S.ready = true; render();
+  if (!localStorage.getItem('ht-first')) localStorage.setItem('ht-first', String(Date.now()));
+  track('app_open', { push_on: Boolean(S.pushOn), items: S.items.length > 20 ? 'over_20' : S.items.length > 5 ? '6_to_20' : S.items.length ? '1_to_5' : 'none', members: S.hh?.role || '' });
+  sendPushLog();
   $('#tour-heading')?.focus({ preventScroll: true });
 }
 (async () => {

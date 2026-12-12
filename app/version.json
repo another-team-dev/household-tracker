@@ -1,7 +1,20 @@
 {
-  "version": "1.1.1",
+  "version": "1.1.2",
   "date": "2026-12-13",
   "log": [
+    {
+      "version": "1.1.2",
+      "date": "2026-12-13",
+      "en": [
+        "The app now counts what works and what fails (no item names, words or photos). You can turn this off in Settings."
+      ],
+      "ko": [
+        "이제 앱이 잘 된 일과 실패한 일의 횟수를 셉니다(물건 이름, 입력 내용, 사진은 제외). 설정에서 끌 수 있습니다."
+      ],
+      "ru": [
+        "Приложение теперь считает, что сработало и что нет (без названий предметов, ваших слов и фото). Это можно выключить в настройках."
+      ]
+    },
     {
       "version": "1.1.1",
       "date": "2026-12-13",

@@ -500,7 +500,26 @@ with sync_playwright() as p:
     with pg.expect_navigation(): pg.click('#notice [data-notice=yes]')
     pg.wait_for_selector('h1:has-text("My home")'); pg.wait_for_timeout(500)
     ok(pg.locator('#notice').count() == 0, '"Update now" reloads the app, and a reload that brings nothing new does not ask again')
+    # usage statistics: counts only, never what the user wrote; can be turned off
     pg.unroute('**/version.json')
+    def events():
+        pg.evaluate("window.__htFlush()"); return pg.evaluate("window.__htEvents || []")
+    pg.reload(); pg.wait_for_selector('button[data-act=guest]'); pg.click('button[data-act=guest]'); pg.wait_for_selector('.assist-card, .onboarding'); pg.wait_for_timeout(300)
+    if pg.locator('.tour-header button').count(): pg.click('.tour-header button')
+    opened = [e for e in events() if e['kind'] == 'app_open']
+    ok(len(opened) == 1 and opened[0]['app_version'] == running and opened[0]['lang'] == 'en' and opened[0]['shell'] == 'tab' and opened[0]['browser'].startswith('Chrome'), 'statistics: opening the app is counted once, with version, language and browser')
+    add(pg, 'Zzsecret yoghurt', d(30)); pg.click('.toast [data-act=undo]'); pg.wait_for_selector('.toast:has-text("Undone")')
+    got = events(); kinds = [e['kind'] for e in got]
+    ok('item_added' in kinds and any(e['kind'] == 'undo' and e['detail'].get('after') == 'saveItem' for e in got), 'statistics: adding by the form and undoing it are counted')
+    ok('Zzsecret' not in json.dumps(got) and 'yoghurt' not in json.dumps(got), 'statistics: the item name is nowhere in what is sent')
+    pg.evaluate("window.dispatchEvent(new ErrorEvent('error', { message: 'boom \"private words\" here' }))"); pg.wait_for_timeout(200)
+    err = [e for e in events() if e['kind'] == 'error']
+    ok(len(err) == 1 and 'boom' in err[0]['detail']['message'] and 'private' not in err[0]['detail']['message'], 'statistics: an unexpected error is counted, with quoted text cut out')
+    go(pg, '#/more', '[data-act=toggleStats]'); pg.click('[data-act=toggleStats]')
+    ok(pg.get_attribute('[data-act=toggleStats]', 'aria-checked') == 'false', 'statistics: Settings have a switch to turn them off')
+    before = len(events()); add(pg, 'Another thing', d(40)); pg.click('.toast [data-act=undo]'); pg.wait_for_selector('.toast:has-text("Undone")')
+    ok(len(events()) == before and events()[-1]['kind'] == 'stats_off', 'statistics: after turning off, only the turning off itself is counted')
+    go(pg, '#/more', '[data-act=toggleStats]'); pg.click('[data-act=toggleStats]'); ok(pg.get_attribute('[data-act=toggleStats]', 'aria-checked') == 'true', 'statistics: the switch turns them on again')
     b.close()
 print('console errors:', errs)
 sys.exit(1 if fails or errs else 0)
