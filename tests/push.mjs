@@ -67,4 +67,13 @@ await assert.rejects(subscribeToPush({}, 'user', 50), (e) => e.code === 'push_ti
 globalThis.Notification.requestPermission = async () => 'denied';
 assert.equal(await subscribeToPush({}, 'user', 50), false);
 
-console.log('PASS push provider policy, payload localization, worker deep links, remind-later buttons and the permission time-out');
+// A shell that refuses notifications with buttons still shows the reminder, without them.
+const plain = self.registration.showNotification;
+self.registration.showNotification = async (title, options) => { if ('actions' in options) throw new TypeError('actions are not supported'); return plain(title, options); };
+const before = notices.length;
+await dispatch('push', { data: { json: () => notificationFor(expiry) } });
+assert.equal(notices.length, before + 1);
+assert.equal('actions' in notices[before], false);
+self.registration.showNotification = plain;
+
+console.log('PASS push provider policy, payload localization, worker deep links, remind-later buttons, the fallback without buttons and the permission time-out');
