@@ -78,7 +78,7 @@ with sync_playwright() as p:
     ok('3 days before' in txt and '2 hours before' in txt and 'every 30 minutes ×5' in txt and pg.locator('form.rule').count() == 0, 'item gets its own reminders: edited default + new one, boxes collapse')
     go(pg, '#/reminders/default', 'button[data-act=openRule]'); ok('7 days before' in pg.inner_text('#app'), 'home defaults are untouched by the item change')
     note = pg.locator('.notice.push-note')
-    ok(note.count() == 1 and 'Device notifications are off in the local preview' in note.inner_text() and note.locator('a[href="#/more"]').count() == 1, 'reminder settings say whether this device gets phone notifications and link to where they are managed')
+    ok(note.count() == 1 and 'Phone notifications are off in the local preview' in note.inner_text() and note.locator('a[href="#/more"]').count() == 1, 'reminder settings say whether this device gets phone notifications and link to where they are managed')
     go(pg, '#/alerts', '.notice.push-note'); ok(pg.locator('.notice.push-note a[href="#/more"]').count() == 1, 'the Reminders tab shows the same phone notification state')
     # one reminder becomes a default: the app asks who gets it
     add(pg, 'Rice')
@@ -169,13 +169,13 @@ with sync_playwright() as p:
     pg.fill('#f-shop-when', '2020-01-01T10:00'); pg.click('#shop-edit button[type=submit]')
     ok(pg.locator('#shop-edit').count() == 1 and 'still ahead' in pg.inner_text('#shop-when .msg'), 'a time in the past is refused')
     pg.fill('#f-shop-when', when.strftime('%Y-%m-%dT%H:%M')); pg.click('#shop-edit button[type=submit]'); pg.wait_for_selector('#shop-edit', state='detached'); pg.wait_for_selector(coffee + ' .row-m:has-text("18:30")')
-    ok('Buy at' in pg.inner_text(coffee), 'the shopping entry shows the chosen reminder time'); pg.click('.toast-x')
+    ok('Reminder to buy' in pg.inner_text(coffee), 'the shopping entry shows the chosen reminder time'); pg.click('.toast-x')
     pg.click(coffee + ' [data-act=editShop]'); pg.wait_for_selector('#shop-edit')
     ok(pg.locator('#shop-edit [name=remind]').is_checked() and pg.input_value('#f-shop-when') == when.strftime('%Y-%m-%dT%H:%M'), 'editing again shows the saved time, ready to be changed')
     later = when + datetime.timedelta(hours=2); pg.fill('#f-shop-when', later.strftime('%Y-%m-%dT%H:%M')); pg.click('#shop-edit button[type=submit]'); pg.wait_for_selector(coffee + ' .row-m:has-text("20:30")')
     ok(True, 'the reminder time of a shopping entry can be changed'); pg.click('.toast [data-act=undo]'); pg.wait_for_selector(coffee + ' .row-m:has-text("18:30")'); ok(True, '... and Undo puts the earlier time back')
     pg.wait_for_selector('.toast:has-text("Undone")'); pg.click('.toast-x'); pg.click(coffee + ' [data-act=editShop]'); pg.wait_for_selector('#shop-edit'); pg.uncheck('#shop-edit [name=remind]'); pg.click('#shop-edit button[type=submit]'); pg.wait_for_selector('#shop-edit', state='detached'); pg.wait_for_timeout(300)
-    ok('Buy at' not in pg.inner_text(coffee), 'switching the reminder off removes it'); pg.click('.toast-x')
+    ok('Reminder to buy' not in pg.inner_text(coffee), 'switching the reminder off removes it'); pg.click('.toast-x')
     go(pg, '#/categories', 'text=+ New category'); pg.click('.row:has-text("Fridge") [data-act=delCat]'); pg.wait_for_selector('.toast:has-text("Fridge")')
     pg.click('.toast [data-act=undo]'); pg.wait_for_timeout(500); go(pg, '#/items/all', '.chips'); ok('Fridge' in pg.inner_text('a.row:has-text("Soy sauce")'), 'deleting a category can be undone, and its items go back into it')
     go(pg, '#/more', 'text=Name of your home'); pg.click('button:has-text("Name of your home")'); pg.wait_for_selector('#ask-input'); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
@@ -410,7 +410,7 @@ with sync_playwright() as p:
     last = pg.evaluate("() => { const r = [...document.querySelectorAll('.bub')].at(-1).getBoundingClientRect(), c = document.querySelector('#assistant-form').getBoundingClientRect(); return { n: document.querySelectorAll('.bub').length, top: r.top, bottom: r.bottom, composer: c.top, y: scrollY }; }")
     ok(last['n'] > 8 and last['y'] > 200 and last['top'] >= 0 and last['bottom'] <= last['composer'] + 1, 'assistant: opening a long chat shows the latest message above the text box, not the top of the chat')
     pg.evaluate("() => { delete window.webkitSpeechRecognition; delete window.SpeechRecognition; }")
-    pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('.toast:has-text("cannot listen")'); ok(True, 'a browser without speech recognition says so'); pg.click('.toast-x')
+    pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('.toast:has-text("does not support voice input")'); ok(True, 'a browser without speech recognition says so'); pg.click('.toast-x')
     # the assistant finishes things: archive instead of delete, tick a purchase, move to a category; each with Undo
     undone = "n => Array.from(document.querySelectorAll('.bub.bot')).filter((b) => b.textContent.startsWith('Undone.')).length > n"
     def undo_last(text):
