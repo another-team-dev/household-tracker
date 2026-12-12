@@ -57,3 +57,25 @@ Drive에 있는 네 개의 결과를 나란히 놓고 본 것입니다. 2026-12-
 - 네 명입니다. 경향이 아니라 **가능한 기준의 목록**으로 읽어야 합니다.
 - 카드 묶음에 식품이 2장뿐이라 식품 내부의 분류는 볼 수 없습니다.
 - P-02, P-04는 분류하며 한 말의 기록이 없어 이유를 알 수 없습니다.
+
+## Addition, 13 Dec 2026: nine results side by side (Antonina Chibisova)
+
+**한국어 요약:** Drive에 있는 카드 소팅 결과 다섯 개(P-07, P-08, P-09, P-10, P-14)를 더해 아홉 개를 함께 봤다. 위의 결론은 대체로 그대로다.
+
+Five more results were in the team Drive folder. With them the table is:
+
+| Rule | Participants | Group names |
+|---|---|---|
+| Kind of thing, or room | P-03, P-04, P-07, P-09, P-10 | Food / Medicine / Personal care / Tech / Kitchen … |
+| How the item is looked after | P-02, P-08, P-14 | when it runs out / check the date / periodic; Don't check / Check / Look at conditions; Actively keep an eye on / Check from time to time / Disposable when it looks bad |
+| Effect on the body | P-01 | as above |
+
+- Five of nine sorted by kind or room, three by the way of looking after the item. The two rules give different groups for the same cards, so the app's categories (by kind, user-defined) and its date types (by the way of looking after) answer two different habits.
+- **Pain reliever + eye drops**: together in all nine.
+- **The two batteries**: together in all eight where both were placed (P-09 did not write one of them).
+- **Sunscreen + face cream**: together in eight of nine (P-09 put sunscreen under leisure).
+- **Milk + canned food**: together in six of nine. P-01, P-08 and P-14 separate them: milk is watched, canned food is not.
+- Cards added by participants: vegetables, lipstick (P-03); antibiotics, toothpaste, dish soap, fruit (P-10); deodorant (P-14); snacks, ramen, sauce (P-04).
+- Filters were set aside by P-14 and partly by P-01: not everyone has them.
+
+P-09 sorted on paper. P-07 placed bandages under Food, probably by mistake.
