@@ -34,7 +34,7 @@ related: [docs/research/usability-test-script/overview.md, docs/research/usabili
 ## 세션에서 확인되는 것
 파일럿: **두 번째 정수 필터를 만듦.** "전체 물품" 타일을 목록으로 가는 길로 보지 않고 한 분류 안에서만 찾다가 놓침 → 12/3 재디자인에서 홈의 전체 목록 강조, 중복 선택 안내. 2회차 11번: "알림 변경"에 저장 버튼이 없어 저장됐는지 불안.
 
-채팅에 공유된 결과 글에서 이 과제와 대응되는 내용만 옮겼습니다. 과제별 성공 여부, 시간, SEQ 점수는 이 저장소에 없습니다 (`TO VERIFY`: Antonina의 세션 기록).
+채팅에 공유된 결과 글에서 이 과제와 대응되는 내용만 옮겼습니다. 과제별 성공 여부, 시간, SEQ 점수는 `docs/research/2026-12-12_team_usability-session-2-results.md`(2회차)와 `docs/research/2026-12-12_team_pilot-usability-results.md`(파일럿)에 있습니다 (2026-12-13 수정).
 
 ## 관련 코드
 `reminder_rules`(물품 전용 규칙), `vReminders`, 중복 안내(`duplicateTitle`)

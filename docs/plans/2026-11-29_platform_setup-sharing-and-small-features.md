@@ -28,7 +28,7 @@ related: [docs/plans/2026-11-29_platform_setup-overview.md, docs/research/interv
 | 필수 칸 | 지금은 이름만 필수 | 사용성 테스트 뒤 팀 결정 | 결정 기록 없음 |
 
 ## 여기서 알 수 있는 조사의 규모
-- 인터뷰는 **14명**이었습니다. (팀원 1인당 3회 + α. Drive 폴더에는 6명만 있음)
+- 인터뷰는 **14명**이었습니다. (팀원 1인당 3회 + α. Drive 폴더에는 참여자 14명의 폴더가 있음. 2026-12-13 확인, `docs/research/interviews/README.md`)
 - 요구사항에 **R7** 같은 번호가, 유스케이스에 **UC-15, UC-16** 같은 번호가 붙어 있었습니다. 번호가 매겨진 전체 목록은 11/22 제출 보고서와 Drive의 use case specification에 있고 이 저장소에는 없습니다.
 
 ## 순서 제안 (문서 끝의 회의 항목)

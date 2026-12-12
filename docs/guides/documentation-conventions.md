@@ -73,7 +73,7 @@ related: [관련 파일 경로]
 `종류(영역): 내용`. 예: `docs(api-ai): …`, `feat(platform): …`, `fix(inventory): …`. 코드와 문서는 따로 커밋합니다.
 
 ## 개수 세기
-가이드의 `scripts/count_docs.py`는 2026-12-12 기준 저장소에 **아직 없습니다**(가이드 본문에만 있음). 대신:
+`python3 scripts/count_docs.py`로 셉니다 (2026-12-12 저녁에 저장소에 추가됨). 스크립트 없이 세려면:
 ```sh
 git ls-files '*.md' | wc -l
 grep -h '^author:' -r docs | sort | uniq -c

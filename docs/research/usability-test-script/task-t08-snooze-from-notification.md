@@ -34,7 +34,7 @@ related: [docs/research/usability-test-script/overview.md, docs/research/usabili
 ## 세션에서 확인되는 것
 **두 번 모두 실패한 과제.** 파일럿: "나중에 알림"을 못 찾고 약을 "다 씀"으로 처리해 알림을 잃음. 2회차 3번: 또 못 찾고 알림 시간 자체를 바꿈 → 12/3 `surface snooze and repurchase actions`, 12/11 PR #17에서 알림에 "5분 뒤", "내일 오전 9시" 버튼.
 
-채팅에 공유된 결과 글에서 이 과제와 대응되는 내용만 옮겼습니다. 과제별 성공 여부, 시간, SEQ 점수는 이 저장소에 없습니다 (`TO VERIFY`: Antonina의 세션 기록).
+채팅에 공유된 결과 글에서 이 과제와 대응되는 내용만 옮겼습니다. 과제별 성공 여부, 시간, SEQ 점수는 `docs/research/2026-12-12_team_usability-session-2-results.md`(2회차)와 `docs/research/2026-12-12_team_pilot-usability-results.md`(파일럿)에 있습니다 (2026-12-13 수정).
 
 ## 관련 코드
 `items.snoozed_until`, `askLater`, 서비스 워커의 알림 버튼

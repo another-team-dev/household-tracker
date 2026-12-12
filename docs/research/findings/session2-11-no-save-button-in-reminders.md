@@ -24,9 +24,9 @@ related: [docs/research/2026-12-10_team_usability-session-2.md, docs/research/us
 작음
 
 ## 처리 상태 (2026-12-12)
-**미확인**
+**보류 (추가 조사)**
 
-근거: 확인 필요. 3C 리뷰 C3에서 "변경은 자동 저장된다"는 줄을 넣었음
+근거: 한 사람의 관찰이므로 고치지 않고 추가 조사 대상으로 둠 (Antonina, 2026-12-12). `docs/plans/2026-12-12_team_findings-for-further-research.md`. 3C 리뷰 C3에서 "변경은 자동 저장된다"는 줄을 넣었음
 
 "처리"는 main에 병합된 변경이 있다는 뜻이고, 다음 테스트에서 문제가 사라졌는지 확인했다는 뜻은 아닙니다.
 

@@ -34,7 +34,7 @@ related: [docs/00-overview/architecture.md]
 | `js/i18n-ru.js` | 456 | 러시아어 문구 |
 | `sw.js` | 57 | 서비스 워커 |
 | `styles.css` | 478 | 전체 스타일 |
-| `manifest.webmanifest` | | 설치형 앱 정보 (이름 "집기록") |
+| `manifest.webmanifest` | | 설치형 앱 정보 (이름 "My home". 한국어 휴대폰용은 `manifest.ko.webmanifest`의 "집기록") |
 
 ## `supabase/`
 | 경로 | 내용 |
@@ -58,6 +58,12 @@ related: [docs/00-overview/architecture.md]
 
 ## `scripts/`
 `serve-local.py`: 로컬 미리보기 서버 (항상 최신 파일 제공).
+`count_docs.py`: 문서 수 세기. `gen_history_docs.py`, `gen_code_docs.py`: 커밋·PR·화면·API 문서 생성.
+
+## 2026-12-13 추가 (Antonina)
+- `android/`: Android 앱(Trusted Web Activity) 설정과 생성 스크립트. `.github/workflows/android-apk.yml`이 APK를 빌드합니다.
+- `app/js/version.js`, `app/version.json`: 앱 버전과 업데이트 안내 문구.
+- 위 표의 줄 수는 2026-12-12 오전 기준입니다.
 
 ## `docs/`
 문서 폴더별 설명은 `docs/README.md`에 있습니다.

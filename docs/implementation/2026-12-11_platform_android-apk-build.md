@@ -42,7 +42,7 @@ Nothing in `app/` or `supabase/` changed. The APK contains no copy of the web ap
 
 Steps for the release build: `docs/guides/2026-12-11_platform_android-apk-release-steps.md`.
 
-## How it was verified
+## How it was verified (state of 11 Dec; see the update below for 12 Dec)
 - The workflow ran three times on the branch `feat/android-apk` (2026-12-11) and finished successfully each time: project written, Gradle build successful, APK signed.
 - The finished file reports: package `dev.anotherteam.householdtracker`, version 1.0.0 (1), oldest Android 7.0 (API 24), target Android 16 (API 36), label "Household Tracker", launcher label "집기록". The workflow fails if the package id differs from the settings file.
 - Writing the project was also run locally (40 files).

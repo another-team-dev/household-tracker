@@ -1,8 +1,22 @@
-# Household Tracker (집기록)
+# Household Tracker (My home, 집기록)
 
 Tracks household items that expire (food, medicine, cosmetics, household chemicals)
-or need regular replacement (filters, batteries), with an in-app AI chat for adding
-items and answering questions about stock.
+or need regular replacement (filters, batteries), with an in-app AI assistant that adds
+items from a photo, a voice message or text and answers questions about the stock.
+
+Team project of CITE405 Human-Centered Design Studio (POSTECH), autumn 2026.
+On the phone the app is called **My home** (**집기록** on Korean phones).
+
+## Use the app
+
+| | |
+|---|---|
+| In the browser | <https://another-team-dev.github.io/household-tracker/app/> |
+| Android app (APK) | Download page: <https://another-team-dev.github.io/> · direct file: <https://another-team-dev.github.io/My-home.apk> |
+| iPhone | Open the browser link in Safari, then Share → Add to Home Screen |
+
+The Android app is the same web app opened without the browser's address bar. Android asks to allow installing from the browser the first time.
+English, Korean and Russian are built in. Start as a guest, or open an existing home with its home ID.
 
 ## Repository layout
 
@@ -11,7 +25,11 @@ items and answering questions about stock.
 | `app/` | The new app: an installable web app (PWA). Plain HTML, CSS and JavaScript modules, no build step. `js/app.js` holds the screens and actions, `js/api.js` the data access (Supabase, or an in-memory stand-in when the address ends in `?mock`), `js/i18n.js` and `js/i18n-ru.js` the English, Korean and Russian interface. |
 | `supabase/migrations/` | The database: tables and the access rules that keep each household's data private. |
 | `supabase/functions/` | The AI assistant (POSTECH GenAI, photo, voice and text) and scheduled web push delivery. |
-| `docs/` | Prototype audit and configuration guides. |
+| `docs/` | The project's record: research, decisions, plans, meetings, prompts, bugs, tests and one page per screen, table and function. Start at [`docs/README.md`](docs/README.md) and [`docs/00-overview/`](docs/00-overview/). |
+| `android/` | Settings from which the Android app is generated. The signing key is not in the repository. |
+| `tests/` | Browser checks of the app, checks of the assistant's logic and of web push. |
+| `scripts/` | The local server and the scripts that count and generate documents. |
+| `CLAUDE.md`, `TEAM_GUIDE_v2.md` | The working rules: one branch and one pull request per task, a document for every task. |
 | `apps-script/` | The original prototype, v1.3.3: a Google Apps Script web app (`Code.gs` server, `Index.html` client, data in Google Sheets). Imported unchanged as the baseline. |
 
 ## Deployment
@@ -50,6 +68,7 @@ python3 -m playwright install chromium
 python3 tests/e2e.py
 python3 tests/pilot_e2e.py
 node tests/push.mjs
+node --test tests/assistant_logic.test.mjs
 ```
 
 Set `HT_BROWSER_CHANNEL=chrome` to use an installed Chrome browser or

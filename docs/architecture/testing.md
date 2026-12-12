@@ -63,3 +63,5 @@ node tests/push.mjs
 
 ## CI
 2026-12-12 기준 main에 GitHub Actions 작업 파일이 없습니다. 검사는 각자 로컬에서, 또는 Claude Code 세션 안에서 돌립니다. PR마다 자동으로 도는 검사는 없습니다.
+
+2026-12-13 수정 (Antonina): PR #24로 `.github/workflows/android-apk.yml`이 들어왔습니다. APK를 빌드하는 작업이고 위의 검사를 돌리지는 않습니다. 검사 수는 2026-12-13 기준 `e2e.py` 176개, 단위 테스트 29개입니다.

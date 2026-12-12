@@ -11,7 +11,7 @@ related: [app/js/app.js, app/styles.css, app/js/i18n.js, app/js/i18n-ru.js, app/
 
 # Voice input listens through pauses and shows that it is recording
 
-**한국어 요약:** `toggleVoice()`가 인식기를 다시 시작하면서 하나의 녹음으로 이어 붙인다. 녹음 중에는 입력창 위에 빨간 막대(깜박이는 점, 시간)가 보이고 마이크 버튼이 빨간 정지 버튼으로 바뀐다.
+**한국어 요약:** `toggleVoice()`가 인식기를 다시 시작하면서 하나의 녹음으로 이어 붙인다. 녹음 중에는 입력창 위에 막대(깜박이는 빨간 점, 시간)가 보이고 마이크 버튼이 빨간 정지 버튼으로 바뀐다.
 
 ## What
 1. Speaking with pauses gives one message instead of several cut-off ones.
