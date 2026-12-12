@@ -520,6 +520,21 @@ with sync_playwright() as p:
     before = len(events()); add(pg, 'Another thing', d(40)); pg.click('.toast [data-act=undo]'); pg.wait_for_selector('.toast:has-text("Undone")')
     ok(len(events()) == before and events()[-1]['kind'] == 'stats_off', 'statistics: after turning off, only the turning off itself is counted')
     go(pg, '#/more', '[data-act=toggleStats]'); pg.click('[data-act=toggleStats]'); ok(pg.get_attribute('[data-act=toggleStats]', 'aria-checked') == 'true', 'statistics: the switch turns them on again')
+    # the assistant asks about one of three items: only that item's dates wait for the answer
+    hold = {'reply': 'Added three.', 'question': 'What is the expiry date of the cleansing oil?', 'add': [
+      {'name': 'Face tonic', 'category': 'Bathroom', 'quantity': 1, 'date_type': 'expiration', 'printed_date': '2031-02-28', 'after_opening_days': 180},
+      {'name': 'Azelaic serum', 'category': 'Bathroom', 'quantity': 1, 'date_type': 'expiration', 'printed_date': '2031-05-26'},
+      {'name': 'Pure Cleansing Oil', 'category': 'Bathroom', 'quantity': 1, 'date_type': 'expiration', 'printed_date': '2031-01-01'}]}
+    hp = b.new_page(viewport={'width': 390, 'height': 844}, locale='en-US')
+    hp.route(re.compile(r'^http://localhost:8787'), lambda route: route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps(hold)) if route.request.method == 'POST' else route.fulfill(status=204, headers=CORS))
+    hp.goto(URL + '&ai=local'); hp.click('button[data-act=guest]'); hp.wait_for_selector('.assist-card, .onboarding')
+    if hp.locator('.tour-header button').count(): hp.click('.tour-header button')
+    go(hp, '#/assistant', '#chat-in'); hp.fill('#chat-in', 'three things'); hp.press('#chat-in', 'Enter'); hp.wait_for_selector('text=cleansing oil?')
+    said = hp.inner_text('#app')
+    ok('Saved with dates: Face tonic, Azelaic serum.' in said and 'before saving dates for Pure Cleansing Oil.' in said, 'assistant: says which items were saved with dates and which one waits for the answer')
+    go(hp, '#/items/all', '.chips'); rows = hp.locator('#results a.row').all_inner_texts()
+    ok(any('Face tonic' in r and 'days left' in r for r in rows) and any('Azelaic serum' in r and 'days left' in r for r in rows) and any('Pure Cleansing Oil' in r and 'No date' in r for r in rows), 'assistant: items the question is not about keep their dates; the one it is about is saved without')
+    hp.close()
     b.close()
 print('console errors:', errs)
 sys.exit(1 if fails or errs else 0)

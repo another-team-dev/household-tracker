@@ -35,7 +35,7 @@ Work areas: `platform` | `inventory` | `api-ai` | `design` | `team` (research, m
 ```sh
 python3 scripts/serve-local.py            # in another terminal
 python3 tests/e2e.py && python3 tests/pilot_e2e.py
-node --test tests/assistant_logic.test.mjs && node tests/push.mjs && node --test tests/log.test.mjs
+node --test tests/assistant_logic.test.mjs && node tests/push.mjs && node --test tests/log.test.mjs tests/textlogic.test.mjs
 ```
 Say exactly which checks you ran. Never write "tested" for something that was not run. Real phones, real speech, the real AI model and real push delivery are not covered by these checks: list them for the human.
 
