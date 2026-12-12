@@ -14,7 +14,7 @@ related: [docs/data-model/assistant-request-counts.md, supabase/migrations/20261
 **한국어 요약:** 12/14 발표 수업에서 여러 명이 15분 동안 함께 써 보기 때문에, 도우미의 하루 한도를 사용자 12회 → 30회, 전체 100회 → 600회로 올렸습니다. 실제 DB에는 SQL 편집기로 적용했고, 저장소에는 새 마이그레이션 파일을 더했습니다. POSTECH 쪽 한도는 그대로입니다.
 
 ## Why
-On 14 Dec the class tries the app for 15 minutes at the same time. With 100 requests a day for the whole project, about ten active people would use up the budget, and the rest would see "limit reached". The diary study also showed single users reaching 12 a day.
+On 14 Dec the class tries the app for 15 minutes at the same time. With 100 requests a day for the whole project, about ten active people would use up the budget, and the rest would see "limit reached".
 
 ## What was decided
 | Limit | Before | Now |
