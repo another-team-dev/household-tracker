@@ -1,0 +1,102 @@
+# Builds the Android APK: a thin shell (Trusted Web Activity) that opens the live web app.
+# The web app itself is not part of the APK, so the app is updated by the usual Pages release, not by this build.
+#
+# Signing:
+# - With the four ANDROID_* repository secrets set, the APK is signed with the team's key (a release build).
+# - Without them, a key is made for this one run and thrown away (a test build: it installs, but shows the
+#   browser's address bar, and a later build cannot update it; uninstall it first).
+# The key file is never written to the repository or to the artifact.
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Write the Android project from android/twa-manifest.json
+        run: |
+          cd android
+          npm install --no-save --no-audit --no-fund @bubblewrap/core@1.28.1
+          node generate.mjs "$RUNNER_TEMP/twa"
+
+      - name: Build (unsigned)
+        run: |
+          cd "$RUNNER_TEMP/twa"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          ls -l app/build/outputs/apk/release/
+
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          key="$RUNNER_TEMP/signing.keystore"
+          package=$(node -p "require('./android/twa-manifest.json').packageId")
+          version=$(node -p "require('./android/twa-manifest.json').appVersion")
+          mkdir -p out
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            kind=release
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$key"
+          else
+            kind=test
+            KEYSTORE_PASSWORD=$(openssl rand -hex 16); KEY_PASSWORD=$KEYSTORE_PASSWORD; KEY_ALIAS=test
+            keytool -genkeypair -keystore "$key" -storetype PKCS12 -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 30 \
+              -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" -dname "CN=Household Tracker test build"
+          fi
+          export KEYSTORE_PASSWORD KEY_PASSWORD
+          apk="out/household-tracker-$version-$kind.apk"
+          "$tools/zipalign" -p -f 4 "$RUNNER_TEMP/twa/app/build/outputs/apk/release/app-release-unsigned.apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$apk" "$RUNNER_TEMP/aligned.apk"
+          rm -f "$key" out/*.idsig
+          # What the finished file says about itself, as a check that it is a well-formed app.
+          facts=$("$tools/aapt2" dump badging "$apk" | grep -E "^(package|sdkVersion|minSdkVersion|targetSdkVersion|application-label:|launchable-activity)" | sed "s/^/    /")
+          echo "$facts"
+          echo "$facts" | grep -q "package: name='$package' versionCode=" || { echo "The APK does not carry the expected package id"; exit 1; }
+          print=$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr a-f A-F | sed 's/../&:/g; s/:$//')
+          {
+            echo "## Android APK: $kind build"
+            echo "- Package: \`$package\`, version $version"
+            echo "- File: \`$(basename "$apk")\` ($(du -h "$apk" | cut -f1)), in the artifact below"
+            echo '```'; echo "$facts"; echo '```'
+            if [ "$kind" = release ]; then
+              printf '[{\n  "relation": ["delegate_permission/common.handle_all_urls"],\n  "target": {\n    "namespace": "android_app",\n    "package_name": "%s",\n    "sha256_cert_fingerprints": ["%s"]\n  }\n}]\n' "$package" "$print" > out/assetlinks.json
+              echo "- Signed with the team key. Fingerprint (SHA-256): \`$print\`"
+              echo "- \`assetlinks.json\` is in the artifact: publish it as \`https://another-team-dev.github.io/.well-known/assetlinks.json\` so the app opens without the address bar."
+            else
+              echo "- **Test build.** Signed with a key made for this run and thrown away. It installs and works, but shows the browser's address bar, and a later build cannot update it (uninstall first)."
+              echo "- For a release build, add the ANDROID_* repository secrets (see docs/guides)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: household-tracker-apk
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
