@@ -43,7 +43,7 @@ assert.equal(notices[0].actions.length, 0, 'a purchase reminder has no buttons')
 const itemId = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const expiry = { title: 'Milk', language: 'ru', event_kind: 'expiry', source_key: 'rule:test', target: 'item/' + itemId };
 assert.deepEqual(notificationFor(expiry).actions, [{ action: 'later5', title: 'Через 5 минут' }, { action: 'tomorrow', title: 'Завтра в 09:00' }]);
-assert.deepEqual(notificationFor({ ...expiry, language: 'xx' }).actions.map((a) => a.title), ['In 5 minutes', 'Tomorrow 09:00']);
+assert.deepEqual(notificationFor({ ...expiry, language: 'xx' }).actions.map((a) => a.title), ['In 5 minutes', 'Tomorrow at 09:00']);
 assert.equal('actions' in notificationFor(row), false);
 await dispatch('push', { data: { json: () => notificationFor(expiry) } });
 assert.deepEqual(notices[2].actions.map((a) => a.action), ['later5', 'tomorrow']);
