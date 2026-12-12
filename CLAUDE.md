@@ -28,6 +28,7 @@ Work areas: `platform` | `inventory` | `api-ai` | `design` | `team` (research, m
 - **Due date in two places.** The rule lives in SQL (`items.due_date`) and in `derive()` of the mock.
 - **Migrations.** Never edit an applied migration; add a new file. Enable row-level security and grant access explicitly on every new table. Apply migrations to Supabase before the frontend is published.
 - **Service worker.** When a shell file changes, raise the cache version in `app/sw.js`; add new shell files to `SHELL`.
+- **Release notes.** A release that users should hear about raises the version in `app/js/version.js` and `app/version.json` together (a check in `tests/e2e.py` compares them) and adds an entry to `log` in `version.json` with the notes in English, Korean and Russian. The app shows them once after the update. See `docs/guides/2026-12-12_platform_announcing-a-release.md`.
 - **The assistant never deletes.** It may add, update, archive and tick; the server checks every id against the household.
 
 ## Checks to run
