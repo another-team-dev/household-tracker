@@ -7,18 +7,15 @@
       "date": "2026-12-13",
       "en": [
         "Phone notifications: the switch no longer waits for ever, and a reminder is shown even where buttons are not supported",
-        "Settings → Notification log shows what happened to the last reminders on this device",
-        "Clearer wording across the app"
+        "Settings → Notification log shows what happened to the last reminders on this device"
       ],
       "ko": [
         "기기 푸시 알림: 스위치가 끝없이 기다리지 않고, 버튼을 지원하지 않는 곳에서도 알림이 보여요",
-        "설정 → 알림 기록에서 이 기기의 최근 알림이 어떻게 됐는지 볼 수 있어요",
-        "앱 곳곳의 문구를 더 알기 쉽게 고쳤어요"
+        "설정 → 알림 기록에서 이 기기의 최근 알림이 어떻게 됐는지 볼 수 있어요"
       ],
       "ru": [
         "Уведомления на устройстве: переключатель больше не ждёт бесконечно, а напоминание показывается и там, где кнопки не поддерживаются",
-        "Настройки → Журнал уведомлений: что произошло с последними напоминаниями на этом устройстве",
-        "Формулировки в приложении стали понятнее"
+        "Настройки → Журнал уведомлений: что произошло с последними напоминаниями на этом устройстве"
       ]
     },
     {

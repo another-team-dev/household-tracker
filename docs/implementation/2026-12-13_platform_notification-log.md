@@ -50,4 +50,4 @@ Settings → Reminders → **Notification log**. A dialog with one line about th
 - [ ] On the phone: ask for a reminder in 5 minutes, then read the log (installed app, Samsung Internet, Chrome).
 
 ## Version
-1.1.1, cache `v34`. The update note also names the fixes of #31 and #32.
+1.1.1, cache `v34`. The update note also names the notification fixes of #31. Someone who comes from 1.0.0 sees the notes of both releases, eight lines at most.
