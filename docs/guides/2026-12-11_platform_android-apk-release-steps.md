@@ -13,6 +13,17 @@ related: [.github/workflows/android-apk.yml, docs/implementation/2026-12-11_plat
 
 **한국어 요약:** 정식 APK를 만들기 위해 사람이 한 번 해야 하는 일: (1) 서명 키 만들기, (2) 저장소 시크릿 4개 추가, (3) 워크플로 실행, (4) `assetlinks.json` 을 조직 Pages 저장소에 올리기, (5) 휴대폰에서 확인. 키 파일과 비밀번호는 저장소나 채팅에 올리지 않는다.
 
+## State on 2026-12-12 (evening)
+| Step | State |
+|---|---|
+| 1. Signing key | **Done.** Made on pwabuilder.com on 12 Dec (alias `household-tracker`). The zip with the key file and its passwords is kept by Antonina, outside the repository. |
+| 2. Repository secrets | **Not done.** Until then the workflow makes test builds only. |
+| 3. Release build from the workflow | Waits for step 2. The first release APK ("My home", version 1.0.0) came from PWABuilder with the same key and package id, so a later workflow build (1.0.1 or higher) installs over it. |
+| 4. Proof of ownership | **Done.** `https://another-team-dev.github.io/.well-known/assetlinks.json` is published from the repository `another-team-dev/another-team-dev.github.io` with the key's public fingerprint. |
+| 5. Check on a phone | Not done yet. |
+
+The name: "My home" on every phone, "집기록" when the phone's system language is Korean (`android/names.json`). The PWABuilder build has the one name "My home"; the Korean name needs a workflow build.
+
 A test APK needs none of this: open **Actions → Android APK**, choose the latest run, and download `household-tracker-apk` at the bottom of the page.
 
 ## 1. Make the signing key (once, 5 min)

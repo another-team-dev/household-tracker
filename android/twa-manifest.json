@@ -1,8 +1,8 @@
 {
   "packageId": "dev.anotherteam.householdtracker",
   "host": "another-team-dev.github.io",
-  "name": "Household Tracker",
-  "launcherName": "집기록",
+  "name": "My home",
+  "launcherName": "My home",
   "display": "standalone",
   "themeColor": "#FFFFFF",
   "themeColorDark": "#FFFFFF",
@@ -16,15 +16,20 @@
   "iconUrl": "https://another-team-dev.github.io/household-tracker/app/icons/icon-512.png",
   "maskableIconUrl": "https://another-team-dev.github.io/household-tracker/app/icons/icon-512.png",
   "splashScreenFadeOutDuration": 300,
-  "signingKey": { "path": "./signing.keystore", "alias": "household-tracker" },
-  "appVersion": "1.0.0",
-  "appVersionCode": 1,
+  "signingKey": {
+    "path": "./signing.keystore",
+    "alias": "household-tracker"
+  },
+  "appVersion": "1.0.1",
+  "appVersionCode": 2,
   "shortcuts": [],
   "generatorApp": "bubblewrap-core",
   "webManifestUrl": "https://another-team-dev.github.io/household-tracker/app/manifest.webmanifest",
   "fallbackType": "customtabs",
   "features": {},
-  "alphaDependencies": { "enabled": false },
+  "alphaDependencies": {
+    "enabled": false
+  },
   "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,
   "isMetaQuest": false,

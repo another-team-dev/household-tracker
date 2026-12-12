@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import fs from 'node:fs';
 const require = createRequire(import.meta.url);
 const { TwaManifest, TwaGenerator, ConsoleLog } = require('@bubblewrap/core');
 
@@ -19,4 +20,15 @@ if (iconBase) {
 const problem = manifest.validate();
 if (problem) { console.error('twa-manifest.json: ' + problem); process.exit(1); }
 await new TwaGenerator().createTwaProject(path.resolve(out), manifest, new ConsoleLog('generate'));
+
+// The app's name in other system languages: Android picks values-<language>/strings.xml when the phone uses that language.
+const names = JSON.parse(fs.readFileSync(path.join(here, 'names.json'), 'utf8'));
+const xml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/'/g, "\\'");
+for (const [language, n] of Object.entries(names)) {
+  if (language.startsWith('_')) continue;
+  const dir = path.join(path.resolve(out), 'app/src/main/res', `values-${language}`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'strings.xml'), `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="appName">${xml(n.name)}</string>\n    <string name="launcherName">${xml(n.launcherName)}</string>\n</resources>\n`);
+  console.log(`Name for system language "${language}": ${n.launcherName}`);
+}
 console.log(`Android project for ${manifest.packageId} ${manifest.appVersionName} (${manifest.appVersionCode}) written to ${out}`);

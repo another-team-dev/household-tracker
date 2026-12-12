@@ -1,0 +1,7 @@
+{
+  "_comment": "Names of the Android app in other system languages. The default (every other language) is name and launcherName in twa-manifest.json.",
+  "ko": {
+    "name": "집기록",
+    "launcherName": "집기록"
+  }
+}
