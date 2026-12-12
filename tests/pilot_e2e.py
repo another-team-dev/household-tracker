@@ -52,7 +52,7 @@ def onboarding(page):
     next_step.click()
     expect(heading).to_have_text("Chat with AI to add items")
     expect(heading).to_be_focused()
-    expect(page.locator(".tour-copy")).to_contain_text("Open Assistant on Home or in the bar below")
+    expect(page.locator(".tour-copy")).to_contain_text("Open “Assistant” on Home or in the bar below")
     expect(page.locator(".tour-preview")).to_contain_text("I added 2 cartons of milk.")
     # The picture is a small copy of the real screen: the real composer and the real bottom bar, with real labels.
     expect(page.locator(".tour-composer .tour-round")).to_have_count(3)
@@ -238,7 +238,7 @@ def pilot(page):
     home_id = page.get_by_test_id("home-id")
     code = home_id.inner_text()
     expect(page.get_by_role("button", name="Copy home ID")).to_be_visible()
-    expect(page.get_by_text("Device notifications are off in the local preview.")).to_be_visible()
+    expect(page.get_by_text("Phone notifications are off in the local preview.")).to_be_visible()
     expect(page.get_by_role("switch", name="Phone notifications")).to_have_count(0)
     page.get_by_role("button", name="Sign out", exact=True).click()
     page.get_by_role("dialog").get_by_role("button", name="Sign out", exact=True).click()

@@ -43,7 +43,7 @@ assert.equal(notices[0].actions.length, 0, 'a purchase reminder has no buttons')
 const itemId = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const expiry = { title: 'Milk', language: 'ru', event_kind: 'expiry', source_key: 'rule:test', target: 'item/' + itemId };
 assert.deepEqual(notificationFor(expiry).actions, [{ action: 'later5', title: 'Через 5 минут' }, { action: 'tomorrow', title: 'Завтра в 09:00' }]);
-assert.deepEqual(notificationFor({ ...expiry, language: 'xx' }).actions.map((a) => a.title), ['In 5 minutes', 'Tomorrow 09:00']);
+assert.deepEqual(notificationFor({ ...expiry, language: 'xx' }).actions.map((a) => a.title), ['In 5 minutes', 'Tomorrow at 09:00']);
 assert.equal('actions' in notificationFor(row), false);
 await dispatch('push', { data: { json: () => notificationFor(expiry) } });
 assert.deepEqual(notices[2].actions.map((a) => a.action), ['later5', 'tomorrow']);
@@ -57,4 +57,23 @@ await dispatch('push', { data: { json: () => ({ ...notificationFor(expiry), acti
 assert.deepEqual(JSON.parse(JSON.stringify(notices[3].actions)), [{ action: "later5", title: "L".repeat(40) }]);
 await dispatch('push', { data: { json: () => ({ ...notificationFor(expiry), route: 'shopping' }) } });
 assert.equal(notices[4].actions.length, 0);
-console.log('PASS push provider policy, payload localization, worker deep links and remind-later buttons');
+// Turning notifications on must not wait for ever when the permission request is never answered.
+globalThis.location = { search: '', hostname: 'example.test' };
+globalThis.window = { isSecureContext: true, PushManager: function () {}, Notification: function () {} };
+Object.defineProperty(globalThis, 'navigator', { value: { serviceWorker: {} }, configurable: true });
+globalThis.Notification = { permission: 'default', requestPermission: () => new Promise(() => {}) };
+const { subscribeToPush } = await import('../app/js/push.js');
+await assert.rejects(subscribeToPush({}, 'user', 50), (e) => e.code === 'push_timeout');
+globalThis.Notification.requestPermission = async () => 'denied';
+assert.equal(await subscribeToPush({}, 'user', 50), false);
+
+// A shell that refuses notifications with buttons still shows the reminder, without them.
+const plain = self.registration.showNotification;
+self.registration.showNotification = async (title, options) => { if ('actions' in options) throw new TypeError('actions are not supported'); return plain(title, options); };
+const before = notices.length;
+await dispatch('push', { data: { json: () => notificationFor(expiry) } });
+assert.equal(notices.length, before + 1);
+assert.equal('actions' in notices[before], false);
+self.registration.showNotification = plain;
+
+console.log('PASS push provider policy, payload localization, worker deep links, remind-later buttons, the fallback without buttons and the permission time-out');
