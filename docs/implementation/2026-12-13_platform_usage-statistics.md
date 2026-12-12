@@ -4,14 +4,14 @@ date: 2026-12-13
 author: Antonina Chibisova
 area: platform
 type: implementation
-status: draft
-summary_en: The app counts errors, assistant outcomes, undo, early edits, voice and photo steps, first use, reminder steps on the device and versions in use. Counts go to a new table app_events through one function. No item names, typed or spoken words, or photos are sent. Settings have a switch to turn it off. The table is not yet created in production.
+status: final
+summary_en: The app counts errors, assistant outcomes, undo, early edits, voice and photo steps, first use, reminder steps on the device and versions in use. Counts go to a new table app_events through one function. No item names, typed or spoken words, or photos are sent. Settings have a switch to turn it off. The table was created in production on 13 Dec.
 related: [app/js/log.js, app/js/app.js, supabase/migrations/20261212183000_app_events.sql, tests/log.test.mjs, tests/e2e.py, docs/implementation/2026-12-13_platform_notification-log.md]
 ---
 
 # Usage statistics — eight counts of what works and what fails
 
-**한국어 요약:** 앱이 무엇이 잘 되고 무엇이 실패하는지 횟수로 기록합니다(오류, AI 도우미 결과, 실행 취소, 추가 직후 수정, 음성·사진 단계, 첫 사용, 기기에서의 알림 단계, 사용 중인 버전). 물건 이름, 입력하거나 말한 내용, 사진은 보내지 않습니다. 설정 → 사용 통계에서 끌 수 있습니다. 새 테이블 `app_events`는 아직 운영 DB에 만들지 않았습니다. 버전 1.1.2.
+**한국어 요약:** 앱이 무엇이 잘 되고 무엇이 실패하는지 횟수로 기록합니다(오류, AI 도우미 결과, 실행 취소, 추가 직후 수정, 음성·사진 단계, 첫 사용, 기기에서의 알림 단계, 사용 중인 버전). 물건 이름, 입력하거나 말한 내용, 사진은 보내지 않습니다. 설정 → 사용 통계에서 끌 수 있습니다. 새 테이블 `app_events`는 12월 13일 운영 DB에 만들었습니다. 버전 1.1.2.
 
 ## Why
 
@@ -103,9 +103,11 @@ Server-side reminder facts (sent, accepted by the push service) are already in `
 - `node --test tests/log.test.mjs` — 6 pass.
 - `python3 tests/e2e.py` — 183 pass (7 new for statistics).
 - `python3 tests/pilot_e2e.py`, `node tests/push.mjs`, `node --test tests/assistant_logic.test.mjs` — pass.
-- Not checked: the database function on the real database (the table is not created yet), and a real phone.
+- On the real database after applying the SQL (13 Dec): table empty, row level security on, signed-in users may call the function, visitors without a session may not, signed-in users cannot read the table, a call without a user stores nothing.
+- Not checked: rows arriving from a real phone.
 
-## To do before it works for users
+## Status
 
-- [ ] Apply `supabase/migrations/20261212183000_app_events.sql` in the Supabase SQL editor (not `supabase db push`).
-- [ ] Merge this pull request after the notification log one.
+- [x] Applied `supabase/migrations/20261212183000_app_events.sql` in the Supabase SQL editor on 13 Dec (not `supabase db push`).
+- [x] Merged after the notification log (PR #36, PR #38).
+- [ ] Look at the first rows from real phones.
