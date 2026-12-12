@@ -24,9 +24,9 @@ related: [docs/research/2026-12-07_team_usability-notes.md, docs/research/usabil
 중요
 
 ## 처리 상태 (2026-12-12)
-**미확인**
+**보류 (추가 조사)**
 
-근거: DB에 제조일(`manufactured_on`)은 있으나 "제조 후 N개월" 열은 없음
+근거: DB에 제조일(`manufactured_on`)은 있으나 "제조 후 N개월" 열은 없음. 일지형 테스트에서도 두 참여자가 같은 문제를 말함. 추가 조사 대상 (Antonina, 2026-12-12)
 
 "처리"는 main에 병합된 변경이 있다는 뜻이고, 다음 테스트에서 문제가 사라졌는지 확인했다는 뜻은 아닙니다.
 

@@ -34,7 +34,7 @@ related: [docs/research/usability-test-script/overview.md, docs/research/usabili
 ## 세션에서 확인되는 것
 2회차 6번: 날짜 칸이 헷갈림. "개봉 후 사용 기간"과 "교체 주기"를 같은 것으로 보고 잘못 씀. 개봉일을 넣으면 예상 기한이 바로 보이기를 기대 → PR #22에서 "오늘 개봉" 뒤 실제 기한 표시. 칸 이름 혼동은 미확인.
 
-채팅에 공유된 결과 글에서 이 과제와 대응되는 내용만 옮겼습니다. 과제별 성공 여부, 시간, SEQ 점수는 이 저장소에 없습니다 (`TO VERIFY`: Antonina의 세션 기록).
+채팅에 공유된 결과 글에서 이 과제와 대응되는 내용만 옮겼습니다. 과제별 성공 여부, 시간, SEQ 점수는 `docs/research/2026-12-12_team_usability-session-2-results.md`(2회차)와 `docs/research/2026-12-12_team_pilot-usability-results.md`(파일럿)에 있습니다 (2026-12-13 수정).
 
 ## 관련 코드
 `after_opening_days`, `opened_on`, "자세히" 접기

@@ -102,6 +102,7 @@ Status as of `main` on 2026-12-12. "Released" means merged and published; it doe
 | 5 | Not obvious that the assistant adds items; no assistant option under "Add item" | D-01 | Changed 9 and 11 Dec (form hand-off, PR #14). D-01 repeated it in the final form on 12 Dec: `TO VERIFY` whether the new version was seen |
 | 6 | No action possible from the notification itself | D-02 | Released 11 Dec (PR #17, Android) |
 | 7 | A notification cannot be marked as read; the red dot stays | D-02 | Open |
+| 7a | A phone notification did not arrive on one participant's Android phone (Chrome); another participant did receive them | told to the researcher, 11 Dec | Open. Cause not found, possibly that phone's settings. A separate test of notifications is planned |
 | 8 | Daily limit of the assistant is reached, and one learns it only after sending | D-02, D-06 | Open |
 | 9 | A date without a day (month and year only) cannot be entered | D-01 | Open, not checked in the code |
 | 10 | "After opening" only in days; other units wanted there and for replacement intervals. A package said "48 hours after opening" | D-08 (daily form, and again as the most bothering thing in the final form), D-03 (message to the researcher, day 2) | Open |
@@ -116,7 +117,7 @@ Status as of `main` on 2026-12-12. "Released" means merged and published; it doe
 | 19 | Home: "View all items" and "Add by hand" are paired and fixed; add button wanted in the bottom bar; assistant card cannot be removed | D-05 | Open |
 | 20 | Home blocks need clearer separation; icons for categories | D-08 | Open |
 | 21 | Overall flow of registering, opening and expiry feels disconnected | D-06 | Open |
-| 22 | The assistant did not put a cream into the cosmetics category; asked whether this can be changed | D-03 (message to the researcher, day 2) | Open. The category can be changed on the item screen, and since 11 Dec by asking the assistant (PR #19); not checked whether the participant found it |
+| 22 | The assistant did not put a cream into the cosmetics category; asked whether this can be changed | D-03 (message to the researcher, day 2) | Open. The category can be changed on the item screen, and since 11 Dec by asking the assistant (PR #21); not checked whether the participant found it |
 
 Added on 13 Dec: D-03 sent three remarks to the researcher as messages on days 1 and 2 instead of writing them in the form. They are in rows 10, 12 and 22, and in the answers sheet they are marked as added from a message.
 
@@ -129,4 +130,5 @@ Problems named by one person only are not changed on that basis alone; see `docs
 - The daily tasks themselves are in the form and are not copied here yet.
 
 ## Still to do
-- [ ] Follow up the gap between SUS and "would keep using".
+- [ ] Follow up the gap between SUS and "would keep using". Not possible before 14 Dec. A possible explanation, not checked (Antonina, 13 Dec): the two participants may not want to keep such records at all, whatever the app; in the October interviews several people said they had never thought of tracking these things. D-03 is outside the target group, and D-01 showed little interest in her October interview.
+- [ ] Test phone notifications on several phones and browsers.

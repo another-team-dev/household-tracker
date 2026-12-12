@@ -56,6 +56,9 @@ Each branch has its own documents in `docs/bugs`, `docs/decisions`, `docs/implem
 - Korean texts in all branches were not checked by a native speaker.
 - The documents of these branches are written in English with a short Korean summary, because the author does not write Korean; the team guide asks for Korean bodies. The team can decide whether that is acceptable.
 
+## What happened after this note (added 13 Dec)
+Later on 11 Dec Antonina merged pull requests #11 to #23 and #25, and the functions `assistant` and `send-reminders` were deployed the same evening, so the fixes went live that day. The device checklists in `docs/tests/` are still not done.
+
 ## Next steps
 1. The developers say which pull requests they want.
 2. For those: go through the checklist in `docs/tests/` on real phones, then mark the pull request ready and merge.

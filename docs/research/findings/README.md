@@ -15,12 +15,12 @@ related: [docs/research/usability-findings-tracker.md, docs/research/usability-t
 
 추적표(`../usability-findings-tracker.md`)의 줄 하나하나를 문서로 풀어 쓴 것입니다. 각 문서에 관찰, 분류, 처리 상태와 근거, 배울 점이 있습니다.
 
-## 상태 집계 (2026-12-12)
+## 상태 집계 (2026-12-13 수정)
 | 상태 | 개수 |
 |---|---|
-| 처리 | 19 |
-| 미확인 | 6 |
-| 일부 | 2 |
+| 처리 | 20 |
+| 보류 (추가 조사) | 4 |
+| 일부 | 3 |
 
 전체 27개.
 
@@ -41,9 +41,9 @@ related: [docs/research/usability-findings-tracker.md, docs/research/usability-t
 | 2 | [앱에 다시 들어오면 대화가 사라짐](notes-02-chat-lost-after-reopen.md) | 중요 | 처리 |
 | 3 | [도우미가 알림도 다뤘으면](notes-03-assistant-should-manage-reminders.md) | 제안 | 처리 |
 | 4 | [도우미가 답하면 키보드가 열려 답이 가려짐](notes-04-keyboard-covers-answer.md) | 중요 | 처리 |
-| 5 | [Google 로그인이 안 되는데 버튼이 비활성으로 보이지 않음](notes-05-google-button-not-looking-disabled.md) | 작음 | 미확인 |
-| 6 | [도우미 화면 가운데 시연용 버튼이 남아 있음](notes-06-demo-buttons-left-in-assistant.md) | 작음 | 미확인 |
-| 7 | ["유통기한: 24개월"을 넣을 방법이 없음](notes-07-shelf-life-in-months.md) | 중요 | 미확인 |
+| 5 | [Google 로그인이 안 되는데 버튼이 비활성으로 보이지 않음](notes-05-google-button-not-looking-disabled.md) | 작음 | 일부 |
+| 6 | [도우미 화면 가운데 시연용 버튼이 남아 있음](notes-06-demo-buttons-left-in-assistant.md) | 작음 | 처리 |
+| 7 | ["유통기한: 24개월"을 넣을 방법이 없음](notes-07-shelf-life-in-months.md) | 중요 | 보류 (추가 조사) |
 | 8 | ["물품 추가"를 누르면 도우미로 추가하는 선택지가 없음](notes-08-add-item-does-not-offer-assistant.md) | 중요 | 처리 |
 
 ## 12/10 사용성 테스트 2회차
@@ -57,13 +57,13 @@ related: [docs/research/usability-findings-tracker.md, docs/research/usability-t
 | 6 | [날짜 칸이 헷갈림](session2-06-date-fields-confusing.md) | 중요 | 일부 |
 | 7 | [과거 날짜에 경고가 없음](session2-07-no-warning-for-past-date.md) | 중요 | 처리 |
 | 8 | [음성 입력이 쉼에서 끊기고 녹음 표시가 없음](session2-08-voice-cuts-off-at-pause.md) | 중요 | 처리 |
-| 9 | [(i) 도움말을 못 봄](session2-09-info-hints-not-noticed.md) | 작음 | 미확인 |
-| 10 | ["1개 사용"과 "다 씀"의 차이가 불분명](session2-10-used-one-versus-used-up.md) | 작음 | 미확인 |
-| 11 | ["알림 변경"에 저장 버튼이 없어 불안](session2-11-no-save-button-in-reminders.md) | 작음 | 미확인 |
+| 9 | [(i) 도움말을 못 봄](session2-09-info-hints-not-noticed.md) | 작음 | 보류 (추가 조사) |
+| 10 | ["1개 사용"과 "다 씀"의 차이가 불분명](session2-10-used-one-versus-used-up.md) | 작음 | 보류 (추가 조사) |
+| 11 | ["알림 변경"에 저장 버튼이 없어 불안](session2-11-no-save-button-in-reminders.md) | 작음 | 보류 (추가 조사) |
 | 12 | [장보기 목록에서 알림 시각을 바꿀 수 없음](session2-12-shopping-reminder-time-fixed.md) | 작음 | 처리 |
 | 13 | [전반적으로 온보딩이 필요](session2-13-onboarding-needed.md) | 작음 | 처리 |
 
 ## 읽는 법
-- "미확인"은 고치지 않았다는 뜻이 아니라 **이 문서를 쓴 사람이 기록에서 확인하지 못했다**는 뜻입니다.
+- "보류 (추가 조사)"는 한 사람의 관찰이라 바로 고치지 않고 더 많은 사용자로 확인하기로 한 것입니다 (`docs/plans/2026-12-12_team_findings-for-further-research.md`). 2026-12-13에 Antonina의 답으로 "미확인" 여섯 가지를 정리했습니다.
 - 두 세션에서 연달아 나온 것은 "나중에 알림" 하나입니다 (`pilot-03`, `session2-03`).
 - 새 발견이 나오면 여기에 파일을 하나 추가하고 추적표에도 한 줄을 더합니다.

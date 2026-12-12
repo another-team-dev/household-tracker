@@ -40,5 +40,9 @@ related: [docs/commits/2026-11-25_4da5442_add-supabase-core-schema-and-audit-of-
 - Claude Code 세션으로 만들었는가. 당시의 프롬프트가 남아 있는가 (12/2 본인의 제안: "이전에 쓴 프롬프트도 넣어야 하지 않을까")
 - 프로토타입의 자료를 옮겼는가, 빈 DB에서 시작했는가
 
+## 작성자의 답 (Antonina, 2026-12-13)
+- Claude Code 세션으로 만들었습니다. 첫 요청의 원문과 구조화한 판: `docs/prompts/2026-11-25_platform_move-to-github-and-supabase.md`
+- 프로토타입의 자료는 옮기지 않았고 빈 DB에서 시작했습니다 (Antonina의 기억. 저장소에 자료를 옮기는 스크립트는 없습니다).
+
 ## 이 문서를 고치는 법
 Antonina이(가) 위 "추정"을 읽고 맞으면 "추정"을 지우고, 틀리면 실제 이유로 바꿔 주세요. 사실 부분은 각 커밋 문서와 같습니다.

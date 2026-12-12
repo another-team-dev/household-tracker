@@ -87,3 +87,6 @@ photos) and is removed on sign-out; Undo works only on the screen where the chan
 The assistant can add items (`add`), change them (`update`), put things on the shopping list
 (`shop`) and snooze or bring back reminders (`remind`, e.g. "snooze all my reminders until
 tomorrow"). Names stay in the language the user wrote them in. Every change has Undo.
+
+## Update, 13 Dec 2026
+Since 11 Dec the assistant can also move an item to the archive (`archive`), tick a shopping entry as bought (`bought`) or as not needed (`crossed`), move an item to another category, and answer questions about the app itself. It never deletes. The full list of fields is in `docs/api/assistant.md`.

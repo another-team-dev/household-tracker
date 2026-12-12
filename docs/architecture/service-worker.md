@@ -27,7 +27,7 @@ related: [docs/architecture/push-delivery-flow.md]
 
 ## 버전
 `const CACHE = 'ht-shell-v29'`. 새 워커가 켜지면 이름이 다른 옛 캐시를 모두 지웁니다.
-- 2026-12-12 기준 **v29**.
+- 2026-12-12 기준 **v29**. 그 뒤 PR마다 올라갑니다. 지금 값은 `app/sw.js`에서 확인하세요 (2026-12-13: v31, `js/` 아래 파일은 `version.js`가 더해져 7개).
 - 설치되면 기다리지 않고 바로 교체하고(`skipWaiting`), 열려 있는 창도 바로 맡습니다(`clients.claim`).
 
 ## 릴리스할 때 지킬 것 (코드 구조에서 나오는 권장 사항)

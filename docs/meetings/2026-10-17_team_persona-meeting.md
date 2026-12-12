@@ -31,5 +31,5 @@ related: [docs/research/2026-10-17_team_persona-and-insights.md]
 User/Contextual Analysis 과제 (10/18 PLMS 제출). 제출본은 이 저장소에 없습니다.
 
 ## 이어진 수업 (10/19, 10/21)
-- 10/19: 발표 준비. Beomsoon이 구성을 적음: 아이디어·주제·배경 → 페르소나의 공통점 → 서비스의 초기 개념. 발표자를 정함(채팅만으로는 누구인지 `TO VERIFY`). affinity diagram 만드는 법 참고 글 공유.
+- 10/19: 발표 준비. Beomsoon이 구성을 적음: 아이디어·주제·배경 → 페르소나의 공통점 → 서비스의 초기 개념. 발표는 네 명이 함께 했고 주 발표자는 Namheon이었음 (Antonina 확인, 2026-12-13). affinity diagram 만드는 법 참고 글 공유.
 - 10/21: Jihan과 Namheon이 각각 Miro 보드 초대 링크를 공유. affinity diagram 작업.

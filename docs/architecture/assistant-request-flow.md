@@ -53,6 +53,7 @@ related: [docs/api/assistant.md, docs/data-model/assistant-request-counts.md, do
 - 수정·보관: **이 집의 물품 ID에 있는 것만**
 - 장보기 체크: 요청에 있던 안 산 항목 ID만
 - 보관 사유는 정해진 값만. **삭제는 모델이 요청할 수 있는 동작에 없음**
+- 장보기에 추가(`shop`), 알림 미루기(`remind`), 장보기에서 빼기(`crossed`: 지우지 않고 체크만)도 같은 방식으로 검사 (2026-12-13 추가. 필드 목록은 `docs/api/assistant.md`)
 
 ## 6. 브라우저로 돌아와서
 1. 음성이었다면 교정된 문장을 보여 주고 "들린 그대로"를 아래에 남김

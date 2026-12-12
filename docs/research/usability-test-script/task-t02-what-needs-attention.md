@@ -34,7 +34,7 @@ related: [docs/research/usability-test-script/overview.md, docs/research/usabili
 ## 세션에서 확인되는 것
 파일럿: 도움 없이 성공. 2회차: 참여자가 "확인 필요" 구역을 좋아한 것으로 꼽음.
 
-채팅에 공유된 결과 글에서 이 과제와 대응되는 내용만 옮겼습니다. 과제별 성공 여부, 시간, SEQ 점수는 이 저장소에 없습니다 (`TO VERIFY`: Antonina의 세션 기록).
+채팅에 공유된 결과 글에서 이 과제와 대응되는 내용만 옮겼습니다. 과제별 성공 여부, 시간, SEQ 점수는 `docs/research/2026-12-12_team_usability-session-2-results.md`(2회차)와 `docs/research/2026-12-12_team_pilot-usability-results.md`(파일럿)에 있습니다 (2026-12-13 수정).
 
 ## 관련 코드
 홈의 `attention` 구역, 알림 탭의 숫자 점, `needsAttention()`
