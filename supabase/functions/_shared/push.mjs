@@ -14,12 +14,12 @@ export function validPushEndpoint(value) {
 const COPY = {
   en: ['Time to check this item', 'Time to buy this item'],
   ko: ['물품 기한을 확인해 주세요', '장보기 목록을 확인해 주세요'],
-  ru: ['Проверьте срок хранения', 'Пора купить этот товар'],
+  ru: ['Проверьте срок годности', 'Пора купить этот товар'],
 };
 // Buttons on the notification of an item: put the reminder off without opening the app first.
 // The worker (app/sw.js) knows these two ids; the titles are in the language of the user's settings.
 const LATER = {
-  en: ['In 5 minutes', 'Tomorrow 09:00'],
+  en: ['In 5 minutes', 'Tomorrow at 09:00'],
   ko: ['5분 뒤', '내일 오전 9시'],
   ru: ['Через 5 минут', 'Завтра в 09:00'],
 };
