@@ -1222,8 +1222,9 @@ function firstItem(via) {
   track('first_item', { via, ...(opened ? { minutes: (Date.now() - opened) / 60000 } : {}) });
 }
 function deviceInfo() {
-  const m = navigator.userAgent.match(/(SamsungBrowser|EdgA?|OPR|Firefox|FxiOS|CriOS|Chrome|Version)\/(\d+)/);
-  const browser = m ? `${{ SamsungBrowser: 'Samsung Internet', Version: 'Safari', CriOS: 'Chrome', FxiOS: 'Firefox', OPR: 'Opera', Edg: 'Edge', EdgA: 'Edge' }[m[1]] || m[1]} ${m[2]}` : '?';
+  // Most browsers also call themselves Chrome, so the more specific names are looked for first.
+  const ua = navigator.userAgent, m = ['SamsungBrowser', 'OPR', 'EdgA?', 'YaBrowser', 'Whale', 'Firefox', 'FxiOS', 'CriOS', 'Chrome', 'Version'].map((n) => ua.match(new RegExp(`(${n})/(\\d+)`))).find(Boolean);
+  const browser = m ? `${{ SamsungBrowser: 'Samsung Internet', Version: 'Safari', CriOS: 'Chrome', FxiOS: 'Firefox', OPR: 'Opera', YaBrowser: 'Yandex', Whale: 'Whale', Edg: 'Edge', EdgA: 'Edge' }[m[1]] || m[1]} ${m[2]}` : '?';
   return { browser, installed: matchMedia('(display-mode: standalone)').matches || document.referrer.startsWith('android-app://') };
 }
 // Usage statistics (js/log.js): where the counts go, and what is the same for every one of them.
@@ -1284,7 +1285,7 @@ async function pushLogText() {
   const permission = 'Notification' in window ? Notification.permission : 'unsupported';
   const head = t('pushLogDevice', { b: browser, a: t(installed ? 'pushLogApp' : 'pushLogTab'), p: permission, on: t(S.pushOn ? 'pushLogSubOn' : 'pushLogSubOff'), v: APP_VERSION });
   const line = (r) => `${fmtDateTime(r.at)}  ${t('pushStep_' + r.step)}${r.error ? ' ' + r.error : ''}${r.permission ? ` [${r.permission}${r.state ? ' / ' + r.state : ''}]` : ''}${Number.isInteger(r.listed) ? ' ' + t('pushLogListed', { n: r.listed }) : ''}`;
-  const known = (Array.isArray(rows) ? rows : []).filter((r) => r && ['received', 'shown', 'shown_plain', 'failed', 'opened', 'unreadable', 'switch_on', 'switch_refused', 'switch_failed', 'test_shown', 'test_failed'].includes(r.step));
+  const known = (Array.isArray(rows) ? rows : []).filter((r) => r && ['received', 'shown', 'shown_plain', 'failed', 'opened', 'unreadable', 'switch_on', 'switch_refused', 'switch_failed', 'switch_not_kept', 'test_shown', 'test_failed'].includes(r.step));
   return `${head}\n\n${known.length ? known.map(line).join('\n') : t('pushLogEmpty')}`;
 }
 
@@ -1523,7 +1524,15 @@ const A = {
     if (MOCK_MODE || pushState() !== 'available') return;
     try {
       if (S.pushOn) { await unsubscribeFromPush(api, S.user.id); S.pushOn = false; }
-      else { S.pushOn = await subscribeToPush(api, S.user.id); const facts = await pushFacts(); await notePush(S.pushOn ? 'switch_on' : 'switch_refused', facts); track('push_switch', { result: S.pushOn ? 'on' : 'refused', ...facts }); }
+      else {
+        S.pushOn = await subscribeToPush(api, S.user.id); const facts = await pushFacts();
+        // Seen on Samsung Internet 31: the browser answers "allowed" to the request and then still reports no permission.
+        // A subscription made like this never receives anything, so it is removed and the user is told to use another browser.
+        if (S.pushOn && facts.permission !== 'granted') {
+          await unsubscribeFromPush(api, S.user.id).catch(() => {}); S.pushOn = false;
+          await notePush('switch_not_kept', facts); track('push_switch', { result: 'not_kept', ...facts }); render(); return toast(t('pushNotKept'));
+        }
+        await notePush(S.pushOn ? 'switch_on' : 'switch_refused', facts); track('push_switch', { result: S.pushOn ? 'on' : 'refused', ...facts }); }
       render();
     } catch (e) { S.pushOn = Boolean(await existingSubscription().catch(() => null)); render(); const facts = await pushFacts(); await notePush('switch_failed', { ...facts, error: tidy(e) }); track('push_switch', { result: e?.code === 'push_timeout' ? 'no_answer' : 'failed', message: tidy(e), ...facts }); toast(t(e?.code === 'push_timeout' ? 'pushNoAnswer' : 'pushError')); }
   }),

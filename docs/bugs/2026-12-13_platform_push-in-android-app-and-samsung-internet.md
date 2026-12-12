@@ -87,3 +87,23 @@ So the scheduler, the database and the sending function work, and the push servi
 - [ ] Samsung Internet with the Android app installed: ask for a reminder in 5 minutes.
 - [ ] The same after uninstalling the Android app. If reminders come back, the hand-over to the app is the cause, and the app should be rebuilt with notification hand-over turned off.
 - [ ] The switch inside the Android app: it now stops after 30 seconds with a message, but the cause of the missing permission prompt is not found.
+
+## Update, 13 Dec 05:10: what the device log shows
+
+Sources: the notification log copied from one phone (Samsung Internet 31, Chrome 158, Opera on the same device), versions 1.1.2–1.1.3.
+
+| Browser | Permission reported to the page | Test notification | Reminder from the server |
+|---|---|---|---|
+| Chrome 158 | granted | shown | received, shown, tapped |
+| Opera (Chromium 156) | granted | shown | received, shown, tapped |
+| Samsung Internet 31, tab and installed app | `default` / push state `prompt`, although the site is in the browser's Allowed list and the user tapped Allow | refused: "No notification permission has been granted for this origin" | never reaches the device |
+
+- The server, the scheduler and the push service work: two other browsers on the same phone receive the same reminders.
+- The fault is in how Samsung Internet 31 on this phone handles the permission: it asks, the user allows, the request even returns "granted" once, and the page still has no permission. The browser asks twice because the subscription call asks again.
+- Reminders did arrive through Samsung Internet on 8–9 Dec (the browser's own notification history shows them). The Android app (APK, built with notification delegation on) was installed on 12 Dec. Whether the APK caused the change is **TO VERIFY**; removing the APK, removing the site from the list and stopping the browser did not restore it.
+- Not tried yet: restarting the phone, clearing the site's data in Samsung Internet, another Samsung phone.
+
+**In the app (1.1.4).** When the switch is turned on and the browser still reports no permission, the app removes the useless subscription, turns the switch off and says: open the app in Chrome and turn notifications on there. The log records `switch_not_kept`. Opera is now named as Opera in the log (it was shown as Chrome).
+
+**한국어:** 같은 휴대폰의 Chrome과 Opera에서는 알림이 정상입니다. Samsung Internet 31에서는 사용자가 허용해도 페이지에 권한이 `default`로 보고되어 테스트 알림도 거부됩니다. 서버 문제는 아닙니다. APK 설치가 원인인지는 확인이 필요합니다(TO VERIFY). 1.1.4부터 이런 경우 앱이 스위치를 끄고 Chrome에서 켜라고 안내합니다.
+
