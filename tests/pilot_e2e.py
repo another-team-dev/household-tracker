@@ -389,7 +389,7 @@ def layouts(browser):
             expect(page.locator("html")).to_have_attribute("lang", language)
             expect(page.locator('.seg [aria-checked="true"]')).to_have_attribute("data-v", language)
             settings = page.locator(".settings-page")
-            expect(settings.locator(".settings-group h2")).to_have_count(4)
+            expect(settings.locator(".settings-group h2")).to_have_count(5)
             assert settings.locator(".settings-group").evaluate_all("""(groups) =>
                 groups.every((group) =>
                     [...group.querySelectorAll('.row')].every((row) => row.scrollWidth <= row.clientWidth + 1)

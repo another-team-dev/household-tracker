@@ -1,5 +1,7 @@
 # 3C review of the new app (Consistency, Clarity, Control)
 
+> Round 2, on the app after the redesign (13 Dec 2026): `docs/implementation/2026-12-13_design_three-c-review-round-2.md`.
+
 Review of every screen of the app in `app/`, 29 Nov 2026. Done by reading the code and by
 screenshots of all 15 screens at phone size (390 × 844), with sample data.
 

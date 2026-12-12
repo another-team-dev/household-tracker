@@ -97,7 +97,7 @@ with sync_playwright() as p:
     # attention, snooze
     add(pg, 'Milk', d(1)); go(pg, '#/home', '.assist-card'); ok('1 day left' in pg.inner_text('#app'), 'item due tomorrow appears under Needs attention')
     pg.click('a.row:has-text("Milk")'); pg.wait_for_selector('text=Change reminders'); ok('Reminders · 3' in pg.inner_text('#app'), 'a new item gets the new default')
-    go(pg, '#/alerts', 'text=Remind me later'); pg.click('text=Remind me later'); pg.click('text=Tomorrow at 09:00'); pg.wait_for_selector('text=COMING BACK LATER')
+    go(pg, '#/alerts', 'text=Remind me later'); pg.click('text=Remind me later'); pg.click('text=Tomorrow at 09:00'); pg.wait_for_selector('text=Coming back later')
     ok(pg.locator('.dot').count() == 0 and 'All clear' in pg.inner_text('#app'), '"Remind me later" takes it off the list until then')
     pg.click('text=Show it now'); pg.wait_for_selector('text=Remind me later'); ok(pg.locator('.dot').count() == 1, '"Show it now" brings it back')
     # filter does not stick, search keeps focus
@@ -192,7 +192,7 @@ with sync_playwright() as p:
     pg.click('.sheet button:has-text("Other time")'); pg.wait_for_selector('#later-n'); pg.fill('#later-n', '2x'); ok(pg.get_attribute('#later-n', 'aria-invalid') == 'true', 'own time: letters are flagged while typing')
     pg.fill('#later-n', '400'); pg.select_option('#later-u', 'days'); ok(pg.get_attribute('#later-n', 'aria-invalid') == 'true', 'own time: more than 365 days is refused')
     pg.fill('#later-n', '2'); pg.select_option('#later-u', 'hours'); ok('Comes back' in pg.inner_text('#later-preview'), 'own time: shows when it comes back')
-    pg.click('#later-form button[type=submit]'); pg.wait_for_selector('text=COMING BACK LATER'); ok(True, 'own time: snoozes the item')
+    pg.click('#later-form button[type=submit]'); pg.wait_for_selector('text=Coming back later'); ok(True, 'own time: snoozes the item')
     # Undo bar does not follow you around
     pg.click('[data-act=wake]'); pg.wait_for_selector('.toast'); go(pg, '#/home', '.assist-card'); go(pg, '#/more', 'text=Language'); ok(pg.locator('.toast').count() == 0, 'the Undo bar disappears after you move on')
     # a "remind me later" button on a phone notification opens the item with ?later=…
@@ -466,7 +466,7 @@ with sync_playwright() as p:
     ok(d(2) in pg.inner_text('.toast') and d(7) not in pg.inner_text('.toast'), 'the message after "Opened today" names the real deadline: the printed date, not opening + 7 days'); pg.click('.toast-x')
     go(pg, '#/items/all', '.chips'); ok('opened today' in pg.inner_text('a.row:has-text("Cream cheese")') and '0 days ago' not in pg.inner_text('#results'), 'an item opened today says "opened today", not "0 days ago"')
     go(pg, '#/home', '.assist-card'); ok('Cream cheese' in pg.inner_text('#app') and 'Nothing' not in pg.inner_text('section:has(h2:has-text("Needs attention"))'), 'Home lists the item that is due')
-    go(pg, '#/alerts', '[data-act=snooze]'); pg.click('[data-act=snooze]'); pg.click('text=Tomorrow at 09:00'); pg.wait_for_selector('text=COMING BACK LATER')
+    go(pg, '#/alerts', '[data-act=snooze]'); pg.click('[data-act=snooze]'); pg.click('text=Tomorrow at 09:00'); pg.wait_for_selector('text=Coming back later')
     go(pg, '#/home', '.assist-card'); attention = pg.locator('section:has(h2:has-text("Needs attention"))')
     ok('1 reminder put off until later' in attention.inner_text() and 'Nothing is due' not in attention.inner_text() and attention.locator('a[href="#/alerts"]').count() == 1, 'Home does not say "nothing is due" while a due item is only put off; it links to Reminders')
     # ---- the app's name and the notice about updates ----
@@ -534,6 +534,12 @@ with sync_playwright() as p:
     ok('Saved with dates: Face tonic, Azelaic serum.' in said and 'before saving dates for Pure Cleansing Oil.' in said, 'assistant: says which items were saved with dates and which one waits for the answer')
     go(hp, '#/items/all', '.chips'); rows = hp.locator('#results a.row').all_inner_texts()
     ok(any('Face tonic' in r and 'days left' in r for r in rows) and any('Azelaic serum' in r and 'days left' in r for r in rows) and any('Pure Cleansing Oil' in r and 'No date' in r for r in rows), 'assistant: items the question is not about keep their dates; the one it is about is saved without')
+    # used up → the "buy again?" question offers the way back itself
+    go(hp, '#/items/all', '.chips'); n_before = hp.locator('#results a.row').count()
+    hp.click('a.row:has-text("Face tonic")'); hp.click('text=Used up'); hp.get_by_role('button', name='Undo: put it back').click(); hp.wait_for_selector('text=Undone')
+    go(hp, '#/items/all', '.chips'); ok(hp.locator('#results a.row').count() == n_before and hp.locator('a.row:has-text("Face tonic")').count() == 1, 'used up: the "buy again?" question has "Undo: put it back", and the item returns')
+    go(hp, '#/more', '.settings-group'); heads = hp.locator('.settings-group h2').all_inner_texts()
+    ok(heads == ['Reminders', 'Home and family', 'Lists', 'App preferences', 'Help with problems'] and hp.locator('.settings-group').nth(4).locator('[data-act=pushTest], [data-act=pushLog], [data-act=toggleStats]').count() == 3, 'Settings: everyday settings first, tools for finding faults in their own last group')
     hp.close()
     b.close()
 print('console errors:', errs)
