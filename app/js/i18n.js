@@ -168,6 +168,7 @@ const TEXT = {
   pushStep_switch_failed: ["switch failed:", "스위치 실패:"],
   pushStep_test_shown: ["test notification shown", "테스트 알림 표시"],
   pushStep_test_failed: ["test notification refused:", "테스트 알림 거부:"],
+  pushNotKept: ['This browser said yes but did not keep the permission, so reminders cannot arrive here. Open the app in Chrome and turn notifications on there.', '이 브라우저가 허용했다고 답했지만 권한을 저장하지 않아 여기서는 알림을 받을 수 없어요. Chrome에서 앱을 열고 알림을 켜 주세요.'], pushStep_switch_not_kept: ['switch: the browser did not keep the permission', '스위치: 브라우저가 권한을 저장하지 않음'],
   pushLog: ['Notification log', '알림 기록'], pushLogSub: ['What happened to the last reminders on this device.', '이 기기에서 최근 알림이 어떻게 됐는지 보여 줘요.'],
   pushLogDevice: ['{b} · {a} · permission: {p} · {on} · version {v}', '{b} · {a} · 권한: {p} · {on} · 버전 {v}'],
   pushLogApp: ['installed app', '설치한 앱'], pushLogTab: ['browser tab', '브라우저 탭'], pushLogSubOn: ['notifications on', '알림 켜짐'], pushLogSubOff: ['notifications off', '알림 꺼짐'],
