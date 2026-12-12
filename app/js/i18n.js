@@ -155,6 +155,7 @@ const TEXT = {
   push_unsupported: ['This browser cannot receive phone notifications. On iPhone or iPad, add the app to your Home Screen and open it from there.', '이 브라우저에서는 기기 푸시 알림을 받을 수 없어요. iPhone·iPad에서는 홈 화면에 앱을 추가해 열어 주세요.'],
   push_blocked: ['Notifications are blocked. To receive them, allow this site in your browser settings.', '알림이 차단됐어요. 받으려면 브라우저 설정에서 이 사이트의 알림을 허용해 주세요.'],
   push_mock: ['Phone notifications are off in the local preview.', '로컬 미리보기에서는 기기 푸시 알림을 보내지 않아요.'],
+  statsTitle: ['Usage statistics', '사용 통계'], statsSub: ['Counts of what works and what fails, to improve the app. Never item names, your words or photos.', '앱을 개선하기 위해 잘 된 일과 실패한 일의 횟수만 보냅니다. 물건 이름, 입력한 내용, 사진은 보내지 않습니다.'],
   pushLog: ['Notification log', '알림 기록'], pushLogSub: ['What happened to the last reminders on this device.', '이 기기에서 최근 알림이 어떻게 됐는지 보여 줘요.'],
   pushLogDevice: ['{b} · {a} · permission: {p} · {on} · version {v}', '{b} · {a} · 권한: {p} · {on} · 버전 {v}'],
   pushLogApp: ['installed app', '설치한 앱'], pushLogTab: ['browser tab', '브라우저 탭'], pushLogSubOn: ['notifications on', '알림 켜짐'], pushLogSubOff: ['notifications off', '알림 꺼짐'],
