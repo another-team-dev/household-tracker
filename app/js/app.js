@@ -401,31 +401,32 @@ const ONBOARDING = [
   ['tourAlertsTitle', 'tourAlertsBody', 'reminders', 'bell'],
 ];
 
+// The pictures in the first-use tour are small copies of the real screens: the same blocks, the same labels (the same
+// translation keys) and the same bottom bar, so that what a new user is shown is what they then find in the app.
 function onboardingPreview(step) {
-  const tile = (symbol, label, detail, active = false) => `<div class="tour-preview-row${active ? ' highlight' : ''}">
-    <span class="tour-preview-icon">${icon(symbol)}</span><span class="grow">${esc(label)}</span>${detail ? `<small>${esc(detail)}</small>` : ''}
-  </div>`;
-  const milk = t('demoSeoulMilk');
+  const milk = esc(t('demoSeoulMilk'));
+  const due = `<span class="pill soon">${esc(t('daysLeft', { n: 2 }))}</span>`;
+  const bar = (active) => `<div class="tour-nav">${[['home', 'home', 'home'], ['assistant', 'spark', 'assistant'], ['alerts', 'bell', 'reminders']]
+    .map(([id, symbol, label]) => `<span class="${id === active ? 'on' : ''}">${icon(symbol)}${t(label)}</span>`).join('')}</div>`;
   switch (step) {
     case 0:
-      return tile('boxes', t('viewAllInventory'), t('totalItems', { n: 4 }), true)
-        + tile('box', milk, t('daysLeft', { n: 2 }));
+      return `<div class="tour-stock"><div class="tour-stock-top"><span class="tour-stock-icon">${icon('boxes')}</span><span><strong>${t('viewAllInventory')}</strong><small>${esc(t('totalItems', { n: 4 }))}</small></span>${icon('chev')}</div>
+          <span class="tour-stock-add">${icon('plus')}${t('addManuallyBtn')}</span></div>
+        <p class="tour-section">${t('needsAttention')}</p>
+        <div class="tour-row"><span class="grow">${milk}</span>${due}</div>${bar('home')}`;
     case 1:
       return `<div class="tour-preview-chat">
-        <p class="tour-chat-user">${t('tourAddExample')}</p>
-        <p class="tour-chat-reply">${icon('check')}<span>${t('tourAddReply')}</span></p>
-      </div>
-      <div class="tour-preview-modes">
-        <span>${icon('pencil')}${t('tourChatMode')}</span>
-        <span>${icon('camera')}${t('tourPhotoMode')}</span>
-        <span>${icon('mic')}${t('tourVoiceMode')}</span>
-      </div>`;
+          <p class="tour-chat-user">${t('tourAddExample')}</p>
+          <p class="tour-chat-reply">${icon('check')}<span>${t('tourAddReply')}</span></p>
+        </div>
+        <div class="tour-composer"><span class="tour-round">${icon('camera')}</span><span class="tour-round">${icon('mic')}</span><span class="tour-input">${t('chatPlaceholder')}</span><span class="tour-round send">${icon('send')}</span></div>${bar('assistant')}`;
     case 2:
-      return `<div class="tour-preview-field"><span>${t('addToBuy')}</span><strong>${icon('plus')}</strong></div>`
-        + tile('check', milk, '×2', true);
+      return `<div class="tour-shop-form"><span class="tour-input">${t('addToBuy')}</span><span class="tour-btn">${t('add')}</span></div>
+        <div class="tour-row"><span class="tour-check">${icon('check')}</span><span class="grow">${milk}</span><small>×2</small></div>
+        <div class="tour-row"><span class="tour-check off"></span><span class="grow">${esc(t('demoEyeDrops'))}</span><small>×1</small></div>`;
     case 3:
-      return tile('bell', milk, t('daysLeft', { n: 2 }))
-        + tile('settings', t('pushTitle'), '', true);
+      return `<div class="tour-push"><span>${t('pushIsOff')}</span><span class="tour-btn">${t('pushTurnOn')}</span></div>
+        <div class="tour-row"><span class="grow">${milk}</span>${due}</div>${bar('alerts')}`;
   }
 }
 
