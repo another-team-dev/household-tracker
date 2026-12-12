@@ -17,7 +17,7 @@ related: [docs/00-overview/timeline.md, docs/00-overview/architecture.md, docs/r
 집 안에서 **기한이 지나거나 주기적으로 교체해야 하는 물건**(식품, 약, 화장품, 필터, 배터리 등)을 한곳에서 관리하고, 사진·음성·글로 AI 도우미에게 말해서 등록할 수 있는 설치형 웹 앱(PWA)입니다.
 
 ## 어떤 수업의 프로젝트인가
-POSTECH HCD(Human-Centered Design) 수업의 팀 프로젝트입니다. 팀 채팅방 이름은 "HCD Team"이고, 수업은 Ma 교수님(사용자 조사·디자인 과정)과 Park 교수님(AI를 활용한 구현) 두 축으로 진행됐습니다. 수업의 정확한 이름은 **CITE405 Human-Centered Design Studio**입니다. 평가 항목은 수업에서 따로 알려 주지 않았습니다 (Antonina 확인, 2026-12-13).
+POSTECH HCD(Human-Centered Design) 수업의 팀 프로젝트입니다. 팀 채팅방 이름은 "HCD Team"이고, 수업은 Ma 교수님(사용자 조사·디자인 과정)과 Park 교수님(AI를 활용한 구현) 두 축으로 진행됐습니다. 수업의 정확한 이름은 **CITE405 Human-Centered Design Studio**입니다. 평가 항목을 정리한 문서는 없습니다. 수업에서 말로 알려 준 것은 세 가지입니다 (Antonina의 수업 노트, 2026-12-13). 12/14 발표에서 다른 학생들이 카드에 적는 피드백을 교수님이 모아 점수에 참고한다. 최종 보고서에서는 "무엇을"보다 "어떻게"를 본다. 올해 프로젝트에는 "AI 시대의 human-centered design이 무엇인가"에 대한 생각이 들어가야 한다. 자세한 내용: [최종 발표와 보고서 요구사항](../plans/2026-12-13_team_final-presentation-and-report-requirements.md).
 
 ## 풀려는 문제
 2026-10-07 Antonina가 제안한 문제 정의를 그대로 따릅니다.

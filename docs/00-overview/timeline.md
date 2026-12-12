@@ -18,7 +18,9 @@ related: [docs/meetings/README.md, docs/research/README.md]
 ## 1단계. 주제 찾기 (9/30 ~ 10/9)
 | 날짜 | 일 |
 |---|---|
-| 09-30 | 팀 채팅방 개설. 암묵지 시스템, 외국인 학부생 문제를 후보로 이야기 |
+| 09-09 | 첫 주 수업. 올해 프로젝트의 조건: "AI 시대의 human-centered design이 무엇인가"를 생각해 반영할 것 (Antonina의 수업 노트, 2026-12-13) |
+| 09-16 | Antonina가 수업 전체 카카오톡 방을 만듦 (Antonina의 수업 노트, 2026-12-13) |
+| 09-30 | 수업에서 팀 구성 시작 (3 ~ 4명). 팀 채팅방 개설. 암묵지 시스템, 외국인 학부생 문제를 후보로 이야기 |
 | 10-01 | 외국인 학생 단체방에 물어봤으나 뚜렷한 문제가 나오지 않음 |
 | 10-07 | Antonina: 기한 관리 앱 제안. Beomsoon: 다중 통화 정산 앱 제안 |
 | 10-08 | 도서관 3층 GSR-B + Zoom 회의. 후보 2개로 좁히고 투표 열기 |
@@ -29,9 +31,11 @@ related: [docs/meetings/README.md, docs/research/README.md]
 |---|---|
 | 10-12 | 인터뷰 가이드·사전 설문(Google Form)·카드 소팅 준비, 파일럿 인터뷰 1회 |
 | 10-13 | Ma 교수님 답변: 1인당 인터뷰 3회, 전화·영상 가능, 녹음은 동의 시에만 |
+| 10-14 | 수업에서 진행 상황 공유. Ma 교수님: 물건을 다루는 순간을 일지로 받아 보라고 제안 (12월 일지형 테스트의 출발점). 공급자 인터뷰의 목적은 공급자가 이해한 사용자와 실제 사용자의 차이를 보는 것 (Antonina의 수업 노트, 2026-12-13) |
 | 10-17 | 인터뷰 결과 공유, 페르소나 정의 |
 | 10-18 | User/Contextual Analysis 과제 마감 (PLMS) |
-| 10-19, 10-21 | 수업 중 발표 준비, Miro로 affinity diagram |
+| 10-19 | 수업에서 팀별 공유. 받은 질문: 왜 혼자 사는 사람만인가, 날짜를 확인한 뒤 행동이 어떻게 달라지나 (Antonina의 수업 노트, 2026-12-13) |
+| 10-21 | Miro로 affinity diagram (카드 42장). Ma 교수님: 우선순위를 정하고 해결안 후보를 세 개 생각할 것 (Antonina의 수업 노트, 2026-12-13) |
 
 ## 3단계. 요구사항과 프로토타입 (11/9 ~ 11/25)
 | 날짜 | 일 |
@@ -41,7 +45,7 @@ related: [docs/meetings/README.md, docs/research/README.md]
 | 11-19 | Beomsoon: Apps Script 프로토타입 첫 공유 |
 | 11-21 | Namheon: 권한 오류 원인 파악. Antonina: v1.3.2, v1.3.3 수정 |
 | 11-22 | Prototype with Alternatives 보고서 제출 |
-| 11-25 | 중간 발표(Progress Presentation). 같은 날 GitHub + Supabase로 이전 시작 |
+| 11-25 | 중간 발표(Progress Presentation)와 피드백. 최종 발표일을 12/14로 정함. 같은 날 GitHub + Supabase로 이전 시작 |
 
 ## 4단계. 실제 앱과 사용성 테스트 (11/25 ~ 12/14)
 | 날짜 | 일 |
@@ -55,4 +59,5 @@ related: [docs/meetings/README.md, docs/research/README.md]
 | 12-10 | 사용성 테스트 2회차 결과 공유 (13개 발견) |
 | 12-11 | Antonina: 수정 PR #11 ~ #25. Beomsoon: 온보딩 |
 | 12-12 | Namheon: 문서 소급 정리, Google 로그인 계획 |
-| 12-14 | 최종 마감·발표 (12/14로 확인: Antonina, 2026-12-12. 12/15는 11/30 회의 메모의 날짜) |
+| 12-14 | 최종 마감·발표 (12/14로 확인: Antonina, 2026-12-12. 12/15는 11/30 회의 메모의 날짜). 발표 약 5분 + 수업 전체가 써 보는 시간 최대 15분, 피드백 카드 |
+| 12-27 | 최종 보고서 마감 (27일 포함. Antonina, 2026-12-13) |

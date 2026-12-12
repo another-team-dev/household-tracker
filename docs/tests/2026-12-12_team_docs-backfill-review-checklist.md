@@ -17,8 +17,8 @@ related: [docs/plans/2026-12-12_team_documentation-backfill.md]
 - [x] 최종 발표 날짜: 12/14인가 12/15인가 (`00-overview/timeline.md`) → 12/14 (Antonina 확인, 12/12)
 - [ ] 자기 이름이 나오는 문서를 읽고 틀린 곳 알려 주기
 - [x] 10/19 발표는 누가 했나 (`meetings/2026-10-17_team_persona-meeting.md`) → 네 명이 함께, 주 발표자는 Namheon (Antonina, 12/13)
-- [x] 11/25 Namheon의 "Connecting to Health data" 메모의 맥락 → 아이디어 메모 (Namheon 확인, 12/12)
-- [x] 수업 과제의 정확한 이름과 평가 항목 (`00-overview/project-overview.md`) → CITE405 Human-Centered Design Studio. 평가 항목은 알려 주지 않음 (Antonina, 12/13)
+- [x] 11/25 Namheon의 "Connecting to Health data" 메모의 맥락 → 발표 때 Park 교수님이 한 제안을 Namheon이 적어 둔 것 (Namheon 확인 12/12, Antonina의 수업 노트로 보완 12/13)
+- [x] 수업 과제의 정확한 이름과 평가 항목 (`00-overview/project-overview.md`) → CITE405 Human-Centered Design Studio. 평가 항목 문서는 없고, 수업에서 말로 알려 준 것은 `plans/2026-12-13_team_final-presentation-and-report-requirements.md`에 정리 (Antonina, 12/13)
 
 ## Antonina
 - [x] 11/25 "내 물품이 안 보인다"가 감사 R1과 같은 문제였나 (`bugs/2026-11-25_inventory_items-missing-on-presentation-day.md`) → 같은 문제 (Antonina, 12/13)
