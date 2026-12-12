@@ -12,7 +12,7 @@ related: [docs/research/2026-12-08_team_diary-study-plan.md, docs/research/usabi
 
 # Diary study (7–11 Dec): interim results
 
-**한국어 요약:** 12/7 ~ 12/11 일지형 테스트의 중간 결과입니다. 참여자 8명, 일일 설문 36건, 마지막 설문 7건(1명 미제출). 일일 과제 난이도(SEQ)는 대부분 6 ~ 7, SUS는 47.5 ~ 92.5(중앙값 87.5)였지만 "계속 쓰겠다"는 평균 3/5에 그쳤습니다. 보고된 문제와 처리 상태를 표로 정리했습니다. 참여자는 D-01 ~ D-08로 익명화했고 이름·집 ID는 옮기지 않았습니다.
+**한국어 요약:** 12/7 ~ 12/11 일지형 테스트의 중간 결과입니다. 참여자 8명, 일일 설문 36건, 마지막 설문 7건(1명 미제출). 일일 과제 난이도(SEQ)는 평균 5.6(7점 만점), SUS는 47.5 ~ 92.5(중앙값 87.5)였지만 "계속 쓰겠다"는 평균 3/5에 그쳤습니다. 보고된 문제와 처리 상태를 표로 정리했습니다. 참여자는 D-01 ~ D-08로 익명화했고 이름·집 ID는 옮기지 않았습니다.
 
 > **How this was written:** from the three Google Forms of the study (start, daily, final), read on 2026-12-12 at 22:30 KST. One final form is still expected; this document will be updated when it arrives. Participants are `D-01` … `D-08` in the order of their start forms. Nicknames, home IDs and per-person background are not copied here; free-text answers are paraphrased in English (they were written in Russian, Korean and English).
 
@@ -53,8 +53,8 @@ All eight agreed that usage may be looked up by home ID. That lookup has not bee
 No mark = "yes, easily"; ᵈ = "yes, with some difficulty"; ✗ = "tried but could not"; – = no form.
 
 - Of 36 daily tasks, 29 were done easily, 6 with some difficulty, 1 was not managed (D-08, day 2).
-- **D-07's numbers look reversed:** days 2–5 are "yes, easily" with 1 or 2. They are shown as given and left out of the averages below. `TO VERIFY` with the participant.
-- Average SEQ without D-07: day 1: 5.7, day 2: 5.5, day 3: 6.5, day 4: 6.7, day 5: 6.5; all days: 6.2 (31 ratings).
+- Average SEQ: day 1: 5.5, day 2: 5.0, day 3: 5.7, day 4: 6.0, day 5: 5.9; all days: 5.6 (36 ratings).
+- D-07 answered "yes, easily" on days 2–5 and rated them 1 or 2. The two answers do not agree; the participant was not asked, and the ratings are recorded and counted as given (decision: Antonina, 2026-12-12). Without D-07 the average over all days would be 6.2.
 
 ## How items were added (daily forms; one form can name several ways)
 | Way | Forms |
@@ -80,7 +80,6 @@ Seven of eight participants used the assistant at least once.
 - SUS: median 87.5, mean 81.1, range 47.5–92.5. The script's target was 70 or more; six of seven are above it.
 - **"Would keep using" is much lower than SUS suggests:** mean 3.0 of 5, and two participants with SUS above 85 answered 1 and 2. The forms do not say why. This is the main open question of the study.
 - With seven people, one score moves the mean by several points; read the per-person row, not the mean.
-- `TO VERIFY`: D-02 may be a member of the team. Without D-02: SUS mean 79.2, median 86.25; "keep using" mean 2.7.
 
 ## What people liked (paraphrased)
 - Finding out that a medicine at home had already expired (D-01).
@@ -127,6 +126,4 @@ Problems named by one person only are not changed on that basis alone; see `docs
 
 ## Still to do
 - [ ] Add D-08's final form when it arrives and recompute.
-- [ ] Ask D-07 about the direction of the daily ratings.
-- [ ] Confirm whether D-02 is a team member.
 - [ ] Follow up the gap between SUS and "would keep using".

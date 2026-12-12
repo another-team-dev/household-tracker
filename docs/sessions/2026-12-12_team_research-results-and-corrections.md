@@ -24,6 +24,7 @@ related: [docs/prompts/2026-12-12_team_research-results-and-corrections.md, docs
 |---|---|
 | `docs/research/2026-12-12_team_diary-study-results.md` | Interim results of the diary study |
 | `docs/research/2026-12-12_team_usability-session-2-results.md` | Per-task outcome, time, SEQ; SUS answers and score |
+| `docs/research/2026-12-12_team_pilot-usability-results.md` | Per-task record of the pilot session (added later the same evening) |
 | `docs/plans/2026-12-12_team_findings-for-further-research.md` | Findings not changed because they rest on one person |
 | `docs/prompts/…`, this file, the daily log | Record of the task |
 
@@ -42,8 +43,7 @@ related: [docs/prompts/2026-12-12_team_research-results-and-corrections.md, docs
 
 ## Not checked, open
 - One final form of the diary study is missing.
-- D-07's daily ratings look reversed; not asked yet.
-- Whether D-02 is a team member.
+- D-07's daily ratings do not agree with the "easily" answers; recorded as given.
 - The daily tasks of the diary study are not copied into the repository.
 - Interview numbering P-01 … P-06 and the material of the other October interviews (checklist item for Antonina): not done in this session.
 - A participant's report that a photo taken inside the app would not send: the code path after choosing a photo is the same for camera and gallery; the cause was not found and not reproduced.

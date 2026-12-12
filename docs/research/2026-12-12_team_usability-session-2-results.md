@@ -79,5 +79,5 @@ Item 2 ("unnecessarily complex": 4) stands out against the rest of the answers. 
 - SEQ was collected at the end, so each rating was given from memory and after seeing the later tasks.
 - Hints were given in T4, T9 and the push task; without them these may not have been completed.
 - The times come from the transcript, not from a note-taker's log.
-- The pilot (UT-01, 30 Nov) used an earlier script and build, and no SEQ or SUS was collected in it (`TO VERIFY`: the pilot ends with one rating "from 1 to 10" whose meaning is not clear from the recording). See `docs/research/2026-11-30_team_pilot-usability-test.md`.
-- The script planned five sessions after the pilot. Only this one is recorded here.
+- The pilot (UT-01, 30 Nov) used an earlier script and build, and no SEQ or SUS was collected in it. Its per-task record: `docs/research/2026-12-12_team_pilot-usability-results.md`.
+- The script planned five sessions after the pilot. One was run (this one); with the pilot, two moderated sessions in all (confirmed by Antonina, 2026-12-12).
