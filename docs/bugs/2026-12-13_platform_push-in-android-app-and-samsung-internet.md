@@ -63,3 +63,27 @@ Signing out removes this browser's notification subscription (`unsubscribeFromPu
 - [ ] Make Chrome the default browser, open My home, tap "Turn on": does the Android permission question appear?
 - [ ] After the update: in the app, "Turn on" stops waiting after 30 seconds and shows the message.
 - [ ] Tap a notification: which app opens, and is the item shown?
+
+## Update, 13 Dec 02:30: what the server shows
+
+After the first fixes the reporter allowed notifications for My home in the phone's settings. The switch in the app still did not finish. With notifications turned on in the browser, a reminder asked for "in 5 minutes" did not appear.
+
+**Checked on the server (read-only query in the Supabase SQL editor):**
+
+| Fact | Value |
+|---|---|
+| Subscription of that browser | created 01:50 |
+| Reminder claimed by the scheduler | 01:56:00 |
+| Sent to the push service | 01:56:01, first attempt, accepted |
+| Push service | Google's (used by Chrome and by Samsung Internet) |
+
+So the scheduler, the database and the sending function work, and the push service took the message. The change of 11 Dec that added "remind me later" did not break the server side. What is lost happens on the phone, between the push service and the notification on the screen.
+
+**What that change did add on the phone side:** the notification is now shown with two buttons. If the shell that shows it (here: the installed Android app, to which the browser hands notifications over) refuses a notification with buttons, the reminder was lost without a trace. This is a guess, not a measurement.
+
+**Fix added to this pull request:** the worker first shows the reminder with the buttons and, if that is refused, shows it again without them (`app/sw.js`, check in `tests/push.mjs`).
+
+**Still open, to test on the phone after the merge:**
+- [ ] Samsung Internet with the Android app installed: ask for a reminder in 5 minutes.
+- [ ] The same after uninstalling the Android app. If reminders come back, the hand-over to the app is the cause, and the app should be rebuilt with notification hand-over turned off.
+- [ ] The switch inside the Android app: it now stops after 30 seconds with a message, but the cause of the missing permission prompt is not found.

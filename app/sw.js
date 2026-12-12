@@ -32,11 +32,14 @@ self.addEventListener('push', (event) => {
   // "Remind me later" buttons, only on an item's notification and only the two kinds this worker knows.
   const actions = !route.startsWith('item/') || !Array.isArray(data.actions) ? []
     : data.actions.filter((a) => a && LATER[a.action] && typeof a.title === 'string' && a.title).slice(0, 2).map((a) => ({ action: a.action, title: a.title.slice(0, 40) }));
-  event.waitUntil(self.registration.showNotification(data.title, {
+  const options = {
     body: String(data.body || ''),
     icon: new URL('./icons/icon-192.png', self.registration.scope).href,
-    tag: typeof data.tag === 'string' ? data.tag : undefined, data: { url: app.href }, actions,
-  }));
+    tag: typeof data.tag === 'string' ? data.tag : undefined, data: { url: app.href },
+  };
+  // A shell that cannot show buttons must still show the reminder: try with the buttons, then without.
+  event.waitUntil(self.registration.showNotification(data.title, { ...options, actions })
+    .catch(() => self.registration.showNotification(data.title, options)));
 });
 // A button on the notification opens the item with "?later=…"; the app, which holds the sign-in, then puts the reminder off.
 const LATER = { later5: '5', tomorrow: 'tomorrow' };
