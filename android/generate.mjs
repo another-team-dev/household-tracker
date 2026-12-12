@@ -14,7 +14,7 @@ if (!out) { console.error('usage: node generate.mjs <output folder> [icon base U
 const manifest = await TwaManifest.fromFile(path.join(here, 'twa-manifest.json'));
 if (iconBase) {
   // A local run (no access to the live site): take the icons and the web manifest from a local copy of app/.
-  for (const key of ['iconUrl', 'maskableIconUrl']) manifest[key] = iconBase + manifest[key].split('/app/')[1];
+  for (const key of ['iconUrl', 'maskableIconUrl', 'monochromeIconUrl'].filter((k) => manifest[k])) manifest[key] = iconBase + manifest[key].split('/app/')[1];
   manifest.webManifestUrl = new URL(iconBase + 'manifest.webmanifest');
 }
 const problem = manifest.validate();

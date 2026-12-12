@@ -21,6 +21,6 @@ related: [app/icons/badge.svg, app/icons/badge-96.png, app/icons/monochrome-512.
   - `app/icons/badge.svg`: the same house outline, white on transparent, drawn larger. Rendered to `badge-96.png` and `monochrome-512.png`.
   - `app/sw.js` and the test notification in `app/js/app.js` pass `badge`.
   - Both web manifests list the `monochrome` icon.
-  - `android/twa-manifest.json` gets `monochromeIconUrl` and version 1.0.3 in a second step, because the build fetches the icon from the live site and it must be published first.
+  - `android/twa-manifest.json` has `monochromeIconUrl` and version 1.0.3 (code 4), added in a second pull request after the icon was live, because the build fetches it from the site. The project generated locally has `ic_notification_icon.png` with a transparent background.
 - **Checked.** The picture was looked at on a dark background. `tests/push.mjs` and `tests/e2e.py` (185) pass.
 - **Not checked.** A real phone: the status bar in Chrome, and in the Android app after the 1.0.3 build.
