@@ -104,9 +104,9 @@ Status as of `main` on 2026-12-12. "Released" means merged and published; it doe
 | 7 | A notification cannot be marked as read; the red dot stays | D-02 | Open |
 | 8 | Daily limit of the assistant is reached, and one learns it only after sending | D-02, D-06 | Open |
 | 9 | A date without a day (month and year only) cannot be entered | D-01 | Open, not checked in the code |
-| 10 | "After opening" only in days; other units wanted there and for replacement intervals | D-08 (daily form, and again as the most bothering thing in the final form) | Open |
+| 10 | "After opening" only in days; other units wanted there and for replacement intervals. A package said "48 hours after opening" | D-08 (daily form, and again as the most bothering thing in the final form), D-03 (message to the researcher, day 2) | Open |
 | 11 | "Date on the package" was not understood at first (Russian wording) | D-08 | Open |
-| 12 | Package shows only the production date plus "good for 2 years" | D-05 | Open; same as the "24 months" note of 7 Dec |
+| 12 | Package shows only the production date plus "good for 2 years" / "24 months". One participant entered the production date and the app then showed the item as expired | D-05, D-03 (message to the researcher, day 1) | Open; same as the "24 months" note of 7 Dec |
 | 13 | Opening an item: dates typed by hand, opening cannot be added to an existing item | D-06 | Open. The item screen has "Opened today"; it was apparently not found |
 | 14 | Photo taken from inside the app failed to send ("no connection"); a photo from the gallery worked; the failed photos could not be removed | D-03 | Not reproduced; being looked into |
 | 15 | No difference seen between adding by assistant text and by hand | D-03 | Open |
@@ -116,6 +116,9 @@ Status as of `main` on 2026-12-12. "Released" means merged and published; it doe
 | 19 | Home: "View all items" and "Add by hand" are paired and fixed; add button wanted in the bottom bar; assistant card cannot be removed | D-05 | Open |
 | 20 | Home blocks need clearer separation; icons for categories | D-08 | Open |
 | 21 | Overall flow of registering, opening and expiry feels disconnected | D-06 | Open |
+| 22 | The assistant did not put a cream into the cosmetics category; asked whether this can be changed | D-03 (message to the researcher, day 2) | Open. The category can be changed on the item screen, and since 11 Dec by asking the assistant (PR #19); not checked whether the participant found it |
+
+Added on 13 Dec: D-03 sent three remarks to the researcher as messages on days 1 and 2 instead of writing them in the form. They are in rows 10, 12 and 22, and in the answers sheet they are marked as added from a message.
 
 Problems named by one person only are not changed on that basis alone; see `docs/plans/2026-12-12_team_findings-for-further-research.md`.
 

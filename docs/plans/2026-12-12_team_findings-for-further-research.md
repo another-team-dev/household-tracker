@@ -24,8 +24,8 @@ Checked against the code on `main` (2026-12-12): none of these was changed.
 | 1 | The (i) help next to a field is not noticed | 1 participant | Session 2, no. 9 | Do others miss it too? Would text under the field, or an example inside it, work better? |
 | 2 | "Used one" and "Used up" look the same when the quantity is 1 | 1 participant | Session 2, no. 10 | Is it a wording problem, or should one button be hidden at quantity 1? |
 | 3 | "Change reminders" has no Save button; unsure whether it was saved | 1 participant | Session 2, no. 11 | Is a "Saved" message enough, or is a button expected? |
-| 4 | Package gives a production date and "good for 24 months" | 2 remarks on 7 Dec, 1 diary participant | Notes of 7 Dec; diary no. 12 | How common is this on the things people track? Is a "made on + shelf life" entry worth a field? |
-| 5 | "After opening" only in days | 1 participant (named twice) | Diary no. 10 | Which units do packages use (months, the 12M sign)? |
+| 4 | Package gives a production date and "good for 24 months" | 2 remarks on 7 Dec, 2 diary participants (one of them entered the production date and got "expired") | Notes of 7 Dec; diary no. 12 | How common is this on the things people track? Is a "made on + shelf life" entry worth a field? |
+| 5 | "After opening" only in days | 2 participants (one named it twice; the other met "48 hours after opening") | Diary no. 10 | Which units do packages use (hours, months, the 12M sign)? |
 | 6 | "Date on the package" not understood at first (Russian) | 1 participant | Diary no. 11 | Test the label in all three languages |
 | 7 | Date with month and year only | 1 participant | Diary no. 9 | Check what the form does today; how often packages print no day |
 | 8 | A notification cannot be marked as read | 1 participant | Diary no. 7 | What do people expect the dot to mean? |

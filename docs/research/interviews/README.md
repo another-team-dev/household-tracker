@@ -29,10 +29,37 @@ Drive에는 참여자별 폴더가 6개 있습니다. 이 저장소에서는 폴
 
 진행자는 Drive 파일의 소유 계정으로 판단했습니다 (`TO VERIFY`).
 
-## 읽지 못한 것
-- 영상과 음성 파일은 열지 않았습니다. P-04의 인터뷰 내용은 카드 소팅 표로만 알 수 있습니다.
-- P-06은 폴더만 있습니다.
-- 11/29 계획 문서에는 "인터뷰한 14명 중 6명"이라는 표현이 있습니다. Drive 폴더에 있는 6명보다 많으므로, **나머지 인터뷰의 자료는 다른 곳에 있거나 올라오지 않았습니다.** Namheon의 공급자 인터뷰도 Drive 폴더에 없습니다.
+## Addition, 13 Dec 2026: all fourteen participants (Antonina Chibisova)
+
+**한국어 요약:** 팀 Drive의 인터뷰 폴더에는 참여자 폴더가 6개가 아니라 14개 있다. 사전 설문에는 15명이 답했고, 그중 한 명은 폴더가 없다. 나머지 참여자에게 P-07 ~ P-14를 붙이고, 읽을 수 있는 자료를 요약했다. 공급자 인터뷰 폴더도 Drive에 있다.
+
+The interview folder in the team Drive holds **14 participant folders**, not 6, plus a folder with the supplier interviews, the screener answers and the interview script. The screener has 15 answers; one person who filled it has no folder. So "14 interviewed" in the plan of 29 Nov matches the Drive.
+
+P-01 to P-06 stay as numbered above. The other eight are numbered by interview date.
+
+| Code | Date | Moderator | Material in Drive | Documents here |
+|---|---|---|---|---|
+| P-01 | 12 Oct | Antonina (pilot) | transcript, card sorting | summary, stories, card sorting |
+| P-02 | 13 Oct | Antonina | transcript, card sorting | card sorting (transcript not summarised yet) |
+| P-03 | 15 Oct | Antonina (remote) | transcript, card sorting | summary, stories, shared household, card sorting |
+| P-04 | 14 Oct | Jihan | transcript, card sorting table, video | card sorting (transcript not summarised yet) |
+| P-05 | 14 Oct | Beomsoon | moderator's summary, screenshot | `p05-summary.md`, existing tool |
+| P-06 | 14 Oct | Beomsoon | moderator's summary | `p06-summary.md` |
+| P-07 | 13 Oct | Antonina | transcript, card sorting | `p07-summary.md` |
+| P-08 | 14 Oct | Antonina | transcript, card sorting | `p08-summary.md` |
+| P-09 | 14 Oct | Antonina | recording, card sorting on paper | `p09-card-sorting.md` (interview not summarised yet) |
+| P-10 | 15 Oct | Antonina | transcript, card sorting | `p10-summary.md` |
+| P-11 | 15 Oct | Jihan (`TO VERIFY`) | transcript | not summarised yet |
+| P-12 | 15 Oct | Jihan (`TO VERIFY`) | folder not opened | none |
+| P-13 | 16 Oct | Beomsoon | moderator's summary | `p13-summary.md` |
+| P-14 | 17 Oct | Antonina (remote) | transcript, card sorting | `p14-summary.md` |
+
+Moderators of P-05, P-06 and P-13 are confirmed by the team's comments in the screener sheet. P-11 and P-12 are judged by the folder owner.
+
+## Still not here
+- Summaries of the transcripts of P-02, P-04, P-09 and P-11, and anything on P-12.
+- The supplier interviews: the folder is in Drive and was not opened for this round.
+- Videos and audio files were not opened.
 
 ## 규칙
 - 이름, 사는 곳, 소속, 사진은 적지 않습니다.
@@ -41,6 +68,6 @@ Drive에는 참여자별 폴더가 6개 있습니다. 이 저장소에서는 폴
 
 ## 폴더 안의 문서
 - `guide-*.md`: 인터뷰 가이드 (개요, 블록 0 ~ 7, 진행자 규칙, 파일럿 뒤 바뀐 점)
-- `p01-*.md` ~ `p05-*.md`: 참여자별
+- `p01-*.md` ~ `p14-*.md`: 참여자별
 - `card-sorting-*.md`: 카드 소팅 방법과 종합
 - `synthesis-*.md`: 인터뷰 종합과 요구사항으로의 연결
