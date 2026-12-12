@@ -26,9 +26,9 @@ related: [docs/research/2026-11-30_team_pilot-usability-test.md, docs/research/2
 | 6 | 날짜 칸 혼동, 예상 기한 표시 | 일부 | PR #22: "오늘 개봉" 뒤 실제 기한 표시. 칸 이름 혼동은 `TO VERIFY` |
 | 7 | 과거 날짜 경고 없음 | 처리 | PR #22 `fix/live-test-bugs` (과거 날짜 안내 문구) |
 | 8 | 음성이 끊김, 녹음 표시 없음 | 처리 | PR #12 `fix/voice-longer`, PR #25 |
-| 9 | (i) 도움말이 안 보임 | 미확인 | `TO VERIFY` |
-| 10 | "1개 사용" / "다 씀" 혼동 | 미확인 | `TO VERIFY` |
-| 11 | "알림 변경"에 저장 버튼 없음 | 미확인 | `TO VERIFY` |
+| 9 | (i) 도움말이 안 보임 | 보류 (추가 조사) | 코드 변경 없음. 한 명의 관찰 → `plans/2026-12-12_team_findings-for-further-research.md` |
+| 10 | "1개 사용" / "다 씀" 혼동 | 보류 (추가 조사) | 코드 변경 없음. 같은 문서 |
+| 11 | "알림 변경"에 저장 버튼 없음 | 보류 (추가 조사) | 코드 변경 없음. 같은 문서 |
 | 12 | 장보기 알림 시간 변경 불가 | 처리 | PR #20 `feat/shopping-reminder-time` |
 | 13 | 온보딩 필요 | 처리 | `feat(onboarding): guide new guests through the app` (Beomsoon, 12/11) |
 
@@ -47,11 +47,13 @@ related: [docs/research/2026-11-30_team_pilot-usability-test.md, docs/research/2
 |---|---|---|
 | 장보기 목록에 안 들어감, 대화가 사라짐 | 처리 | PR #10 |
 | 키보드가 답을 가림 | 처리 | PR #25 `fix/assistant-composer` |
-| "유통기한 24개월" 입력 방법 | 미확인 | `TO VERIFY` |
+| "유통기한 24개월" 입력 방법 | 보류 (추가 조사) | 코드 변경 없음 (제조일 칸만 있음). 일지형 테스트에서도 1명이 언급 → 같은 문서 |
 | 양식에서 도우미로 넘어가기 | 처리 | `feat(assistant): continue item forms in chat` (12/9), PR #14 |
 
 ## 파일럿 (11/30)
 `2026-11-30_team_pilot-usability-test.md`의 대응 표를 보세요. 여섯 가지 모두 12/3 재디자인 커밋에 대응하는 항목이 있습니다.
 
 ## 남은 일
-"미확인" 네 가지는 최종 발표의 "앞으로의 개선 방향"에 넣을 후보입니다.
+"보류 (추가 조사)" 네 가지는 고치지 않기로 했습니다 (Antonina, 2026-12-12: 한 사람의 말만으로 바꾸지 않고 더 많은 사용자로 확인한 뒤 결정). 목록과 확인 방법은 `docs/plans/2026-12-12_team_findings-for-further-research.md`에 있고, 최종 발표의 "앞으로의 개선 방향" 후보입니다.
+
+과제별 결과(성공, 시간, SEQ, SUS): `docs/research/2026-12-12_team_usability-session-2-results.md`. 일지형 테스트 결과: `docs/research/2026-12-12_team_diary-study-results.md`.

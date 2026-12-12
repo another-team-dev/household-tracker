@@ -14,7 +14,7 @@ related: [docs/plans/2026-12-12_team_documentation-backfill.md]
 소급 문서는 대화·커밋·코드만 보고 썼습니다. 아래는 그것만으로는 확정할 수 없었던 것들입니다. **아는 사람이 확인하고, 해당 문서의 `TO VERIFY`를 사실로 바꾸거나 지워 주세요.** 아직 아무도 확인하지 않았습니다.
 
 ## 모두
-- [ ] 최종 발표 날짜: 12/14인가 12/15인가 (`00-overview/timeline.md`)
+- [x] 최종 발표 날짜: 12/14인가 12/15인가 (`00-overview/timeline.md`) → 12/14 (Antonina 확인, 12/12)
 - [ ] 자기 이름이 나오는 문서를 읽고 틀린 곳 알려 주기
 - [ ] 10/19 발표는 누가 했나 (`meetings/2026-10-17_team_persona-meeting.md`)
 - [x] 11/25 Namheon의 "Connecting to Health data" 메모의 맥락 → 아이디어 메모 (Namheon 확인, 12/12)
@@ -23,8 +23,8 @@ related: [docs/plans/2026-12-12_team_documentation-backfill.md]
 ## Antonina
 - [ ] 11/25 "내 물품이 안 보인다"가 감사 R1과 같은 문제였나 (`bugs/2026-11-25_inventory_items-missing-on-presentation-day.md`)
 - [ ] 12/2 피드백 뒤 테스트에 "대상 밖" 참여자가 포함됐나 (`research/2026-12-02_…`)
-- [ ] 일지형 테스트 결과를 저장소에 올릴 것인가 (`research/2026-12-08_…`)
-- [ ] 2회차 9, 10, 11번과 "24개월" 입력이 처리됐나 (`research/usability-findings-tracker.md`)
+- [x] 일지형 테스트 결과를 저장소에 올릴 것인가 (`research/2026-12-08_…`) → 올림: `research/2026-12-12_team_diary-study-results.md` (중간 결과, Antonina, 12/12). 시작일도 12/7로 수정
+- [x] 2회차 9, 10, 11번과 "24개월" 입력이 처리됐나 (`research/usability-findings-tracker.md`) → 처리하지 않음. 한 사람의 의견만으로 바꾸지 않고 추가 조사 대상으로 둠: `plans/2026-12-12_team_findings-for-further-research.md` (Antonina, 12/12)
 - [ ] 12/7의 "가운데 데모 버튼"이 지금 없어졌나
 - [ ] `feat/android-apk` 브랜치를 병합할 계획인가
 
@@ -50,7 +50,7 @@ related: [docs/plans/2026-12-12_team_documentation-backfill.md]
 
 ## Antonina (2차 묶음에서 추가)
 - [ ] `research/interviews/`의 익명 번호와 진행자가 맞는가. 14명 중 나머지 인터뷰의 자료
-- [ ] `research/usability-test-script/`의 과제별 결과(성공, 시간, SEQ, SUS)
+- [x] `research/usability-test-script/`의 과제별 결과(성공, 시간, SEQ, SUS) → 2회차: `research/2026-12-12_team_usability-session-2-results.md` (Antonina, 12/12). 파일럿은 SEQ·SUS를 받지 않음
 - [ ] `docs/implementation/2026-11-2*`, `2026-11-30*`의 추정 네 건
 - [ ] 11/29 준비 문서의 계정 소유 표가 채워졌는가
 
