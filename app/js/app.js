@@ -579,7 +579,8 @@ function vItems(r) {
 
 function vItem(r) {
   const i = item(r.id);
-  if (!i) return `<main class="page">${top(t('back'))}${empty(t('itemGone'))}</main>`;
+  // Opened straight at an item that is not in this home: that is a notification for another home or another browser's sign-in.
+  if (!i) return `<main class="page">${top(t('back'))}${empty(t(S.arrivedAt === r.id ? 'itemNotHere' : 'itemGone'))}</main>`;
   const kv = (k, v) => `<div class="kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
   const openBlock = i.after_opening_days
     ? (i.opened_on
@@ -1411,7 +1412,7 @@ const A = {
       if (S.pushOn) { await unsubscribeFromPush(api, S.user.id); S.pushOn = false; }
       else S.pushOn = await subscribeToPush(api, S.user.id);
       render();
-    } catch { S.pushOn = Boolean(await existingSubscription().catch(() => null)); render(); toast(t('pushError')); }
+    } catch (e) { S.pushOn = Boolean(await existingSubscription().catch(() => null)); render(); toast(t(e?.code === 'push_timeout' ? 'pushNoAnswer' : 'pushError')); }
   }),
   dateFmt: () => run(async () => { const v = await choose({ title: t('dateFormat'), body: t('dateFormatQ'), options: Object.keys(DATE_FORMATS).map((k) => ({ value: k, on: k === getDateFormat(), label: fmtDate(today(), k) + '  ·  ' + datePlaceholder(k) })) }); if (!v) return; setDateFormat(v); render(); await api.saveSettings(S.user.id, { date_format: v }).catch(() => {}); }),
   snooze: (d) => run(async () => {
@@ -1829,8 +1830,10 @@ async function checkVersion(knownUser) {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.ready && Date.now() - versionCheckedAt > 600_000) checkVersion(true); });
 
 async function start() {
+  const first = route(); S.arrivedAt = first.name === 'item' ? first.id : null;
   S.ready = false; render();
   await enter();
+  if (S.arrivedAt && item(S.arrivedAt)) S.arrivedAt = null;
   const st = await api.settings(S.user.id).catch(() => null);
   if (st?.language && st.language !== getLang()) setLang(st.language);
   if (st?.date_format) setDateFormat(st.date_format);

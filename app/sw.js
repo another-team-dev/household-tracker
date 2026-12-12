@@ -3,7 +3,7 @@
 // Every file is checked with the server ("no-cache" / "reload") instead of trusting the browser's own copy:
 // the host lets browsers keep files for ten minutes, and right after a release that mixed new and old files.
 const CACHE_PREFIX = 'ht-shell-';
-const CACHE = CACHE_PREFIX + 'v31';
+const CACHE = CACHE_PREFIX + 'v32';
 const SHELL = ['./', './index.html', './styles.css', './js/app.js', './js/api.js', './js/push.js', './js/i18n.js', './js/i18n-ru.js', './js/config.js', './js/version.js', './manifest.webmanifest', './manifest.ko.webmanifest', './icons/icon.svg', './icons/google-g.png', './assets/seoul-milk-demo.jpg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((file) => new Request(file, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -32,11 +32,14 @@ self.addEventListener('push', (event) => {
   // "Remind me later" buttons, only on an item's notification and only the two kinds this worker knows.
   const actions = !route.startsWith('item/') || !Array.isArray(data.actions) ? []
     : data.actions.filter((a) => a && LATER[a.action] && typeof a.title === 'string' && a.title).slice(0, 2).map((a) => ({ action: a.action, title: a.title.slice(0, 40) }));
-  event.waitUntil(self.registration.showNotification(data.title, {
+  const options = {
     body: String(data.body || ''),
     icon: new URL('./icons/icon-192.png', self.registration.scope).href,
-    tag: typeof data.tag === 'string' ? data.tag : undefined, data: { url: app.href }, actions,
-  }));
+    tag: typeof data.tag === 'string' ? data.tag : undefined, data: { url: app.href },
+  };
+  // A shell that cannot show buttons must still show the reminder: try with the buttons, then without.
+  event.waitUntil(self.registration.showNotification(data.title, { ...options, actions })
+    .catch(() => self.registration.showNotification(data.title, options)));
 });
 // A button on the notification opens the item with "?later=…"; the app, which holds the sign-in, then puts the reminder off.
 const LATER = { later5: '5', tomorrow: 'tomorrow' };
