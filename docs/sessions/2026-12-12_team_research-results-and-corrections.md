@@ -15,7 +15,7 @@ related: [docs/prompts/2026-12-12_team_research-results-and-corrections.md, docs
 
 ## Read
 - `main` at `3dbe4a1` (after PR #26): `CLAUDE.md`, the review checklist, the findings tracker, the diary-study plan, the usability-test-script folder.
-- The three Google Forms of the diary study (8 start, 36 daily, 7 final answers at 22:30 KST).
+- The three Google Forms of the diary study (8 start, 36 daily, 7 final answers at 22:30 KST; 39 daily and 8 final at 23:45 KST, after the last participant's forms arrived).
 - The transcript of usability session 2 (9 Dec) and the end of the pilot transcript (30 Nov).
 - `app/js/app.js`, to check whether session-2 findings 9, 10, 11 and the "24 months" note had been changed. They had not.
 
@@ -42,7 +42,6 @@ related: [docs/prompts/2026-12-12_team_research-results-and-corrections.md, docs
 - `python3 scripts/count_docs.py` run; result in the pull request.
 
 ## Not checked, open
-- One final form of the diary study is missing.
 - D-07's daily ratings do not agree with the "easily" answers; recorded as given.
 - The daily tasks of the diary study are not copied into the repository.
 - Interview numbering P-01 … P-06 and the material of the other October interviews (checklist item for Antonina): not done in this session.
