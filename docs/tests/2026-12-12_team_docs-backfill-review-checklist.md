@@ -1,0 +1,54 @@
+---
+title: 검토 체크리스트: 소급 문서의 확인 필요 항목
+date: 2026-12-12
+author: Namheon Kim
+area: team
+type: test
+status: final
+summary_en: Checklist for teammates to verify the TO VERIFY items in the 12 Dec documentation backfill, grouped by who can answer.
+related: [docs/plans/2026-12-12_team_documentation-backfill.md]
+---
+
+# 검토 체크리스트: 소급 문서의 확인 필요 항목
+
+소급 문서는 대화·커밋·코드만 보고 썼습니다. 아래는 그것만으로는 확정할 수 없었던 것들입니다. **아는 사람이 확인하고, 해당 문서의 `TO VERIFY`를 사실로 바꾸거나 지워 주세요.** 아직 아무도 확인하지 않았습니다.
+
+## 모두
+- [ ] 최종 발표 날짜: 12/14인가 12/15인가 (`00-overview/timeline.md`)
+- [ ] 자기 이름이 나오는 문서를 읽고 틀린 곳 알려 주기
+- [ ] 10/19 발표는 누가 했나 (`meetings/2026-10-17_team_persona-meeting.md`)
+- [ ] 11/25 Namheon의 "Connecting to Health data" 메모의 맥락 (`meetings/2026-11-25_team_progress-presentation.md`)
+- [ ] 수업 과제의 정확한 이름과 평가 항목 (`00-overview/project-overview.md`)
+
+## Antonina
+- [ ] 11/25 "내 물품이 안 보인다"가 감사 R1과 같은 문제였나 (`bugs/2026-11-25_inventory_items-missing-on-presentation-day.md`)
+- [ ] 12/2 피드백 뒤 테스트에 "대상 밖" 참여자가 포함됐나 (`research/2026-12-02_…`)
+- [ ] 일지형 테스트 결과를 저장소에 올릴 것인가 (`research/2026-12-08_…`)
+- [ ] 2회차 9, 10, 11번과 "24개월" 입력이 처리됐나 (`research/usability-findings-tracker.md`)
+- [ ] 12/7의 "가운데 데모 버튼"이 지금 없어졌나
+- [ ] `feat/android-apk` 브랜치를 병합할 계획인가
+
+## Beomsoon
+- [ ] 11/21 권한 승인이 왜 빠져 있었나 (`bugs/2026-11-21_…`)
+- [ ] Google 버튼이 언제 비활성 표시로 바뀌었나
+- [ ] `team guide v2` 커밋을 누가 올렸나
+- [ ] `rotate_join_code`를 부르는 화면이 있나 (`api/rpc-rotate-join-code.md`)
+- [ ] `notifications` 테이블을 쓰는 곳이 있나 (`data-model/notifications.md`)
+- [ ] 교체 주기(`interval_days`)로 다음 날짜를 채우는 코드의 위치 (`data-model/due-date-rule.md`)
+- [ ] 공개 사이트에서 `?mock`일 때 도우미 화면 (`architecture/run-modes.md`)
+- [ ] 다른 팀원의 Supabase 역할 (`architecture/configuration-and-secrets.md`)
+
+## Jihan
+- [ ] 전체 한도에 걸렸을 때 개인 횟수도 올라가는가 (`api/rpc-reserve-assistant-request.md`)
+- [ ] 되돌리기를 누르면 `activity_log`는 어떻게 되나 (`data-model/activity-log.md`)
+- [ ] `i18n.js`가 언어를 브라우저에 따로 기억하나 (`architecture/client-storage.md`)
+
+## 실제 기기에서만 알 수 있는 것
+- [ ] 알림의 "5분 뒤" 버튼을 누르면 5분 뒤 푸시가 다시 오나
+- [ ] 발표 수업에서 여러 명이 동시에 쓸 때 도우미 한도(전체 하루 100회)
+
+## 확인하는 법
+1. 문서를 열어 `TO VERIFY`를 찾는다
+2. 사실을 알면 문장을 고치고 `TO VERIFY`를 지운다
+3. 틀린 내용이면 고치고, 고친 사람과 날짜를 문서 끝에 한 줄 남긴다
+4. 이 체크리스트의 칸에 표시한다
