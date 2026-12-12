@@ -309,7 +309,10 @@ async function archiveItem(i, message, reason, kind, amount) {
       cancel: t('skip'), options: [
         { value: 'shopping', label: t(existing ? 'openShopping' : 'addToShopping'), on: true },
         { value: 'remind', label: t('buyTomorrow') },
+        // the Undo bar comes only after this question, so the way back is offered here too
+        { value: 'undo', label: t('undoPutBack') },
       ] });
+    if (decision === 'undo') { track('undo', { after: 'rebuy_question' }); return undoArchive(); }
     if (decision && existing) {
       if (decision === 'remind') {
         const old = existing.purchase_remind_at || null;

@@ -534,6 +534,10 @@ with sync_playwright() as p:
     ok('Saved with dates: Face tonic, Azelaic serum.' in said and 'before saving dates for Pure Cleansing Oil.' in said, 'assistant: says which items were saved with dates and which one waits for the answer')
     go(hp, '#/items/all', '.chips'); rows = hp.locator('#results a.row').all_inner_texts()
     ok(any('Face tonic' in r and 'days left' in r for r in rows) and any('Azelaic serum' in r and 'days left' in r for r in rows) and any('Pure Cleansing Oil' in r and 'No date' in r for r in rows), 'assistant: items the question is not about keep their dates; the one it is about is saved without')
+    # used up → the "buy again?" question offers the way back itself
+    go(hp, '#/items/all', '.chips'); n_before = hp.locator('#results a.row').count()
+    hp.click('a.row:has-text("Face tonic")'); hp.click('text=Used up'); hp.get_by_role('button', name='Undo: put it back').click(); hp.wait_for_selector('text=Undone')
+    go(hp, '#/items/all', '.chips'); ok(hp.locator('#results a.row').count() == n_before and hp.locator('a.row:has-text("Face tonic")').count() == 1, 'used up: the "buy again?" question has "Undo: put it back", and the item returns')
     hp.close()
     b.close()
 print('console errors:', errs)

@@ -5,7 +5,7 @@ author: Antonina Chibisova
 area: design
 type: implementation
 status: final
-summary_en: Second 3C review, on the app as it is on 13 Dec (version 1.1.4), 30 screens and dialogs in English, Korean and Russian. Two plain inconsistencies were fixed (the look of "Remind me later", three section labels in capitals). Twelve findings that would change how a screen looks or behaves are listed for the team and were not changed. The five rules of round 1 still hold, with one exception noted.
+summary_en: Second 3C review, on the app as it is on 13 Dec (version 1.1.4), 30 screens and dialogs in English, Korean and Russian. Two plain inconsistencies were fixed (the look of "Remind me later", three section labels in capitals), and one gap in Control reported during the review (no way to undo while the "buy again?" question is open). Twelve findings that would change how a screen looks or behaves are listed for the team and were not changed. The five rules of round 1 still hold, with one exception noted.
 related: [docs/ux-3c-review.md, docs/implementation/2026-11-29_design_three-c-review-round.md, docs/plans/2026-12-12_team_findings-for-further-research.md, docs/research/findings/README.md, app/js/app.js, app/js/i18n.js, app/js/i18n-ru.js]
 ---
 
@@ -47,6 +47,7 @@ Screens covered: welcome, the four tour steps, Home (empty and filled), new item
 |---|---|---|---|---|
 | F1 | Consistency | "Remind me later" is an outlined button on the Reminders tab and plain text without a border on the item screen. Same action, two looks; on the item screen it does not look like a button. Related to `pilot-03` and `session2-03` (people did not find "remind later"). | Item | The item screen uses the same outlined button. |
 | F2 | Consistency | Three section labels are typed in capitals ("SHOWN", "HIDDEN", "COMING BACK LATER"; in Russian too), all other section labels are in sentence case ("App preferences", "Reminders"). | Customize Home, Reminders tab | Sentence case in English and Russian. Korean has no capitals. |
+| F3 | Control | After "Used up" (or "Used one" on the last piece) a large question "buy again?" opens, and the Undo bar comes only after it is answered. To undo, the person first has to press "Skip". Reported by Antonina on 13 Dec from her phone. Rule 2 says a reversible action offers Undo at once. | Item, Reminders tab | The question has a third choice, "Undo: put it back". Nothing else in the question changed. |
 
 ## For the team — not changed
 
@@ -77,5 +78,5 @@ Kept from round 1 and still true: the filter chips run off the screen and scroll
 
 ## Checks
 
-- `python3 tests/e2e.py` — 185 pass, `python3 tests/pilot_e2e.py` — pass, `node --test tests/assistant_logic.test.mjs` — 29 pass (button names in the assistant guide still match).
+- `python3 tests/e2e.py` — 186 pass, `python3 tests/pilot_e2e.py` — pass, `node --test tests/assistant_logic.test.mjs` — 29 pass (button names in the assistant guide still match).
 - The pictures are not stored in the repository; the script that makes them can be run again from `tests/` on request.
