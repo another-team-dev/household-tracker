@@ -40,5 +40,8 @@ related: [docs/research/2026-10-13_team_professor-answers-on-interviews.md, docs
 ## Namheon의 인터뷰
 10/14 Antonina가 "administrators 인터뷰 괜찮냐"고 물은 기록이 있습니다. Namheon은 사용자 쪽이 아니라 **공급자 쪽(식품을 만들고 소비기한을 정하는 회사)** 인터뷰를 맡았습니다. 자세한 내용은 별도 문서로 정리할 예정입니다(`TO VERIFY`: 대상, 횟수, 날짜).
 
+## 자세한 문서
+인터뷰 가이드와 참여자별 정리는 `docs/research/interviews/`에 있습니다.
+
 ## 원자료
 녹취와 카드 소팅 결과는 팀 Drive에 참여자별 폴더로 있습니다. 공개 저장소에는 올리지 않습니다.

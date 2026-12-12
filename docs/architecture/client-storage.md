@@ -21,8 +21,10 @@ related: [docs/bugs/2026-12-07_api-ai_shopping-list-and-lost-chat.md]
 | (Supabase가 관리) | 로그인 세션 | `supabase-js` |
 | `ht-onboarding:<사용자>` | 온보딩 단계 번호 또는 `done` | `setOnboardingStep` |
 | `ht-chat:<사용자>:<집>` | 도우미 대화 기록 | `saveChat` |
+| `ht-lang` | 화면 언어 | `i18n.js`의 `setLang` |
+| `ht-date` | 날짜 형식 | `i18n.js`의 `setDateFormat` |
 
-언어·날짜 형식처럼 `i18n.js`가 따로 기억하는 값이 있는지는 `TO VERIFY`.
+언어와 날짜 형식은 로그인 전 첫 화면에서도 필요해서 DB(`user_settings`)와 별도로 브라우저에도 기억합니다.
 
 ## 대화 기록
 - 12/7 Jihan과 Antonina가 "앱에 다시 들어오면 대화가 사라진다"를 발견 → PR #10에서 저장하도록 수정

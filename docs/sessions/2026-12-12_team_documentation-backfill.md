@@ -65,8 +65,39 @@ related: [docs/prompts/2026-12-12_team_documentation-backfill.md, docs/plans/202
 ## 열린 질문
 `docs/tests/2026-12-12_team_docs-backfill-review-checklist.md`
 
+## 2차 (같은 날 17:34 ~)
+요청 원문: `docs/prompts/2026-12-12_team_documentation-backfill-round-2.md`
+
+### 더 읽은 것
+- 팀 Drive: 인터뷰 가이드, 녹취록 2건, 카드 소팅 결과 4건, 화면 캡처 1장(글자만), 11/29 준비 문서, 사용성 테스트 대본
+- 커밋 97개의 diff 통계, 건드린 함수, 추가된 문구. Beomsoon의 커밋 46개는 메시지와 추가 문구를 하나씩 봄
+- `app.js`의 화면 함수 14개, `api.js`의 메서드 17개, `Code.gs`의 동작 20개
+
+### 읽지 않은 것
+- Drive의 영상·음성 파일, 사진 파일의 그림 내용
+- 커밋 diff의 모든 줄
+
+### 만든 것
+- 스크립트 두 개로 Git과 코드에서 사실 문서를 추출: 커밋, PR, 화면, API 메서드, 프로토타입 동작, 마이그레이션
+- Drive 자료에서: 인터뷰 26, 11/29 준비 문서 8, 사용성 테스트 대본 18
+- 사용성 발견 사항 28, 재디자인·푸시·온보딩 재구성 22
+- `CLAUDE.md`(현재 구조에 맞게), `scripts/count_docs.py`
+
+### 진행 중에 고친 것
+- 파일 이름을 만드는 식의 오류로 `chat-\1ancel.md` 같은 이름이 생겨 지우고 다시 만듦
+- "12/3 커밋 28개"로 썼다가 세어 보니 27개
+- 1차에서 `TO VERIFY`였던 두 가지를 닫음: 11/25 메모(Namheon 확인), 언어의 브라우저 저장(코드 확인)
+
+### 검사한 것
+머리말, 연결된 경로의 존재, 이메일·링크·참여자 실명·계정 ID가 없는지.
+
+### 검사하지 않은 것
+- 재디자인 문서의 "추정"은 Beomsoon이 읽지 않았습니다
+- 인터뷰 문서는 진행자(Antonina, Jihan, Beomsoon)가 읽지 않았습니다
+- 자동 추출 문서 187개를 하나씩 읽어 보지는 않았고 표본만 확인했습니다
+
 ## 다음 단계
 1. Namheon이 묶음을 읽고 틀린 곳을 고침
-2. 브랜치 `docs/2026-12-12-namheon-backfill`로 PR
+2. 브랜치 `docs/2026-12-12-namheon-backfill`로 올림 (2차에서 완료). PR 검토
 3. 팀원이 자기 부분 확인
 4. Google 로그인 (계획 문서)

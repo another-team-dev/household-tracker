@@ -20,6 +20,9 @@ related: [docs/research/usability-findings-tracker.md, docs/research/2026-12-10_
 - 실제 앱 + 미리 준비한 테스트용 집
 - 진행 안내서는 팀 Drive에 있고, 다른 팀원도 같은 방식으로 해 달라고 요청함
 
+## 대본
+파일럿 뒤에 고친 본 대본이 `docs/research/usability-test-script/`에 과제별로 정리돼 있습니다.
+
 ## 도움 없이 해낸 과제
 집 ID로 공유된 집 열기, 급한 것 확인, 물품 추가, 다 쓴 물품 처리, 가게에서 재고 확인, 새 기기로 옮기기.
 도우미에 대한 반응: "아주 유용할 것 같다."

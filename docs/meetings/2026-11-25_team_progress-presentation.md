@@ -33,7 +33,7 @@ related: [docs/decisions/2026-11-25_platform_move-to-github-and-supabase.md]
 - 11:11 Beomsoon: 프로토타입 주소 다시 공유
 - 11:55 Antonina: **"지금 내 물품이 안 보인다"**(사진 2장). 이어서 다른 화면 사진과 함께 "이것도 마음에 안 든다. 앞으로 고칠 것"
 - 12:10 ~ 12:35: 수업은 12:40까지. 우리 앞에 한 팀이 더 있었고, Jihan: "정말 5분만, 아니 그보다 적게 주어진다"
-- 12:50 Namheon: "Connecting to Health data" 한 줄 기록 (발표에서 받은 의견인지 아이디어 메모인지 `TO VERIFY`)
+- 12:50 Namheon: "Connecting to Health data" 한 줄 기록. 발표를 들으며 적어 둔 **아이디어 메모**입니다 (Namheon 확인, 2026-12-12). 건강 데이터와 연결하는 방향의 구체적인 내용은 논의되지 않았습니다.
 
 ## 그날 저녁에 일어난 일
 17:38 Antonina가 GitHub와 Supabase로 옮기자고 제안했고, 20:29에 새 앱 주소를 공유했습니다. 발표 당일의 "물품이 안 보인다" 문제와 프로토타입 감사가 같은 날입니다. 자세한 내용은 결정 문서에 있습니다.

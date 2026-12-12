@@ -17,7 +17,7 @@ related: [docs/plans/2026-12-12_team_documentation-backfill.md]
 - [ ] 최종 발표 날짜: 12/14인가 12/15인가 (`00-overview/timeline.md`)
 - [ ] 자기 이름이 나오는 문서를 읽고 틀린 곳 알려 주기
 - [ ] 10/19 발표는 누가 했나 (`meetings/2026-10-17_team_persona-meeting.md`)
-- [ ] 11/25 Namheon의 "Connecting to Health data" 메모의 맥락 (`meetings/2026-11-25_team_progress-presentation.md`)
+- [x] 11/25 Namheon의 "Connecting to Health data" 메모의 맥락 → 아이디어 메모 (Namheon 확인, 12/12)
 - [ ] 수업 과제의 정확한 이름과 평가 항목 (`00-overview/project-overview.md`)
 
 ## Antonina
@@ -41,7 +41,21 @@ related: [docs/plans/2026-12-12_team_documentation-backfill.md]
 ## Jihan
 - [ ] 전체 한도에 걸렸을 때 개인 횟수도 올라가는가 (`api/rpc-reserve-assistant-request.md`)
 - [ ] 되돌리기를 누르면 `activity_log`는 어떻게 되나 (`data-model/activity-log.md`)
-- [ ] `i18n.js`가 언어를 브라우저에 따로 기억하나 (`architecture/client-storage.md`)
+- [x] `i18n.js`가 언어를 브라우저에 따로 기억하나 → 기억함 (`ht-lang`, `ht-date`), 코드에서 확인
+
+## Beomsoon (2차 묶음에서 추가)
+- [ ] `docs/implementation/2026-12-0*`의 재디자인·푸시·온보딩 문서 17개: "왜 그랬을까 (추정)"을 읽고 맞는지 확인, "작성자에게 물을 것"에 답하기
+- [ ] 12/3의 작업에 쓴 도구와 프롬프트를 `docs/prompts/`, `docs/sessions/`에 남길 수 있는가
+- [ ] P-05, P-06 인터뷰의 메모 (`research/interviews/p05-existing-tool.md`)
+
+## Antonina (2차 묶음에서 추가)
+- [ ] `research/interviews/`의 익명 번호와 진행자가 맞는가. 14명 중 나머지 인터뷰의 자료
+- [ ] `research/usability-test-script/`의 과제별 결과(성공, 시간, SEQ, SUS)
+- [ ] `docs/implementation/2026-11-2*`, `2026-11-30*`의 추정 네 건
+- [ ] 11/29 준비 문서의 계정 소유 표가 채워졌는가
+
+## Jihan (2차 묶음에서 추가)
+- [ ] P-04 인터뷰의 내용 (영상만 있음)
 
 ## 실제 기기에서만 알 수 있는 것
 - [ ] 알림의 "5분 뒤" 버튼을 누르면 5분 뒤 푸시가 다시 오나
