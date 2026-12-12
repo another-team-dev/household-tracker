@@ -5,14 +5,14 @@ author: Antonina Chibisova
 area: team
 type: research
 status: draft
-summary_en: Per-task results of the pilot usability session of 30 Nov, from the recording: outcome and time for each task; no SEQ or SUS was collected in the pilot.
+summary_en: Per-task results of the pilot usability session of 30 Nov, from the recording (7 of 9 tasks done without help); no SEQ or SUS was collected in the pilot.
 event_date: 2026-11-30
 related: [docs/research/2026-11-30_team_pilot-usability-test.md, docs/research/2026-12-12_team_usability-session-2-results.md, docs/research/usability-test-script/changes-after-pilot.md]
 ---
 
 # Pilot usability session (30 Nov): results per task
 
-**한국어 요약:** 11/30 파일럿 세션(참여자 1명, 약 26분)의 과제별 결과를 녹취록에서 정리했습니다. 8개 과제 중 6개는 도움 없이 성공, 1개는 이미 있는 물품을 못 찾아 새로 만들어서 처리, 1개("내일 아침에 다시 알림")는 하지 못했습니다. 파일럿에서는 SEQ와 SUS를 받지 않았습니다. 문제 목록은 `2026-11-30_team_pilot-usability-test.md`에 있습니다.
+**한국어 요약:** 11/30 파일럿 세션(참여자 1명, 약 26분)의 과제별 결과를 녹취록에서 정리했습니다. 도우미를 뺀 9개 과제 중 7개는 도움 없이 성공, 1개는 이미 있는 물품을 못 찾아 새로 만들어서 처리, 1개("내일 아침에 다시 알림")는 하지 못했습니다. 파일럿에서는 SEQ와 SUS를 받지 않았습니다. 문제 목록은 `2026-11-30_team_pilot-usability-test.md`에 있습니다.
 
 > **How this was written:** on 2026-12-12 from the transcript of the recording (about 26 minutes, with time stamps). Times include the moderator giving the task and the participant thinking aloud. The participant is `UT-01`. Nothing that identifies the participant is copied here. The list of problems from this session is already in `docs/research/2026-11-30_team_pilot-usability-test.md`; this document adds the per-task record.
 
@@ -41,7 +41,7 @@ related: [docs/research/2026-11-30_team_pilot-usability-test.md, docs/research/2
 | Move to a second device | Use the same home on a laptop | Done, no help | 1:05 | Found "copy home ID" in Settings and would send it to herself |
 | Add with the assistant | Add a purchase by photo or voice | Not measurable | 2:30 | Demo only: it added milk that was not asked for; the participant acted out a voice message |
 
-Tasks that could be judged (the assistant left out): 6 of 8 done without help and as intended, 1 done on a duplicate item, 1 not done.
+Tasks that could be judged (the assistant left out): 7 of 9 done without help and as intended, 1 done on a duplicate item, 1 not done.
 
 ## After the tasks
 - Free look around (about 2 minutes): tried to rename the home and could not (a member who joined with the ID cannot rename); added the pain reliever to the shopping list.
