@@ -1511,7 +1511,7 @@ const A = {
     try {
       if ('Notification' in window && Notification.permission === 'default') await Promise.race([Notification.requestPermission(), new Promise((r) => setTimeout(r, 15000))]);
       const reg = await navigator.serviceWorker.register('./sw.js');
-      await reg.showNotification(t('pushTestTitle'), { body: t('pushTestBody'), tag: 'ht-test', icon: './icons/icon-192.png' });
+      await reg.showNotification(t('pushTestTitle'), { body: t('pushTestBody'), tag: 'ht-test', icon: './icons/icon-192.png', badge: './icons/badge-96.png' });
       const listed = (await reg.getNotifications().catch(() => [])).length;
       await notePush('test_shown', { ...(await pushFacts()), listed }); track('push_test', { result: 'shown', listed, ...(await pushFacts()) });
       toast(t('pushTestShown'));

@@ -4,7 +4,7 @@
 // the host lets browsers keep files for ten minutes, and right after a release that mixed new and old files.
 const CACHE_PREFIX = 'ht-shell-';
 const CACHE = CACHE_PREFIX + 'v40';
-const SHELL = ['./', './index.html', './styles.css', './js/app.js', './js/api.js', './js/push.js', './js/log.js', './js/textlogic.js', './js/i18n.js', './js/i18n-ru.js', './js/config.js', './js/version.js', './manifest.webmanifest', './manifest.ko.webmanifest', './icons/icon.svg', './icons/google-g.png', './assets/seoul-milk-demo.jpg'];
+const SHELL = ['./', './index.html', './styles.css', './js/app.js', './js/api.js', './js/push.js', './js/log.js', './js/textlogic.js', './js/i18n.js', './js/i18n-ru.js', './js/config.js', './js/version.js', './manifest.webmanifest', './icons/badge-96.png', './manifest.ko.webmanifest', './icons/icon.svg', './icons/google-g.png', './assets/seoul-milk-demo.jpg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((file) => new Request(file, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
@@ -47,6 +47,8 @@ self.addEventListener('push', (event) => {
     const options = {
       body: String(data.body || ''),
       icon: new URL('./icons/icon-192.png', self.registration.scope).href,
+      // the small one-colour picture in the status bar; without it Android shows a white square
+      badge: new URL('./icons/badge-96.png', self.registration.scope).href,
       tag: typeof data.tag === 'string' ? data.tag : undefined, data: { url: app.href },
     };
     const kind = route.startsWith('item/') ? 'item' : route;
