@@ -98,6 +98,8 @@ related: [docs/prompts/2026-12-12_team_documentation-backfill.md, docs/plans/202
 
 ## 다음 단계
 1. Namheon이 묶음을 읽고 틀린 곳을 고침
-2. 브랜치 `docs/2026-12-12-namheon-backfill`로 올림 (2차에서 완료). PR 검토
+2. 브랜치 `docs/2026-12-12-namheon-backfill`로 올림 (2차에서 완료). **PR #26으로 12/12 저녁 main에 병합** (Namheon이 직접, 일반 병합)
+   - 병합 전 팀원 검토는 없었습니다. 검토는 병합 뒤에 체크리스트로 진행합니다
+   - 병합 뒤 자동 추출 문서를 새 main 기준으로 다시 만들었습니다 (후속 PR)
 3. 팀원이 자기 부분 확인
 4. Google 로그인 (계획 문서)

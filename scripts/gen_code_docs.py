@@ -3,13 +3,14 @@
 import os, re, subprocess, sys
 REPO = sys.argv[1]; os.chdir(REPO)
 def git(*a): return subprocess.run(['git', *a], capture_output=True, text=True).stdout
+HEADREF = git('rev-parse', '--short', 'origin/main').strip()
 def kebab(x): return re.sub(r'(?<!^)([A-Z])', r'-\1', x).lower()
 def read(p): return git('show', 'origin/main:' + p)
 def head(title, typ, area, summ, note, related=()):
     return '\n'.join(['---', f'title: {title}', 'date: 2026-12-12', 'author: Namheon Kim', f'area: {area}', f'type: {typ}', 'status: final', f'summary_en: {summ}', 'related: [' + ', '.join(related) + ']', '---', '', f'# {title}', '', note, '']) + '\n'
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True); open(path, 'w', encoding='utf-8').write(text.rstrip('\n') + '\n')
-NOTE = '> **기록 방식:** `main` 브랜치(커밋 `c765534`)의 코드에서 **자동으로 추출한 목록**에, 코드를 읽고 쓴 짧은 설명을 붙인 문서입니다. 목록(문구, 동작 이름, 줄 번호)은 코드 그대로이고, 설명이 코드와 다르면 코드가 맞습니다.'
+NOTE = '> **기록 방식:** `main` 브랜치(커밋 `' + HEADREF + '`)의 코드에서 **자동으로 추출한 목록**에, 코드를 읽고 쓴 짧은 설명을 붙인 문서입니다. 목록(문구, 동작 이름, 줄 번호)은 코드 그대로이고, 설명이 코드와 다르면 코드가 맞습니다.'
 I18N = {}
 for m in re.finditer(r"(\w+): \['((?:[^'\\]|\\.)*)', '((?:[^'\\]|\\.)*)'\]", read('app/js/i18n.js')): I18N[m.group(1)] = (m.group(2), m.group(3))
 app = read('app/js/app.js').split('\n')
@@ -115,7 +116,7 @@ for op, (helper, desc) in OPS.items():
         L += ['', '## 처리하는 함수', '`api()` 안에서 직접 처리합니다.']
     inside = any('locked_' in gs[k] for k in range(a0, lines[0][0])) if lines else False
     L += ['', '## 공통 동작', '- 요청마다 `requestId`가 필요하고, 같은 `requestId`가 다시 오면 저장해 둔 결과를 그대로 돌려줍니다(중복 실행 방지). `enter`, `chat`, `supportSend`, `bootstrap`은 이 확인보다 앞에서 처리됩니다.', '- 대부분의 동작은 전역 잠금(`locked_`) 안에서 전체 상태를 읽고(`load_`) 다시 씁니다(`save_`). 감사 문서 A3의 원인입니다.', '', '## 새 앱에서는', NEW[op]]
-    write(f'docs/prototype/operations/{kebab(op)}.md', head(f"프로토타입 동작: api('{op}')", 'api', 'platform', f"The '{op}' operation of the Apps Script prototype: dispatch, handler, errors and its counterpart in the new app.", NOTE.replace('`main` 브랜치(커밋 `c765534`)의 코드', '`apps-script/Code.gs`(v1.3.3)'), ['docs/prototype/overview.md', 'docs/prototype/operations/README.md']) + '\n'.join(L))
+    write(f'docs/prototype/operations/{kebab(op)}.md', head(f"프로토타입 동작: api('{op}')", 'api', 'platform', f"The '{op}' operation of the Apps Script prototype: dispatch, handler, errors and its counterpart in the new app.", NOTE.replace('`main` 브랜치(커밋 `' + HEADREF + '`)의 코드', '`apps-script/Code.gs`(v1.3.3)'), ['docs/prototype/overview.md', 'docs/prototype/operations/README.md']) + '\n'.join(L))
 L = ['프로토타입의 서버 동작 20가지를 하나씩 정리했습니다. `TEAM_GUIDE_v2.md` 6.4의 "이미 있는 것을 문서화" 과제에 해당합니다.', '', '| 동작 | 하는 일 | 새 앱에서 |', '|---|---|---|'] + [f'| [`{op}`]({kebab(op)}.md) | {d} | {NEW[op]} |' for op, (h, d) in OPS.items()] + ['', '## 주의', '"하는 일"은 동작 이름과 처리 함수의 코드를 읽고 쓴 한 줄 설명입니다. 인자와 응답의 정확한 모양은 각 문서의 코드 인용과 `apps-script/Code.gs`를 보세요.']
 write('docs/prototype/operations/README.md', head('prototype/operations 폴더 안내', 'guide', 'platform', 'Index of the twenty server operations of the Apps Script prototype.', NOTE, ['docs/prototype/overview.md']) + '\n'.join(L))
 

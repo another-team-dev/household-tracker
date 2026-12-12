@@ -36,6 +36,7 @@ related: [TEAM_GUIDE_v2.md, docs/sessions/2026-12-11_platform_usability-session-
 | #7 ~ #10 | `feat/ai-api`, `feat/ai-live`, `fix/ai-provider-errors`, `fix/ai-shopping-and-chat` | 12/06 ~ 12/07 |
 | #11 ~ #18 | 사용성 테스트 2회차 수정 8개 | 12/11 |
 | #19 ~ #25 | 문서, 장보기 알림 시각, 도우미 동작 추가, 실기기 버그, 입력창 (#24는 main 병합 기록에 없음) | 12/11 |
+| #26 | `docs/2026-12-12-namheon-backfill`: 문서 소급 정리 386개 | 12/12 |
 
 ## 실제로 있었던 충돌과 교훈
 ### 1. 오래 떨어져 있던 브랜치 (12/5)
@@ -53,6 +54,11 @@ related: [TEAM_GUIDE_v2.md, docs/sessions/2026-12-11_platform_usability-session-
 
 ### 4. 테스트 파일 끝에 덧붙이기 (12/11)
 두 브랜치가 같은 테스트 파일의 끝에 추가 → 한쪽을 관련 테스트 옆으로 옮김.
+
+### 5. 커밋 작성자 정보가 임시 값 (12/12)
+PR #26의 커밋 두 개가 Claude 세션의 임시 이메일로 만들어졌고, 일반 병합이라 그대로 main에 남았습니다. 내용에는 문제가 없지만 GitHub가 그 커밋을 작성자 계정과 연결하지 못합니다.
+- 처리: 되돌리지 않음(강제 푸시 금지). 병합 커밋은 Namheon 계정
+- 교훈: Claude가 만든 브랜치는 **Squash and merge**로 병합하거나, 커밋 전에 작성자 이메일을 GitHub의 noreply 주소로 맞춥니다.
 
 ## draft PR이라는 선택
 12/11 Antonina의 방식: "지금 시작하되 배포하지 않을 수 있게" → 수정마다 브랜치 하나, **draft PR**로 올려 팀이 전부·일부·아무것도 안 받을 수 있게 함. 발표 직전처럼 위험을 줄이고 싶을 때 쓸 만한 방법입니다.

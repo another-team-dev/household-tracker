@@ -21,7 +21,7 @@ related: [docs/decisions/2026-11-30_team_final-sprint-roles-and-timeline.md, doc
 | Antonina Chibisova (Toni) | `anthony-chibis`, `Antonina` | 주제 제안, 인터뷰 가이드·설문·카드 소팅, 보고서 초안, 프로토타입 감사, Supabase 앱 첫 버전, 사용성 테스트 전체, 12/11 수정 PR |
 | Beomsoon Park (박범순) | `pbeomsoon` | Apps Script 프로토타입, 재디자인, 웹 푸시, 온보딩, 교수님 공지 정리 |
 | Jihan Im (임지한) | `dlafk` (세션 커밋은 `Claude`) | 회의실 예약·Zoom, 실제 AI 연결(사진·음성·글), POSTECH GenAI 연동 |
-| Namheon Kim (김남헌) | (이 문서 묶음부터) | 투표 진행, 프로토타입 권한 오류 분석, 4개 작업 영역 제안, 문서화 가이드, 문서 보완, Google 로그인 |
+| Namheon Kim (김남헌) | `Namheon Kim`, `hanazi8282-maker` | 투표 진행, 프로토타입 권한 오류 분석, 4개 작업 영역 제안, 문서화 가이드, 문서 보완, Google 로그인 |
 
 ## 11/30 회의에서 정한 마지막 분담
 1. Namheon: README와 agent용 md 파일, Park 교수님께 MVP 설명, Google 로그인
@@ -35,7 +35,7 @@ related: [docs/decisions/2026-11-30_team_final-sprint-roles-and-timeline.md, doc
 - `Claude` (Claude Code 세션이 직접 남긴 커밋): 14. 그중 13개는 12/03 ~ 12/07의 `api-ai` 작업(Jihan 담당 영역), 1개는 11/25 프로토타입 가져오기
 - `dlafk`: 4
 
-Namheon의 작업은 프로토타입 시기(Apps Script 편집기 안)와 문서 가이드라서 이 저장소 커밋으로는 잡히지 않습니다. 12/02의 `docs: add team guide v2` 커밋은 Namheon이 채팅에 공유한 파일을 Beomsoon 계정으로 올린 것입니다(`TO VERIFY`: 누가 올렸는지).
+Namheon의 11월 작업은 프로토타입 시기(Apps Script 편집기 안)와 문서 가이드라서 위 숫자에 잡히지 않습니다. 12/12의 문서 정리는 PR #26(커밋 2개 + 병합 커밋)으로 main에 들어갔습니다. 12/02의 `docs: add team guide v2` 커밋은 Namheon이 채팅에 공유한 파일을 Beomsoon 계정으로 올린 것입니다(`TO VERIFY`: 누가 올렸는지).
 
 ## 문서 작성자 표기
 문서 머리말의 `author:`는 그 문서를 쓴 사람입니다. 이 묶음(2026-12-12)은 Namheon이 팀 전체의 과정을 소급 정리한 것이므로 `author: Namheon Kim`이지만, 본문에서 **누가 실제로 그 일을 했는지** 따로 밝힙니다.

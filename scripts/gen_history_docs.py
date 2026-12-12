@@ -3,8 +3,9 @@
 import os, re, subprocess, sys, collections
 REPO = sys.argv[1]; os.chdir(REPO)
 def git(*a): return subprocess.run(['git', *a], capture_output=True, text=True).stdout
+HEADREF = git('rev-parse', '--short', 'origin/main').strip()
 BASE = 'origin/main'
-NAME = {'anthony-chibis': 'Antonina Chibisova', 'Antonina': 'Antonina Chibisova', 'pbeomsoon': 'Beomsoon Park', 'Park, Beom Soon': 'Beomsoon Park', 'dlafk': 'Jihan Im', 'Claude': 'Claude Code 세션 (커밋 작성자 이름이 Claude로 남음)'}
+NAME = {'Namheon Kim': 'Namheon Kim', 'hanazi8282-maker': 'Namheon Kim', 'anthony-chibis': 'Antonina Chibisova', 'Antonina': 'Antonina Chibisova', 'pbeomsoon': 'Beomsoon Park', 'Park, Beom Soon': 'Beomsoon Park', 'dlafk': 'Jihan Im', 'Claude': 'Claude Code 세션 (커밋 작성자 이름이 Claude로 남음)'}
 AREA = {'push': 'platform', 'pwa': 'platform', 'db': 'platform', 'dev': 'platform', 'platform': 'platform', 'ui': 'design', 'onboarding': 'design', 'navigation': 'design', 'i18n': 'design', 'design': 'design', 'chat': 'api-ai', 'assistant': 'api-ai', 'api-ai': 'api-ai', 'inventory': 'inventory', 'shopping': 'inventory', 'reminders': 'inventory', 'household': 'inventory', 'app': 'inventory'}
 def slug(s, n=60):
     s = re.sub(r'[^a-z0-9]+', '-', s.lower()).strip('-'); return s[:n].strip('-') or 'commit'
@@ -17,7 +18,7 @@ def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True); open(path, 'w', encoding='utf-8').write(text.rstrip('\n') + '\n')
 I18N = {}
 for m in re.finditer(r"(\w+): \['((?:[^'\\]|\\.)*)', '((?:[^'\\]|\\.)*)'\]", git('show', BASE + ':app/js/i18n.js')): I18N[m.group(1)] = (m.group(2), m.group(3))
-NOTE_GIT = '> **기록 방식:** Git 기록(`main`, 커밋 `c765534` 기준)에서 **자동으로 추출한** 사실 문서입니다. 바뀐 파일, 줄 수, 건드린 함수, 추가된 문구는 기록 그대로이고, 변경의 의도는 커밋 메시지에 적힌 것만 옮겼습니다. 작성자의 생각을 추측해 덧붙이지 않았습니다.'
+NOTE_GIT = '> **기록 방식:** Git 기록(`main`, 커밋 `' + HEADREF + '` 기준)에서 **자동으로 추출한** 사실 문서입니다. 바뀐 파일, 줄 수, 건드린 함수, 추가된 문구는 기록 그대로이고, 변경의 의도는 커밋 메시지에 적힌 것만 옮겼습니다. 작성자의 생각을 추측해 덧붙이지 않았습니다.'
 
 # ---------- pull requests ----------
 merges = [l.split('|') for l in git('log', BASE, '--merges', '--format=%H|%ad|%an|%s', '--date=short').splitlines()]
@@ -28,7 +29,7 @@ for H, d, an, s in merges:
     commits = git('log', f'{H}^1..{H}^2', '--no-merges', '--format=%h').split()
     for c in commits: PR_OF.setdefault(c, m.group(1))
     PRS.append(dict(n=int(m.group(1)), branch=m.group(2), date=d, by=an, H=H, commits=commits))
-FINDING = {11: '사용성 테스트 2회차 1번 (Chrome에서 카메라 선택 없음)', 12: '2회차 8번 (음성이 쉼에서 끊김, 녹음 표시 없음)', 13: '2회차 2번 (푸시 켜기를 찾기 어려움)', 14: '12/8 참여자 의견 (물품 추가에서 도우미가 안 보임)', 15: '2회차 4번, 5번 (집 ID 위치, 도우미가 앱을 모름)', 16: '12/11 요청 목록 3번 (사진 여러 장)', 17: '2회차 3번 ("나중에 알림"을 찾지 못함)', 18: '12/8, 12/11 APK 요청', 20: '2회차 12번 (장보기 알림 시각 변경 불가)', 22: '2회차 6번, 7번 (예상 기한 표시, 과거 날짜 경고)', 25: '12/7 메모 (키보드가 답을 가림)', 10: '12/7 메모 (장보기 목록에 안 들어감, 대화가 사라짐)', 9: '12/6 한도 메시지', 8: '12/5 ~ 12/6 사용성 테스트를 위해 AI 켜기', 7: '11/30 분담 3번 (실제 AI 연결)', 6: '11/30 분담 2번 (UI 디자인), 11/30 파일럿 테스트 발견', 5: '11/30 회의 뒤 추가된 일 (푸시 알림)'}
+FINDING = {26: '12/12 문서 소급 정리 (Namheon)', 11: '사용성 테스트 2회차 1번 (Chrome에서 카메라 선택 없음)', 12: '2회차 8번 (음성이 쉼에서 끊김, 녹음 표시 없음)', 13: '2회차 2번 (푸시 켜기를 찾기 어려움)', 14: '12/8 참여자 의견 (물품 추가에서 도우미가 안 보임)', 15: '2회차 4번, 5번 (집 ID 위치, 도우미가 앱을 모름)', 16: '12/11 요청 목록 3번 (사진 여러 장)', 17: '2회차 3번 ("나중에 알림"을 찾지 못함)', 18: '12/8, 12/11 APK 요청', 20: '2회차 12번 (장보기 알림 시각 변경 불가)', 22: '2회차 6번, 7번 (예상 기한 표시, 과거 날짜 경고)', 25: '12/7 메모 (키보드가 답을 가림)', 10: '12/7 메모 (장보기 목록에 안 들어감, 대화가 사라짐)', 9: '12/6 한도 메시지', 8: '12/5 ~ 12/6 사용성 테스트를 위해 AI 켜기', 7: '11/30 분담 3번 (실제 AI 연결)', 6: '11/30 분담 2번 (UI 디자인), 11/30 파일럿 테스트 발견', 5: '11/30 회의 뒤 추가된 일 (푸시 알림)'}
 
 # ---------- commits ----------
 rows = [l.split('|', 3) for l in git('log', BASE, '--no-merges', '--reverse', '--format=%h|%ad|%an|%s', '--date=short').splitlines()]
@@ -60,7 +61,8 @@ for idx, (h, d, an, s) in enumerate(rows):
     if pr: L.append(f'| 들어간 PR | #{pr} |')
     L += ['', '## 커밋 메시지 (원문)', '```', s] + ([''] + body.splitlines() if body else []) + ['```', '', '## 바뀐 파일', '| 파일 | 변화 | + | - |', '|---|---|---|---|']
     ST = {'A': '새 파일', 'M': '수정', 'D': '삭제'}
-    for a, b, p in num: L.append(f'| `{p}` | {ST.get(status.get(p, "M")[0], "이름 변경")} | {a} | {b} |')
+    for a, b, p in num[:40]: L.append(f'| `{p}` | {ST.get(status.get(p, "M")[0], "이름 변경")} | {a} | {b} |')
+    if len(num) > 40: L.append(f'\n그 밖에 {len(num) - 40}개 파일. 전체 목록은 `git show --stat {h}`로 볼 수 있습니다.')
     if funcs:
         L += ['', '## 건드린 함수 (diff의 위치 표시에서 읽음)']
         for f, fs in funcs.items(): L.append(f'- `{f}`: ' + ', '.join(f'`{x}`' for x in list(dict.fromkeys(fs))[:14]))

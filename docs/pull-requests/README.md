@@ -11,7 +11,7 @@ related: [docs/commits/README.md, docs/guides/branch-and-pr-workflow.md]
 
 # pull-requests 폴더 안내와 전체 목록
 
-> **기록 방식:** Git 기록(`main`, 커밋 `c765534` 기준)에서 **자동으로 추출한** 사실 문서입니다. 바뀐 파일, 줄 수, 건드린 함수, 추가된 문구는 기록 그대로이고, 변경의 의도는 커밋 메시지에 적힌 것만 옮겼습니다. 작성자의 생각을 추측해 덧붙이지 않았습니다.
+> **기록 방식:** Git 기록(`main`, 커밋 `3dbe4a1` 기준)에서 **자동으로 추출한** 사실 문서입니다. 바뀐 파일, 줄 수, 건드린 함수, 추가된 문구는 기록 그대로이고, 변경의 의도는 커밋 메시지에 적힌 것만 옮겼습니다. 작성자의 생각을 추측해 덧붙이지 않았습니다.
 
 `main`에 병합 커밋으로 남은 PR 하나에 문서 하나입니다.
 
@@ -21,7 +21,7 @@ related: [docs/commits/README.md, docs/guides/branch-and-pr-workflow.md]
 | [#2](pr-02.md) | `audit-live-test` | 2026-11-25 | 1 |  |
 | [#4](pr-04.md) | `docs/team-guide-v2` | 2026-12-02 | 1 |  |
 | [#5](pr-05.md) | `feat/web-push-release` | 2026-12-04 | 2 | 11/30 회의 뒤 추가된 일 (푸시 알림) |
-| [#6](pr-06.md) | `feat/app-redesign` | 2026-12-04 | 32 | 11/30 분담 2번 (UI 디자인), 11/30 파일럿 테스트 발견 |
+| [#6](pr-06.md) | `feat/app-redesign` | 2026-12-04 | 31 | 11/30 분담 2번 (UI 디자인), 11/30 파일럿 테스트 발견 |
 | [#7](pr-07.md) | `feat/ai-api` | 2026-12-06 | 8 | 11/30 분담 3번 (실제 AI 연결) |
 | [#8](pr-08.md) | `feat/ai-live` | 2026-12-06 | 1 | 12/5 ~ 12/6 사용성 테스트를 위해 AI 켜기 |
 | [#9](pr-09.md) | `fix/ai-provider-errors` | 2026-12-06 | 1 | 12/6 한도 메시지 |
@@ -40,6 +40,7 @@ related: [docs/commits/README.md, docs/guides/branch-and-pr-workflow.md]
 | [#22](pr-22.md) | `fix/live-test-bugs` | 2026-12-11 | 2 | 2회차 6번, 7번 (예상 기한 표시, 과거 날짜 경고) |
 | [#23](pr-23.md) | `feat/ai-cross-off-shopping` | 2026-12-11 | 1 |  |
 | [#25](pr-25.md) | `fix/assistant-composer` | 2026-12-11 | 1 | 12/7 메모 (키보드가 답을 가림) |
+| [#26](pr-26.md) | `docs/2026-12-12-namheon-backfill` | 2026-12-12 | 2 | 12/12 문서 소급 정리 (Namheon) |
 
 ## 여기에 없는 PR
 - #3 (`feat: add the Supabase web app`)은 하나의 커밋으로 합쳐져(squash) 들어가 병합 커밋이 없습니다. 커밋 문서에 있습니다.

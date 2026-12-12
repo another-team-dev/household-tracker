@@ -11,7 +11,7 @@ related: [docs/pull-requests/README.md]
 
 # commits 폴더 안내와 전체 목록
 
-> **기록 방식:** Git 기록(`main`, 커밋 `c765534` 기준)에서 **자동으로 추출한** 사실 문서입니다. 바뀐 파일, 줄 수, 건드린 함수, 추가된 문구는 기록 그대로이고, 변경의 의도는 커밋 메시지에 적힌 것만 옮겼습니다. 작성자의 생각을 추측해 덧붙이지 않았습니다.
+> **기록 방식:** Git 기록(`main`, 커밋 `3dbe4a1` 기준)에서 **자동으로 추출한** 사실 문서입니다. 바뀐 파일, 줄 수, 건드린 함수, 추가된 문구는 기록 그대로이고, 변경의 의도는 커밋 메시지에 적힌 것만 옮겼습니다. 작성자의 생각을 추측해 덧붙이지 않았습니다.
 
 `main`의 병합 아닌 커밋 하나에 문서 하나입니다. 과정 문서 없이 들어간 변경(특히 12/3 ~ 12/4 재디자인과 웹 푸시, 11/25 ~ 11/30 새 앱의 첫 버전)을 사실 수준에서 따라갈 수 있게 하려는 것입니다.
 
@@ -25,8 +25,9 @@ related: [docs/pull-requests/README.md]
 | 작성자 | 커밋 수 |
 |---|---|
 | Antonina Chibisova | 43 |
-| Beomsoon Park | 41 |
+| Beomsoon Park | 40 |
 | Claude Code 세션 | 13 |
+| Namheon Kim | 2 |
 
 ## 날짜순 목록
 | 날짜 | 커밋 | 메시지 |
@@ -45,7 +46,6 @@ related: [docs/pull-requests/README.md]
 | 2026-11-30 | [`1cd29f9`](2026-11-30_1cd29f9_e2e-wait-for-the-first-screen-to-settle-after-si.md) | e2e: wait for the first screen to settle after signing out |
 | 2026-11-30 | [`1bab8c7`](2026-11-30_1bab8c7_more-show-the-home-id-itself-with-how-to-use-it.md) | More: show the home ID itself, with how to use it on a new phone |
 | 2026-12-02 | [`f51c9bf`](2026-12-02_f51c9bf_docs-add-team-guide-v2.md) | docs: add team guide v2 |
-| 2026-12-03 | [`5307bac`](2026-12-03_5307bac_feat-ui-refresh-shared-design-foundations.md) | feat(ui): refresh shared design foundations |
 | 2026-12-03 | [`a4b15cc`](2026-12-03_a4b15cc_feat-ui-redesign-welcome-home-and-inventory-navi.md) | feat(ui): redesign welcome, home and inventory navigation |
 | 2026-12-03 | [`8f8b356`](2026-12-03_8f8b356_feat-ui-restyle-forms-assistant-and-feedback.md) | feat(ui): restyle forms, assistant and feedback |
 | 2026-12-03 | [`1cd8c04`](2026-12-03_1cd8c04_fix-shopping-preserve-and-confirm-quantity-from.md) | fix(shopping): preserve and confirm quantity from inventory |
@@ -128,3 +128,5 @@ related: [docs/pull-requests/README.md]
 | 2026-12-11 | [`844692f`](2026-12-11_844692f_docs-inventory-quote-the-past-date-note-as-it-is.md) | docs(inventory): quote the past-date note as it is shown in the app |
 | 2026-12-11 | [`da0587f`](2026-12-11_da0587f_feat-api-ai-asked-to-remove-a-shopping-entry-the.md) | feat(api-ai): asked to remove a shopping entry, the assistant ticks it off (no d |
 | 2026-12-11 | [`cac4cfa`](2026-12-11_cac4cfa_fix-api-ai-assistant-text-box-grows-keyboard-sta.md) | fix(api-ai): assistant text box grows, keyboard stays away from the answer on ph |
+| 2026-12-12 | [`afdec72`](2026-12-12_afdec72_docs-team-backfill-the-project-record-from-the-t.md) | docs(team): backfill the project record from the team chat, commit history and c |
+| 2026-12-12 | [`d1377e2`](2026-12-12_d1377e2_docs-team-interviews-test-script-findings-per-co.md) | docs(team): interviews, test script, findings, per-commit and per-screen records |

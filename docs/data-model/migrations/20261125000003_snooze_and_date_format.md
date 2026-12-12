@@ -11,7 +11,7 @@ related: [docs/data-model/migrations-history.md, docs/data-model/README.md]
 
 # 마이그레이션: 20261125000003_snooze_and_date_format.sql
 
-> **기록 방식:** `main` 브랜치(커밋 `c765534`)의 코드에서 **자동으로 추출한 목록**에, 코드를 읽고 쓴 짧은 설명을 붙인 문서입니다. 목록(문구, 동작 이름, 줄 번호)은 코드 그대로이고, 설명이 코드와 다르면 코드가 맞습니다.
+> **기록 방식:** `main` 브랜치(커밋 `3dbe4a1`)의 코드에서 **자동으로 추출한 목록**에, 코드를 읽고 쓴 짧은 설명을 붙인 문서입니다. 목록(문구, 동작 이름, 줄 번호)은 코드 그대로이고, 설명이 코드와 다르면 코드가 맞습니다.
 
 ## 목적
 "나중에 알림"과 날짜 형식.
@@ -34,6 +34,7 @@ related: [docs/data-model/migrations-history.md, docs/data-model/README.md]
 ## 이 파일을 건드린 커밋
 | 날짜 | 커밋 | 작성자 | 메시지 |
 |---|---|---|---|
+| 2026-12-03 | `a4b15cc` | pbeomsoon | feat(ui): redesign welcome, home and inventory navigation |
 | 2026-11-25 | `7a534a1` | anthony-chibis | Split the zero-quantity clean-up into its own migration |
 | 2026-11-25 | `fb427a2` | anthony-chibis | Field hints, live checks, date formats, snooze, simpler reminders |
 

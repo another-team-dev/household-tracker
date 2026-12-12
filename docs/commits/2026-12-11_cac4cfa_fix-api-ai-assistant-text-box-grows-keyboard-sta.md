@@ -12,12 +12,12 @@ related: [docs/commits/README.md, docs/pull-requests/pr-25.md]
 
 # 커밋 cac4cfa: fix(api-ai): assistant text box grows, keyboard stays away from the an
 
-> **기록 방식:** Git 기록(`main`, 커밋 `c765534` 기준)에서 **자동으로 추출한** 사실 문서입니다. 바뀐 파일, 줄 수, 건드린 함수, 추가된 문구는 기록 그대로이고, 변경의 의도는 커밋 메시지에 적힌 것만 옮겼습니다. 작성자의 생각을 추측해 덧붙이지 않았습니다.
+> **기록 방식:** Git 기록(`main`, 커밋 `3dbe4a1` 기준)에서 **자동으로 추출한** 사실 문서입니다. 바뀐 파일, 줄 수, 건드린 함수, 추가된 문구는 기록 그대로이고, 변경의 의도는 커밋 메시지에 적힌 것만 옮겼습니다. 작성자의 생각을 추측해 덧붙이지 않았습니다.
 
 ## 한눈에
 | 항목 | 값 |
 |---|---|
-| 커밋 | `cac4cfa` (97번째 / 전체 97개) |
+| 커밋 | `cac4cfa` (96번째 / 전체 98개) |
 | 날짜 | 2026-12-11 |
 | 작성자 | Antonina Chibisova |
 | 종류 | `fix`, 범위 `api-ai` |
@@ -51,3 +51,4 @@ fix(api-ai): assistant text box grows, keyboard stays away from the answer on ph
 
 ## 앞뒤 커밋
 - 이전: `da0587f` feat(api-ai): asked to remove a shopping entry, the assistant ticks it off (no deletion, nothing added to stock)
+- 다음: `afdec72` docs(team): backfill the project record from the team chat, commit history and code
