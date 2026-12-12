@@ -4,7 +4,7 @@ date: 2026-12-13
 author: Antonina Chibisova
 area: design
 type: bug
-status: draft
+status: final
 summary_en: Android draws the small notification icon from the shape of a picture only. The app gave it the full square app icon, so the status bar showed a white square. A one-colour house on a transparent background is now given as the notification badge and as the monochrome icon; the Android app needs one more build to use it.
 related: [app/icons/badge.svg, app/icons/badge-96.png, app/icons/monochrome-512.png, app/sw.js, app/js/app.js, app/manifest.webmanifest, app/manifest.ko.webmanifest, android/twa-manifest.json]
 ---
@@ -24,3 +24,5 @@ related: [app/icons/badge.svg, app/icons/badge-96.png, app/icons/monochrome-512.
   - `android/twa-manifest.json` has `monochromeIconUrl` and version 1.0.3 (code 4), added in a second pull request after the icon was live, because the build fetches it from the site. The project generated locally has `ic_notification_icon.png` with a transparent background.
 - **Checked.** The picture was looked at on a dark background. `tests/push.mjs` and `tests/e2e.py` (185) pass.
 - **Not checked.** A real phone: the status bar in Chrome, and in the Android app after the 1.0.3 build.
+- **Released.** Android app 1.0.3 (code 4) was built by the workflow on `main`, signed with the team key (fingerprint as in the published `assetlinks.json`) and published as `My-home.apk` on the download page on 13 Dec. In the published file the five notification icon sizes (24 to 96 px) are the house on a transparent background; the largest was looked at.
+- **Still to check on a phone:** the icon in the status bar after installing 1.0.3.
