@@ -52,4 +52,4 @@ related: [android/generate.mjs, android/twa-manifest.json, .github/workflows/and
 - [x] Add the four `ANDROID_*` repository secrets.
 - [x] Release build from the workflow.
 - [x] Publish the APK on the download page.
-- [ ] On a Samsung phone with Chrome: install over the old app; it opens in Chrome without an address bar; turn notifications on; send a test notification; receive a reminder.
+- [x] On a Samsung phone with Chrome (13 Dec, one phone, reported by Antonina): the app opens in Chrome and reminders arrive. The status-bar icon was a white square; fixed in 1.0.3 (`docs/bugs/2026-12-13_design_notification-icon-white-square.md`).

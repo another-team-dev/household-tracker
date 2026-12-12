@@ -31,8 +31,8 @@ A test APK needs none of this: open **Actions → Android APK**, choose the late
 |---|---|
 | 2. Repository secrets | **Done** on 13 Dec by the key holder. |
 | 3. Release build from the workflow | **Done.** Version 1.0.2 (code 3), signed with the team key; fingerprint matches the published `assetlinks.json`. |
-| Download page | `My-home.apk` is 1.0.2 since 13 Dec. |
-| 5. Check on a phone | Not done yet for 1.0.2. |
+| Download page | `My-home.apk` is 1.0.3 since 13 Dec (1.0.2 earlier the same day). 1.0.3 adds the one-colour notification icon. |
+| 5. Check on a phone | 1.0.2: installed on one Samsung phone on 13 Dec, opens in Chrome, reminders arrive. 1.0.3: not checked yet. |
 
 From 1.0.2 the app opens in Chrome when Chrome is installed: `docs/implementation/2026-12-13_platform_android-app-opens-in-chrome.md`.
 
