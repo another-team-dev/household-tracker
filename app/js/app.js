@@ -982,7 +982,15 @@ function shrinkImage(file, max = 1600) {
     img.src = url;
   });
 }
-const chatBox = () => $('#assistant-form input[name=message]');
+const chatBox = () => $('#assistant-form [name=message]');
+const touchScreen = () => window.matchMedia?.('(pointer: coarse)').matches;
+// The text box starts one line high and grows with the text, up to about five lines; the messages above keep clear of it.
+function fitComposer() {
+  const box = chatBox(), form = $('#assistant-form'), page = document.querySelector('main.chat');
+  if (!box || !form || !page) return;
+  if (box.tagName === 'TEXTAREA') { box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight + 2, 132) + 'px'; }
+  page.style.paddingBottom = `calc(var(--nav-height) + ${form.offsetHeight}px + 22px)`;
+}
 // Choosing photos only attaches them above the text box; they are sent together with what you type.
 // Several photos can wait there: different products, or the front of one package and the date on its back.
 const MAX_PHOTOS = 4; // the assistant function accepts the same number
@@ -1003,7 +1011,9 @@ async function sendChat(text, voice = {}) {
   // "image" (the first photo) stays in the request so an assistant function that does not know "images" yet still answers.
   if (photos.length) await askAI({ type: 'image', image: photos[0].image, images: photos.map((p) => p.image), text, ...voice }, { text: text || t(photos.length > 1 ? 'photosUser' : 'photoUser'), extra: { photo: photos[0].thumb, photos: photos.map((p) => p.thumb), voice: !!voice.source } });
   else await askAI({ type: 'text', text, ...voice }, { text, extra: { voice: !!voice.source } });
-  if (route().name === 'assistant') chatBox()?.focus({ preventScroll: true });
+  // With a keyboard and mouse the cursor goes back to the text box. On a phone that would open the on-screen keyboard
+  // right over the answer, so there the box is left alone until the user taps it.
+  if (route().name === 'assistant' && !touchScreen()) chatBox()?.focus({ preventScroll: true });
 }
 // Voice: the browser turns speech into text (Web Speech API); that text goes the same way as typed text.
 const chatHint = () => t(recognizer ? 'listening' : S.pendingPhotos.length ? 'photoPlaceholder' : 'chatPlaceholder');
@@ -1015,8 +1025,9 @@ function showListening() {
   const mic = form?.querySelector('[data-act=aiVoice]');
   if (mic) { mic.innerHTML = icon(on ? 'stop' : 'mic'); mic.setAttribute('aria-label', t(on ? 'voiceStop' : 'addByVoice')); }
   const bar = form?.querySelector('.rec-bar');
-  if (on && form && !bar) form.insertAdjacentHTML('afterbegin', `<div class="rec-bar" role="status"><span class="rec-dot" aria-hidden="true"></span><span class="rec-label">${t('voiceRec')}</span><span class="rec-time">${recClock()}</span></div>`);
+  if (on && form && !bar) form.insertAdjacentHTML('afterbegin', `<div class="rec-bar" role="status"><span class="rec-dot" aria-hidden="true"></span><span class="rec-label">${t('voiceRec')}</span><span class="rec-time">${recClock()}</span><button type="button" class="rec-cancel" data-act="voiceCancel">${t('cancel')}</button></div>`);
   if (!on) bar?.remove();
+  fitComposer();
   document.querySelector('main.chat')?.classList.toggle('with-rec', on);
   const box = chatBox(); if (box) box.placeholder = chatHint();
 }
@@ -1031,16 +1042,19 @@ let recStarted = 0;
 const recClock = () => { const seconds = Math.floor((Date.now() - recStarted) / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; };
 function toggleVoice() {
   if (recognizer) { recognizer.finish(); return; }
+  const draftBefore = S.assistantDraft || '';
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toast(t('voiceUnsupported')); return; }
   const rec = new SR(), [code, label] = voiceLang(), started = recStarted = Date.now();
-  let kept = '', finals = [], interim = '', complained = false, finishing = false, fatal = false, quiet = null;
+  let kept = '', finals = [], interim = '', complained = false, finishing = false, fatal = false, cancelled = false, quiet = null;
   const alts = [];
   const complain = (key, vars) => { complained = true; toast(t(key, vars)); };
   // Some Android browsers repeat everything said so far in each new result; a result that the next one starts with is dropped.
   const segment = () => finals.filter((x, n) => x && !(finals[n + 1] || '').trim().toLowerCase().startsWith(x.trim().toLowerCase())).join(' ');
   const said = () => [kept, segment(), interim].join(' ').replace(/\s+/g, ' ').trim();
   const finish = () => { if (finishing) return; finishing = true; clearTimeout(quiet); try { rec.stop(); } catch { rec.onend(); } };
+  // Changed your mind: nothing is sent, and what was typed before the recording comes back.
+  const cancel = () => { cancelled = true; finish(); };
   const tick = setInterval(() => {
     const clock = document.querySelector('.composer .rec-time');
     if (clock) clock.textContent = recClock();
@@ -1054,7 +1068,8 @@ function toggleVoice() {
       const r = e.results[n];
       if (r.isFinal) { finals[n] = r[0].transcript; for (let k = 1; k < r.length; k++) if (r[k]?.transcript) alts.push(r[k].transcript.trim()); } else interim += r[0].transcript;
     }
-    const box = chatBox(); if (box) box.value = said(); // what was heard so far shows in the text box
+    if (cancelled) return;
+    const box = chatBox(); if (box) { box.value = said(); fitComposer(); } // what was heard so far shows in the text box
     clearTimeout(quiet); quiet = setTimeout(finish, VOICE_PAUSE_MS); // the pause is counted from the last word heard
   };
   rec.onerror = (e) => {
@@ -1075,21 +1090,22 @@ function toggleVoice() {
     }
     clearTimeout(quiet); clearInterval(tick);
     recognizer = null; showListening();
+    if (cancelled) { const box = chatBox(); if (box) { box.value = draftBefore; fitComposer(); } S.assistantDraft = draftBefore; closeToast(); return; }
     const text = said();
     console.info('[voice] heard:', JSON.stringify(text));
     if (!text) { if (!complained) complain('voiceNothing'); return; }
     closeToast();
-    const box = chatBox(); if (box) box.value = '';
+    const box = chatBox(); if (box) { box.value = ''; fitComposer(); }
     run(() => sendChat(text, { source: 'voice', alternatives: alts }));
   };
-  recognizer = { finish };
+  recognizer = { finish, cancel };
   try { rec.start(); } catch (err) { recognizer = null; clearInterval(tick); console.info('[voice] start failed:', err); toast(t('voiceFailed')); }
   showListening();
 }
 function aiComposer() {
   const count = S.pendingPhotos.length, note = count > 1 ? t('photosAttached', { n: count }) : t('photoAttached');
   const photo = count ? `<div class="pending-photo many">${S.pendingPhotos.map((p, n) => `<span class="thumb"><img src="${esc(p.thumb)}" alt="${esc(t('photoN', { n: n + 1 }))}"><button type="button" class="thumb-x" data-act="dropPhoto" data-n="${n}" aria-label="${esc(t('removePhotoN', { n: n + 1 }))}">${icon('close')}</button></span>`).join('')}<span class="muted">${esc(note)}</span></div>` : '';
-  return `<input type="file" id="photo-in" accept="image/*" hidden><form id="assistant-form" class="composer">${photo}<button type="button" class="round" data-act="aiPhoto" ${S.typing ? 'disabled' : ''} aria-label="${t('addByPhoto')}">${icon('camera')}</button><button type="button" class="round${recognizer ? ' on' : ''}" data-act="aiVoice" aria-pressed="${!!recognizer}" ${S.typing ? 'disabled' : ''} aria-label="${t('addByVoice')}">${icon('mic')}</button><input name="message" id="chat-in" autocomplete="off" maxlength="2000" enterkeyhint="send" value="${esc(S.assistantDraft || '')}" placeholder="${chatHint()}" aria-label="${t('chatPlaceholder')}"><button class="round send" type="submit" ${S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>`;
+  return `<input type="file" id="photo-in" accept="image/*" hidden><form id="assistant-form" class="composer">${photo}<button type="button" class="round" data-act="aiPhoto" ${S.typing ? 'disabled' : ''} aria-label="${t('addByPhoto')}">${icon('camera')}</button><button type="button" class="round${recognizer ? ' on' : ''}" data-act="aiVoice" aria-pressed="${!!recognizer}" ${S.typing ? 'disabled' : ''} aria-label="${t('addByVoice')}">${icon('mic')}</button><textarea name="message" id="chat-in" rows="1" autocomplete="off" maxlength="2000" enterkeyhint="send" placeholder="${chatHint()}" aria-label="${t('chatPlaceholder')}">${esc(S.assistantDraft || '')}</textarea><button class="round send" type="submit" ${S.typing ? 'disabled' : ''} aria-label="${t('send')}">${icon('send')}</button></form>`;
 }
 function vAssistant() {
   const bubble = (m) => {
@@ -1268,6 +1284,7 @@ function render() {
   // Opened from a button on a phone notification (#/item/<id>?later=5 or =tomorrow): the address is cleaned first, so a reload does not repeat it.
   if (r.name === 'item' && r.q.has('later')) { const how = r.q.get('later'); history.replaceState(null, '', `#/item/${r.id}`); run(() => laterFromNotification(r.id, how)); }
   const key = location.hash;
+  let arrived = false;
   if (key !== lastRoute) {
     // Leaving a list always clears its filter and search, so nothing stays hidden by a forgotten filter.
     const prev = lastRoute.slice(1).split('?')[0].split('/').filter(Boolean);
@@ -1287,11 +1304,17 @@ function render() {
     if (r.name !== 'reminders') S.openRule = null;
     lastRoute = key;
     window.scrollTo(0, 0);
+    arrived = true;
     // The Undo bar belongs to the screen where it appeared and the one you land on right after; then it goes.
     if ($('#toast').innerHTML && key !== S.toastRoute && ++S.toastMoves > 1) closeToast();
   }
   $('#app').innerHTML = (VIEWS[r.name] || vHome)(r);
   if (recognizer) showListening(); // a redraw while recording keeps the recording bar and the Stop button
+  if (r.name === 'assistant') {
+    fitComposer();
+    // Coming to the assistant with an earlier chat: show the latest messages, not the top of the chat.
+    if (arrived && S.chat.length) $('#chat-end')?.scrollIntoView({ block: 'end' });
+  }
   if (r.name === 'items' && r.q.get('focus') && !S.q) $('#search')?.focus();
   // Redrawing a form (opening More details, picking a category) must not lose the red marks.
   if (r.name === 'edit') document.querySelectorAll('#item-form [data-v]').forEach((el) => { if (el.value) check(el, false); });
@@ -1361,6 +1384,7 @@ const A = {
     if (location.hash === '#/home') render();
     else go('#/home'); // hashchange renders once, so a freshly typed home ID is not cleared.
   }),
+  voiceCancel: () => recognizer?.cancel(),
   filter: (d) => { S.filter = d.f; render(); },
   tip: (d, el) => { const p = el.closest('.field').querySelector('.tip'); p.hidden = !p.hidden; el.setAttribute('aria-expanded', String(!p.hidden)); },
   pick: (d) => { const n = $(`[data-native="${d.for}"]`), cur = toIso($(`#f-${d.for}`).value); if (cur) n.value = cur; try { n.showPicker(); } catch { n.focus(); } },
@@ -1694,13 +1718,19 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target;
   if (f.id === 'item-form') saveItem();
-  if (f.id === 'assistant-form' && AI_ON && !S.typing) run(() => sendChat(f.elements.message.value.trim()));
+  if (f.id === 'assistant-form' && AI_ON && !S.typing) { if (touchScreen()) document.activeElement?.blur(); run(() => sendChat(f.elements.message.value.trim())); }
   if (f.id === 'join-form') { const el = f.elements.code; if (!el.value.trim()) { mark(el, t('errCodeFormat')); return el.focus(); } if (check(el, true)) return el.focus(); run(async () => { S.user = await api.user(); if (!S.user) await signInNewGuest(); await api.rpc('join_household', { code: el.value.trim().toLowerCase() }); await start(); }); }
   if (f.id === 'shop-form') run(async () => { const name = f.elements.name.value.trim(); if (!name) return; const linked = S.items.find((i) => i.name.toLowerCase() === name.toLowerCase()); await api.insert('shopping_entries', { household_id: S.hh.id, name, quantity: 1, unit: linked?.unit || '', item_id: linked?.id || null }); await load('shop'); render(); $('#shop-form input')?.focus(); });
 });
+document.addEventListener('keydown', (e) => {
+  // In the assistant's text box Enter sends, as before; Shift+Enter starts a new line.
+  if (e.target.id !== 'chat-in' || e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  e.preventDefault();
+  e.target.form.requestSubmit();
+});
 document.addEventListener('input', (e) => {
   const el = e.target;
-  if (el.form?.id === 'assistant-form') S.assistantDraft = el.value;
+  if (el.form?.id === 'assistant-form') { S.assistantDraft = el.value; fitComposer(); }
   if (el.dataset.v) { if (el.dataset.v === 'date') el.value = maskDate(el.value); check(el, false); }
   if (el.dataset.native) { const box = $(`#f-${el.dataset.native}`); if (el.value) { box.value = fmtDate(el.value); check(box, true); } }
   if (e.target.id !== 'search') return;

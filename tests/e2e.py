@@ -257,6 +257,8 @@ with sync_playwright() as p:
         elif body['text'] == 'put Milk 3 in the pantry':
             mid = next(i['id'] for i in body['items'] if i['name'] == 'Milk 3')
             ans = {'reply': 'Milk 3 is in Pantry now.', 'question': None, 'add': [], 'update': [{'id': mid, 'set': {'category': 'Pantry'}}]}
+        elif body['text'].startswith('hello'):
+            ans = {'reply': 'Hello! Nothing was changed.', 'question': None, 'add': [], 'update': []}
         elif 'fail' in body['text']:
             return route.fulfill(status=502, content_type='application/json', headers=CORS, body='{"error":"AI service answered 404: DeploymentNotFound"}')
         elif body.get('source') == 'voice' and 'hong' in body['text']:
@@ -375,6 +377,38 @@ with sync_playwright() as p:
     pg.wait_for_function('n => document.querySelectorAll(".bub.me").length > n', arg=bubbles)
     ok(len(calls) == n + 1 and calls[-1]['body']['text'] == 'add eye drops', 'voice: words before and after a pause are sent as one message, and results that repeat earlier words are not doubled')
     pg.wait_for_selector('.bub.typing', state='detached')
+    # recording can be thrown away: nothing is sent and what was typed before comes back; the bar itself is not red
+    pg.evaluate("""() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { if (this.n) return; this.n = 1; setTimeout(() => { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'add something else' }], { isFinal: true })] }); this.onend(); }, 50); } stop() { this.onend(); } }; }""")
+    pg.fill('#chat-in', 'typed before'); n = len(calls); pg.click('.composer [data-act=aiVoice]'); pg.wait_for_function("document.querySelector('#chat-in').value === 'add something else'")
+    bar_colour = pg.evaluate("getComputedStyle(document.querySelector('.composer .rec-bar')).color"); dot_colour = pg.evaluate("getComputedStyle(document.querySelector('.rec-dot')).backgroundColor")
+    ok(bar_colour == 'rgb(25, 31, 40)' and dot_colour == 'rgb(189, 38, 57)', 'voice: the recording bar is written in the normal text colour; only the dot is red')
+    pg.click('.rec-bar [data-act=voiceCancel]'); pg.wait_for_selector('.composer .rec-bar', state='detached'); pg.wait_for_timeout(300)
+    ok(len(calls) == n and pg.input_value('#chat-in') == 'typed before' and pg.locator('.bub.me:has-text("add something else")').count() == 0, 'voice: Cancel throws the recording away, sends nothing and puts back what was typed before')
+    pg.fill('#chat-in', '')
+    # assistant text box: grows with the text, Shift+Enter makes a new line, Enter still sends
+    one = pg.evaluate("document.querySelector('#chat-in').offsetHeight")
+    pg.fill('#chat-in', 'milk, bread, eggs, butter, cheese, apples, rice and a long list of other things that does not fit into one line of the box at all')
+    tall = pg.evaluate("document.querySelector('#chat-in').offsetHeight")
+    ok(pg.evaluate("document.querySelector('#chat-in').tagName") == 'TEXTAREA' and tall > one + 15, 'assistant: the text box grows when the text needs more than one line')
+    pg.fill('#chat-in', 'x' * 1500); ok(pg.evaluate("document.querySelector('#chat-in').offsetHeight") <= 132, 'assistant: the text box stops growing at about five lines and scrolls inside')
+    pg.fill('#chat-in', 'line one'); pg.press('#chat-in', 'Shift+Enter'); pg.keyboard.type('line two')
+    ok(pg.input_value('#chat-in') == 'line one\nline two' and pg.locator('.bub.me:has-text("line one")').count() == 0, 'assistant: Shift+Enter starts a new line without sending')
+    pg.fill('#chat-in', ''); ok(pg.evaluate("document.querySelector('#chat-in').offsetHeight") == one, 'assistant: the emptied text box is one line again')
+    # with a keyboard the cursor returns to the text box after an answer; on a phone it does not, so the keyboard stays away from the answer
+    pg.fill('#chat-in', 'hello desk'); pg.press('#chat-in', 'Enter'); pg.wait_for_function("[...document.querySelectorAll('.bub.me')].some((b) => b.innerText.includes('hello desk')) && !document.querySelector('.bub.typing')"); pg.wait_for_timeout(300)
+    ok(pg.evaluate("document.activeElement.id") == 'chat-in', 'assistant: on a computer the cursor is back in the text box after the answer')
+    phone = b.new_page(viewport={'width': 390, 'height': 844}, locale='en-GB', has_touch=True, is_mobile=True)
+    phone.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+    phone.route(AI_URL, ai)
+    phone.goto(URL + '&ai=local'); phone.click('text=Start without an account'); phone.click('.tour-header button'); phone.wait_for_selector('h1:has-text("My home")')
+    go(phone, '#/assistant', '#chat-in'); phone.tap('#chat-in'); phone.fill('#chat-in', 'hello phone'); phone.press('#chat-in', 'Enter')
+    phone.wait_for_function("[...document.querySelectorAll('.bub.me')].some((b) => b.innerText.includes('hello phone')) && !document.querySelector('.bub.typing') && document.querySelectorAll('.bub.bot').length > 0"); phone.wait_for_timeout(300)
+    ok(phone.evaluate("matchMedia('(pointer: coarse)').matches") and phone.evaluate("document.activeElement.id") != 'chat-in', 'assistant: on a phone the text box is not focused after sending or after the answer, so the keyboard does not cover the answer')
+    phone.close()
+    # coming back to a chat that is longer than the screen shows its end, not its top
+    go(pg, '#/home', '.assist-card'); go(pg, '#/assistant', '#chat-in')
+    last = pg.evaluate("() => { const r = [...document.querySelectorAll('.bub')].at(-1).getBoundingClientRect(), c = document.querySelector('#assistant-form').getBoundingClientRect(); return { n: document.querySelectorAll('.bub').length, top: r.top, bottom: r.bottom, composer: c.top, y: scrollY }; }")
+    ok(last['n'] > 8 and last['y'] > 200 and last['top'] >= 0 and last['bottom'] <= last['composer'] + 1, 'assistant: opening a long chat shows the latest message above the text box, not the top of the chat')
     pg.evaluate("() => { delete window.webkitSpeechRecognition; delete window.SpeechRecognition; }")
     pg.click('.composer [data-act=aiVoice]'); pg.wait_for_selector('.toast:has-text("cannot listen")'); ok(True, 'a browser without speech recognition says so'); pg.click('.toast-x')
     # the assistant finishes things: archive instead of delete, tick a purchase, move to a category; each with Undo
