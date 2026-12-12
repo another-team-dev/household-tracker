@@ -26,6 +26,16 @@ The name: "My home" on every phone, "집기록" when the phone's system language
 
 A test APK needs none of this: open **Actions → Android APK**, choose the latest run, and download `household-tracker-apk` at the bottom of the page.
 
+## State on 2026-12-13
+| Step | State |
+|---|---|
+| 2. Repository secrets | **Done** on 13 Dec by the key holder. |
+| 3. Release build from the workflow | **Done.** Version 1.0.2 (code 3), signed with the team key; fingerprint matches the published `assetlinks.json`. |
+| Download page | `My-home.apk` is 1.0.2 since 13 Dec. |
+| 5. Check on a phone | Not done yet for 1.0.2. |
+
+From 1.0.2 the app opens in Chrome when Chrome is installed: `docs/implementation/2026-12-13_platform_android-app-opens-in-chrome.md`.
+
 ## 1. Make the signing key (once, 5 min)
 On a computer with Java (it comes with Android Studio):
 
