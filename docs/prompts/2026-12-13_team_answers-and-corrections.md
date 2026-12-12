@@ -34,7 +34,9 @@ First, after the reading: list the questions addressed to her and everything fou
 - Participants by code only.
 - No change to the app in this pull request.
 
-## Not answered yet
-- The exact name of the course assignment and its grading items.
-- The table of who owns which account, from the document of 29 Nov.
-- Who moderated interviews P-11 and P-12.
+## Answered later the same night
+- The course is CITE405 Human-Centered Design Studio; grading items were not announced.
+- The account table of 29 Nov was never filled in at the meeting. It now holds only what other documents confirm.
+- Interviews P-11 and P-12 were moderated by Jihan.
+- The assistant's daily limits were raised to 30 per user and 600 for the project (separate pull request).
+- The markdown prompts from Prof. Park's part of the course were added under `docs/prompts/course-ai-assignments/`.

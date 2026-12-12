@@ -29,15 +29,15 @@ related: [docs/architecture/configuration-and-secrets.md, docs/plans/2026-11-29_
 ## 계정 소유 표 (회의에서 채우기로 한 것)
 | 계정 | 소유자 | 예비 |
 |---|---|---|
-| GitHub 조직 | Antonina? | |
-| Supabase 프로젝트 | Antonina? | |
-| AI 키 | | |
+| GitHub 조직 | Antonina (만든 사람) | 네 명 모두 owner (12/3) |
+| Supabase 프로젝트 | Antonina (만든 사람) | Beomsoon이 Owner (12/4) |
+| AI 키 | Jihan (학교에서 POSTECH GenAI 키를 받음, 12/2) | |
 | Google Cloud 프로젝트 (Google 로그인) | | |
 | Kakao Developers 앱 | | |
 | 캡차 서비스 | | |
 | 메일 서비스 | | |
 
-문서에는 물음표와 빈칸으로 남아 있습니다. 회의에서 채워졌는지는 `TO VERIFY`.
+**2026-12-13 수정 (Antonina 확인):** 이 표는 회의에서 채우지 않았습니다. 위 세 줄은 저장소의 다른 문서에서 확인되는 것만 적었고, 나머지는 아직 만들지 않은 계정이라 빈칸입니다. 표에 없던 것: 푸시 작업은 Beomsoon이 맡아 Supabase Owner 역할을 받았고 (12/4), Android 앱의 서명 키는 Antonina가 따로 보관합니다 (저장소에 없음).
 
 ## 이후 확인되는 것
 - GitHub 조직: 12/3 기준 네 명 모두 owner

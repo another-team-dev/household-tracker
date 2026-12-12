@@ -49,12 +49,12 @@ P-01 to P-06 stay as numbered above. The other eight are numbered by interview d
 | P-08 | 14 Oct | Antonina | transcript, card sorting | `p08-summary.md` |
 | P-09 | 14 Oct | Antonina | recording, card sorting on paper | `p09-card-sorting.md` (interview not summarised yet) |
 | P-10 | 15 Oct | Antonina | transcript, card sorting | `p10-summary.md` |
-| P-11 | 15 Oct | Jihan (`TO VERIFY`) | transcript | not summarised yet |
-| P-12 | 15 Oct | Jihan (`TO VERIFY`) | folder not opened | none |
+| P-11 | 15 Oct | Jihan | transcript | not summarised yet |
+| P-12 | 15 Oct | Jihan | folder not opened | none |
 | P-13 | 16 Oct | Beomsoon | moderator's summary | `p13-summary.md` |
 | P-14 | 17 Oct | Antonina (remote) | transcript, card sorting | `p14-summary.md` |
 
-Moderators of P-05, P-06 and P-13 are confirmed by the team's comments in the screener sheet. P-11 and P-12 are judged by the folder owner.
+Moderators of P-05, P-06 and P-13 are confirmed by the team's comments in the screener sheet. P-11 and P-12 were moderated by Jihan (confirmed by Antonina, 13 Dec 2026).
 
 ## Still not here
 - Summaries of the transcripts of P-02, P-04, P-09 and P-11, and anything on P-12.
