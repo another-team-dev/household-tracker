@@ -9,7 +9,6 @@ On the phone the app is called **My home** (**집기록** on Korean phones).
 
 ## Use the app
 
-| | |
 |---|---|
 | In the browser | <https://another-team-dev.github.io/household-tracker/app/> |
 | Android app (APK) | Download page: <https://another-team-dev.github.io/> · direct file: <https://another-team-dev.github.io/My-home.apk> |
