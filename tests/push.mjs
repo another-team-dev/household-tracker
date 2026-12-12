@@ -18,7 +18,11 @@ const self = {
   clients: { async matchAll() { return []; }, async openWindow(url) { opened.push(url); } },
   addEventListener(type, handler) { events[type] = handler; },
 };
-runInNewContext(readFileSync(new URL('../app/sw.js', import.meta.url), 'utf8'), { self, URL });
+// A stand-in for the browser's cache storage, so the reminder log written by the worker can be read back here.
+const stored = new Map();
+const caches = { async open() { return { async match(key) { return stored.has(key) ? new Response(stored.get(key)) : undefined; }, async put(key, response) { stored.set(key, await response.text()); } }; } };
+const pushLog = () => JSON.parse(stored.get(scope + 'push-log.json') || '[]');
+runInNewContext(readFileSync(new URL('../app/sw.js', import.meta.url), 'utf8'), { self, URL, caches, Response });
 
 async function dispatch(type, event) {
   let work;
@@ -76,4 +80,19 @@ assert.equal(notices.length, before + 1);
 assert.equal('actions' in notices[before], false);
 self.registration.showNotification = plain;
 
-console.log('PASS push provider policy, payload localization, worker deep links, remind-later buttons, the fallback without buttons and the permission time-out');
+// The worker keeps a log of each reminder on the device: received, how it was shown, or why not; newest first, no item names.
+assert.deepEqual(pushLog().slice(0, 2).map((r) => r.step), ['shown_plain', 'received']);
+assert.equal(pushLog()[0].kind, 'item');
+self.registration.showNotification = async () => { throw new TypeError('blocked by the shell'); };
+await dispatch('push', { data: { json: () => notificationFor(expiry) } });
+assert.equal(pushLog()[0].step, 'failed');
+assert.match(pushLog()[0].error, /blocked by the shell/);
+self.registration.showNotification = plain;
+self.registration.getNotifications = async () => [];
+await dispatch('push', { data: { json: () => notificationFor(row) } });
+assert.deepEqual([pushLog()[0].step, pushLog()[0].listed, pushLog()[0].kind], ['shown', 0, 'shopping']);
+await dispatch('push', { data: { json: () => { throw new Error('not JSON'); } } });
+assert.equal(pushLog()[0].step, 'unreadable');
+assert.ok(pushLog().length <= 30 && !JSON.stringify(pushLog()).includes('Milk'));
+
+console.log('PASS push provider policy, payload localization, worker deep links, remind-later buttons, the fallback without buttons, the reminder log and the permission time-out');

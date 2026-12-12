@@ -1199,6 +1199,23 @@ function pushSettings() {
   return setRow({ title: t('pushTitle'), sub: t('push_' + state), control });
 }
 
+// The reminder log of this device, written by the service worker (sw.js). Shown as text so it can be copied and sent to the team.
+async function pushLogText() {
+  let rows = [];
+  try {
+    const cache = await caches.open('ht-push-log'), key = (await cache.keys())[0];
+    rows = key ? await (await cache.match(key)).json() : [];
+  } catch { rows = []; }
+  const ua = navigator.userAgent, m = ua.match(/(SamsungBrowser|EdgA?|OPR|Firefox|FxiOS|CriOS|Chrome|Version)\/(\d+)/);
+  const browser = m ? `${{ SamsungBrowser: 'Samsung Internet', Version: 'Safari', CriOS: 'Chrome', FxiOS: 'Firefox', OPR: 'Opera', Edg: 'Edge', EdgA: 'Edge' }[m[1]] || m[1]} ${m[2]}` : '?';
+  const installed = matchMedia('(display-mode: standalone)').matches || document.referrer.startsWith('android-app://');
+  const permission = 'Notification' in window ? Notification.permission : 'unsupported';
+  const head = t('pushLogDevice', { b: browser, a: t(installed ? 'pushLogApp' : 'pushLogTab'), p: permission, on: t(S.pushOn ? 'pushLogSubOn' : 'pushLogSubOff'), v: APP_VERSION });
+  const line = (r) => `${fmtDateTime(r.at)}  ${t('pushStep_' + r.step)}${r.step === 'failed' && r.error ? ' ' + r.error : ''}${Number.isInteger(r.listed) ? ' ' + t('pushLogListed', { n: r.listed }) : ''}`;
+  const known = (Array.isArray(rows) ? rows : []).filter((r) => r && ['received', 'shown', 'shown_plain', 'failed', 'opened', 'unreadable'].includes(r.step));
+  return `${head}\n\n${known.length ? known.map(line).join('\n') : t('pushLogEmpty')}`;
+}
+
 // On the reminder screens: says whether this device gets phone notifications and lets the user turn them on right there,
 // so nobody has to guess that the switch is in Settings.
 function pushNotice() {
@@ -1220,6 +1237,7 @@ function vMore() {
       setRow({ href: '#/reminders/default', title: t('defaultReminders'), sub: t('defaultRemindersSub') }),
       setRow({ act: 'scopeSetting', title: t('scopeSetting'), sub: t('scope_' + (S.scope || 'ask')) }),
       pushSettings(),
+      setRow({ act: 'pushLog', title: t('pushLog'), sub: t('pushLogSub') }),
     ])}
     ${group(t('secHome'), [
       setRow({ act: canRename ? 'rename' : '', title: t('homeName'), sub: canRename ? S.hh.name : t('ownerOnlyRename') }),
@@ -1406,6 +1424,11 @@ const A = {
   filter: (d) => { S.filter = d.f; render(); },
   tip: (d, el) => { const p = el.closest('.field').querySelector('.tip'); p.hidden = !p.hidden; el.setAttribute('aria-expanded', String(!p.hidden)); },
   pick: (d) => { const n = $(`[data-native="${d.for}"]`), cur = toIso($(`#f-${d.for}`).value); if (cur) n.value = cur; try { n.showPicker(); } catch { n.focus(); } },
+  pushLog: () => run(async () => {
+    const text = await pushLogText();
+    if (!await ask({ title: t('pushLog'), body: text, ok: t('copy'), cancel: t('close') })) return;
+    try { await navigator.clipboard.writeText(text); toast(t('pushLogCopied')); } catch { toast(t('pushLogNoCopy')); }
+  }),
   togglePush: () => run(async () => {
     if (MOCK_MODE || pushState() !== 'available') return;
     try {
