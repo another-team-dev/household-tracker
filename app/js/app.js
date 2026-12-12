@@ -3,6 +3,7 @@ import { createApi } from './api.js';
 import { ASSISTANT_TARGET } from './config.js';
 import { APP_VERSION } from './version.js';
 import { existingSubscription, pushState, subscribeToPush, unsubscribeFromPush } from './push.js';
+import { joinHeard, mentioned } from './textlogic.js';
 import { track, flush, startLog, statsOn, setStats, tidy } from './log.js';
 const PARAMS = new URLSearchParams(location.search);
 // The name of the installed app follows the phone's language: 집기록 on a Korean system, My home on every other.
@@ -819,17 +820,23 @@ function holdAssistantDates(result) {
   const asked = typeof result.question === 'string' && result.question.trim();
   if (!asked && !uncertain) return result;
 
-  // A follow-up question has no field marker. Wait for the answer before applying any dates in this turn.
+  // A follow-up question has no field marker, so the item it is about is found by its name in the question.
+  // Dates of that item wait for the answer; the other items of the same message are saved with their dates.
+  // If the question names none of them, all dates wait, as nothing says which one is in doubt.
+  const names = [...add.map((row) => row.name), ...update.map(({ id }) => item(id)?.name)].filter(Boolean);
+  const named = asked ? names.filter((name) => mentioned(name, asked, names)) : [];
+  const inDoubt = (name) => Boolean(asked) && (named.length ? named.includes(name) : true);
   const held = new Set();
   const withoutDates = (fields, name) => {
     if (hasDate(fields) && name) held.add(name);
     return Object.fromEntries(Object.entries(fields).filter(([key]) => !AI_DATE_FIELDS.includes(key)));
   };
-  const safeAdd = add.map((row) => asked || row.confidence === 'low' ? withoutDates(row, row.name) : row);
-  const safeUpdate = asked ? update.map(({ id, set }) => ({ id, set: withoutDates(set, item(id)?.name) }))
-    .filter(({ set }) => Object.keys(set).length) : update;
+  const safeAdd = add.map((row) => inDoubt(row.name) || row.confidence === 'low' ? withoutDates(row, row.name) : row);
+  const safeUpdate = update.map(({ id, set }) => (inDoubt(item(id)?.name) ? { id, set: withoutDates(set, item(id)?.name) } : { id, set }))
+    .filter(({ set }) => Object.keys(set).length);
+  const saved = names.filter((name) => !held.has(name));
   return { ...result, question: asked || t('aiAskDate', { name: uncertain.name }), add: safeAdd, update: safeUpdate,
-    reply: held.size ? t('aiDatesHeld', { names: [...held].join(', ') }) : result.reply };
+    reply: held.size ? [saved.length ? t('aiDatesSaved', { names: saved.join(', ') }) : '', t('aiDatesHeld', { names: [...held].join(', ') })].filter(Boolean).join(' ') : result.reply };
 }
 
 function aiOp(res, household_id, sameSession) {
@@ -1064,7 +1071,7 @@ const voiceLang = () => VOICE_LANGS[getLang() === 'en' && /^ko/i.test(navigator.
 // Voice input listens through pauses. Browsers end recognition at the first pause (always on Android, where
 // "continuous" is not kept), so listening is started again until VOICE_PAUSE_MS pass with no new words,
 // the user taps the button, or VOICE_MAX_MS are over. Only then is the whole sentence sent.
-const VOICE_PAUSE_MS = 4000, VOICE_MAX_MS = 60000;
+const VOICE_PAUSE_MS = 6000, VOICE_MAX_MS = 180000;
 let recStarted = 0;
 const recClock = () => { const seconds = Math.floor((Date.now() - recStarted) / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; };
 function toggleVoice() {
@@ -1076,9 +1083,8 @@ function toggleVoice() {
   let kept = '', finals = [], interim = '', complained = false, finishing = false, fatal = false, cancelled = false, quiet = null;
   const alts = [];
   const complain = (key, vars) => { complained = true; toast(t(key, vars)); };
-  // Some Android browsers repeat everything said so far in each new result; a result that the next one starts with is dropped.
-  const segment = () => finals.filter((x, n) => x && !(finals[n + 1] || '').trim().toLowerCase().startsWith(x.trim().toLowerCase())).join(' ');
-  const said = () => [kept, segment(), interim].join(' ').replace(/\s+/g, ' ').trim();
+  // Some Android browsers repeat everything said so far in each new result, with corrections: js/textlogic.js keeps each piece once.
+  const said = () => joinHeard([kept, ...finals, interim]);
   const finish = () => { if (finishing) return; finishing = true; clearTimeout(quiet); try { rec.stop(); } catch { rec.onend(); } };
   // Changed your mind: nothing is sent, and what was typed before the recording comes back.
   const cancel = () => { cancelled = true; finish(); };
@@ -1254,6 +1260,20 @@ function countPress(act, d) {
 }
 
 // The reminder log of this device, written by the service worker (sw.js). Shown as text so it can be copied and sent to the team.
+// The page writes to the same device log as the service worker: what the browser answered when the switch was turned on,
+// and whether a notification made right here (no server involved) could be shown.
+async function notePush(step, extra = {}) {
+  try {
+    const cache = await caches.open('ht-push-log'), key = new URL('./push-log.json', location.href.split('#')[0]).href;
+    const old = await cache.match(key).then((r) => (r ? r.json() : [])).catch(() => []);
+    await cache.put(key, new Response(JSON.stringify([{ at: Date.now(), step, ...extra }, ...(Array.isArray(old) ? old : [])].slice(0, 30)), { headers: { 'content-type': 'application/json' } }));
+  } catch { /* the log must never stop the switch */ }
+}
+async function pushFacts() {
+  const reg = await navigator.serviceWorker?.getRegistration().catch(() => null);
+  const state = await reg?.pushManager?.permissionState({ userVisibleOnly: true }).catch(() => 'error');
+  return { permission: 'Notification' in window ? Notification.permission : 'unsupported', state: state || 'no_worker' };
+}
 async function pushLogText() {
   let rows = [];
   try {
@@ -1263,8 +1283,8 @@ async function pushLogText() {
   const { browser, installed } = deviceInfo();
   const permission = 'Notification' in window ? Notification.permission : 'unsupported';
   const head = t('pushLogDevice', { b: browser, a: t(installed ? 'pushLogApp' : 'pushLogTab'), p: permission, on: t(S.pushOn ? 'pushLogSubOn' : 'pushLogSubOff'), v: APP_VERSION });
-  const line = (r) => `${fmtDateTime(r.at)}  ${t('pushStep_' + r.step)}${r.step === 'failed' && r.error ? ' ' + r.error : ''}${Number.isInteger(r.listed) ? ' ' + t('pushLogListed', { n: r.listed }) : ''}`;
-  const known = (Array.isArray(rows) ? rows : []).filter((r) => r && ['received', 'shown', 'shown_plain', 'failed', 'opened', 'unreadable'].includes(r.step));
+  const line = (r) => `${fmtDateTime(r.at)}  ${t('pushStep_' + r.step)}${r.error ? ' ' + r.error : ''}${r.permission ? ` [${r.permission}${r.state ? ' / ' + r.state : ''}]` : ''}${Number.isInteger(r.listed) ? ' ' + t('pushLogListed', { n: r.listed }) : ''}`;
+  const known = (Array.isArray(rows) ? rows : []).filter((r) => r && ['received', 'shown', 'shown_plain', 'failed', 'opened', 'unreadable', 'switch_on', 'switch_refused', 'switch_failed', 'test_shown', 'test_failed'].includes(r.step));
   return `${head}\n\n${known.length ? known.map(line).join('\n') : t('pushLogEmpty')}`;
 }
 
@@ -1290,6 +1310,7 @@ function vMore() {
       setRow({ href: '#/reminders/default', title: t('defaultReminders'), sub: t('defaultRemindersSub') }),
       setRow({ act: 'scopeSetting', title: t('scopeSetting'), sub: t('scope_' + (S.scope || 'ask')) }),
       pushSettings(),
+      setRow({ act: 'pushTest', title: t('pushTest'), sub: t('pushTestSub') }),
       setRow({ act: 'pushLog', title: t('pushLog'), sub: t('pushLogSub') }),
     ])}
     ${group(t('secHome'), [
@@ -1478,6 +1499,21 @@ const A = {
   tip: (d, el) => { const p = el.closest('.field').querySelector('.tip'); p.hidden = !p.hidden; el.setAttribute('aria-expanded', String(!p.hidden)); },
   pick: (d) => { const n = $(`[data-native="${d.for}"]`), cur = toIso($(`#f-${d.for}`).value); if (cur) n.value = cur; try { n.showPicker(); } catch { n.focus(); } },
   toggleStats: () => { const on = !statsOn(); if (!on) { track('stats_off'); flush(); } setStats(on); render(); },
+  // A notification made on the device itself. It shows whether this browser can display one at all, apart from delivery.
+  pushTest: () => run(async () => {
+    if (MOCK_MODE) return toast(t('pushTestShown'));
+    try {
+      if ('Notification' in window && Notification.permission === 'default') await Promise.race([Notification.requestPermission(), new Promise((r) => setTimeout(r, 15000))]);
+      const reg = await navigator.serviceWorker.register('./sw.js');
+      await reg.showNotification(t('pushTestTitle'), { body: t('pushTestBody'), tag: 'ht-test', icon: './icons/icon-192.png' });
+      const listed = (await reg.getNotifications().catch(() => [])).length;
+      await notePush('test_shown', { ...(await pushFacts()), listed }); track('push_test', { result: 'shown', listed, ...(await pushFacts()) });
+      toast(t('pushTestShown'));
+    } catch (e) {
+      await notePush('test_failed', { ...(await pushFacts()), error: tidy(e) }); track('push_test', { result: 'failed', message: tidy(e), ...(await pushFacts()) });
+      toast(t('pushTestFailed'));
+    }
+  }),
   pushLog: () => run(async () => {
     const text = await pushLogText();
     if (!await ask({ title: t('pushLog'), body: text, ok: t('copy'), cancel: t('close') })) return;
@@ -1487,9 +1523,9 @@ const A = {
     if (MOCK_MODE || pushState() !== 'available') return;
     try {
       if (S.pushOn) { await unsubscribeFromPush(api, S.user.id); S.pushOn = false; }
-      else { S.pushOn = await subscribeToPush(api, S.user.id); track('push_switch', { result: S.pushOn ? 'on' : 'refused' }); }
+      else { S.pushOn = await subscribeToPush(api, S.user.id); const facts = await pushFacts(); await notePush(S.pushOn ? 'switch_on' : 'switch_refused', facts); track('push_switch', { result: S.pushOn ? 'on' : 'refused', ...facts }); }
       render();
-    } catch (e) { S.pushOn = Boolean(await existingSubscription().catch(() => null)); render(); track('push_switch', { result: e?.code === 'push_timeout' ? 'no_answer' : 'failed', message: tidy(e) }); toast(t(e?.code === 'push_timeout' ? 'pushNoAnswer' : 'pushError')); }
+    } catch (e) { S.pushOn = Boolean(await existingSubscription().catch(() => null)); render(); const facts = await pushFacts(); await notePush('switch_failed', { ...facts, error: tidy(e) }); track('push_switch', { result: e?.code === 'push_timeout' ? 'no_answer' : 'failed', message: tidy(e), ...facts }); toast(t(e?.code === 'push_timeout' ? 'pushNoAnswer' : 'pushError')); }
   }),
   dateFmt: () => run(async () => { const v = await choose({ title: t('dateFormat'), body: t('dateFormatQ'), options: Object.keys(DATE_FORMATS).map((k) => ({ value: k, on: k === getDateFormat(), label: fmtDate(today(), k) + '  ·  ' + datePlaceholder(k) })) }); if (!v) return; setDateFormat(v); render(); await api.saveSettings(S.user.id, { date_format: v }).catch(() => {}); }),
   snooze: (d) => run(async () => {

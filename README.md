@@ -68,7 +68,7 @@ python3 -m playwright install chromium
 python3 tests/e2e.py
 python3 tests/pilot_e2e.py
 node tests/push.mjs
-node --test tests/log.test.mjs
+node --test tests/log.test.mjs tests/textlogic.test.mjs
 node --test tests/assistant_logic.test.mjs
 ```
 
