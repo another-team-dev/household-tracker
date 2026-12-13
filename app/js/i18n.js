@@ -53,7 +53,7 @@ const TEXT = {
   homeIdHelp: ['What is a home ID?', '집 ID가 무엇인가요?'],
   homeIdPrivacy: ['Anyone with the ID can open that home, so share it only with people you live with.', 'ID를 아는 사람은 같은 집을 열 수 있으니 함께 사는 사람에게만 공유해 주세요.'],
   offline: ['Offline', '오프라인'],
-  loading: ['Loading…', '불러오는 중…'], retry: ['Try again', '다시 시도'], ok: ['OK', '확인'], cancel: ['Cancel', '취소'], save: ['Save', '저장'], back: ['Back', '뒤로'], edit: ['Edit', '편집'], add: ['Add', '추가'], copy: ['Copy', '복사'], create: ['Create', '만들기'], delete: ['Delete', '삭제'], rename: ['Rename', '이름 변경'], show: ['Show', '표시'],
+  loading: ['Loading…', '불러오는 중…'], retry: ['Try again', '다시 시도'], sendAgain: ['Send again', '다시 보내기'], ok: ['OK', '확인'], cancel: ['Cancel', '취소'], save: ['Save', '저장'], back: ['Back', '뒤로'], edit: ['Edit', '편집'], add: ['Add', '추가'], copy: ['Copy', '복사'], create: ['Create', '만들기'], delete: ['Delete', '삭제'], rename: ['Rename', '이름 변경'], show: ['Show', '표시'],
   undo: ['Undo', '되돌리기'], undone: ['Undone.', '되돌렸어요.'], saved: ['Saved.', '저장했어요.'],
   home: ['Home', '홈'], assistant: ['Assistant', '도우미'], reminders: ['Reminders', '알림'], settings: ['Settings', '설정'], mainNav: ['Main', '주 메뉴'], search: ['Search', '검색'],
   viewAllInventory: ['View all items', '전체 물품 보기'],

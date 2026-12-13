@@ -8,14 +8,22 @@ const TABLES = ['items', 'categories', 'reminder_rules', 'shopping_entries', 'ac
 // The AI assistant: one POST with a photo or a text and some context; the answer is
 // { reply, question, corrected_text, add: [items], update: [{ id, set }] }, already checked on the server.
 // Errors carry a code the chat explains: ai_unreachable, ai_missing (not deployed), ai_error, or assistantLimit.
+// A request that never reached the assistant (the connection dropped) is sent once more after a second.
+// The answer is only a proposal that the app saves afterwards, so asking twice changes nothing by itself.
+const RETRY_AFTER_MS = 1000;
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 async function callLocalAssistant(payload) {
-  let res;
+  const send = () => fetch(LOCAL_ASSISTANT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  let res, retried = false;
   try {
-    res = await fetch(LOCAL_ASSISTANT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    res = await send();
   } catch {
-    throw Object.assign(new Error('assistant unreachable'), { code: 'ai_unreachable' });
+    retried = true;
+    await pause(RETRY_AFTER_MS);
+    try { res = await send(); } catch (e) { throw Object.assign(new Error(e?.message || 'assistant unreachable'), { code: 'ai_unreachable', retried }); }
   }
   const data = await res.json().catch(() => ({}));
+  if (retried && res.ok && data && typeof data === 'object') data.retried = true;
   if (!res.ok) throw Object.assign(new Error(data.error || `assistant answered ${res.status}`), { code: res.status === 404 ? 'ai_missing' : 'ai_error' });
   return data;
 }
@@ -68,10 +76,16 @@ async function supabaseApi() {
       if (ASSISTANT_TARGET === 'local') return callLocalAssistant(payload);
       if (ASSISTANT_TARGET !== 'supabase') throw Object.assign(new Error('assistant is off'), { code: 'ai_missing' });
       // The deployed function checks the session and household itself; invoke() sends the session token.
-      const { data, error } = await sb.functions.invoke('assistant', { body: payload });
-      if (!error) return data;
+      let { data, error } = await sb.functions.invoke('assistant', { body: payload });
+      let retried = false;
+      if (error && !error.context?.status) {
+        retried = true;
+        await pause(RETRY_AFTER_MS);
+        ({ data, error } = await sb.functions.invoke('assistant', { body: payload }));
+      }
+      if (!error) { if (retried && data && typeof data === 'object') data.retried = true; return data; }
       const status = error.context?.status;
-      if (!status) throw Object.assign(new Error(error.message), { code: 'ai_unreachable' });
+      if (!status) throw Object.assign(new Error(error.message), { code: 'ai_unreachable', retried });
       const body = await error.context.json?.().catch(() => ({})) ?? {};
       throw Object.assign(new Error(body.error || `assistant answered ${status}`), { code: status === 404 ? 'ai_missing' : 'ai_error', assistantLimit: status === 429 });
     },
