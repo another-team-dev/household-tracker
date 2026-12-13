@@ -5,14 +5,14 @@ author: Antonina Chibisova
 area: team
 type: research
 status: draft
-summary_en: Results of the five-day diary study: 8 participants, 39 daily forms, 8 final forms; SEQ per day, SUS per participant (median 86.25), and the problems people reported with their status.
+summary_en: Results of the five-day diary study: 8 participants, 40 daily records (39 forms and one record entered by the researcher), 8 final forms; SEQ per day, SUS per participant (median 86.25), and the problems people reported with their status.
 event_date: 2026-12-11
 related: [docs/research/2026-12-08_team_diary-study-plan.md, docs/research/usability-findings-tracker.md, docs/plans/2026-12-12_team_findings-for-further-research.md]
 ---
 
 # Diary study (7–11 Dec): results
 
-**한국어 요약:** 12/7 ~ 12/11 일지형 테스트의 결과입니다. 참여자 8명, 일일 설문 39건, 마지막 설문 8건(전원 제출). 일일 과제 난이도(SEQ)는 평균 5.7(7점 만점), SUS는 47.5 ~ 92.5(중앙값 86.25)였지만 "계속 쓰겠다"는 평균 3/5에 그쳤습니다. 보고된 문제와 처리 상태를 표로 정리했습니다. 참여자는 D-01 ~ D-08로 익명화했고 이름·집 ID는 옮기지 않았습니다.
+**한국어 요약:** 12/7 ~ 12/11 일지형 테스트의 결과입니다. 참여자 8명, 일일 기록 40건(설문 39건 + 연구자가 입력한 기록 1건), 마지막 설문 8건(전원 제출). 일일 과제 난이도(SEQ)는 평균 5.7(7점 만점), SUS는 47.5 ~ 92.5(중앙값 86.25)였지만 "계속 쓰겠다"는 평균 3/5에 그쳤습니다. 보고된 문제와 처리 상태를 표로 정리했습니다. 참여자는 D-01 ~ D-08로 익명화했고 이름·집 ID는 옮기지 않았습니다.
 
 > **How this was written:** from the three Google Forms of the study (start, daily, final), first on 2026-12-12 at 22:30 KST and completed at 23:45 KST, when the last participant's forms had arrived. Participants are `D-01` … `D-08` in the order of their start forms. Nicknames, home IDs and per-person background are not copied here; free-text answers are paraphrased in English (they were written in Russian, Korean and English). One participant (D-08) sent the final form twice within half an hour; the ratings and choices are taken from the later one and the free-text answers from both (decision: Antonina).
 
@@ -36,23 +36,23 @@ All eight agreed that usage may be looked up by home ID. That lookup has not bee
 ## What came in
 | | D-01 | D-02 | D-03 | D-04 | D-05 | D-06 | D-07 | D-08 |
 |---|---|---|---|---|---|---|---|---|
-| Daily forms (of 5) | 5 | 5 | 5 | 4 | 5 | 5 | 5 | 5 |
+| Daily records (of 5) | 5 | 5 | 5 | 5 ʳ | 5 | 5 | 5 | 5 |
 | Final form | yes | yes | yes | yes | yes | yes | yes | yes |
 
-39 daily forms in total. Not everyone filled the form on the day itself: D-06 filled all five on 11 Dec, D-07 filled all five within 16 minutes on the evening of 12 Dec, and D-08 filled days 3–5 on the evening of 12 Dec.
+40 daily records in total: 39 forms and one record entered by the researcher (ʳ). D-04 sent no form for day 2 and did not try that task; on 13 Dec the day was added to the answers sheet as "did not try", with the other answers left empty (decision: Antonina). Not everyone filled the form on the day itself: D-06 filled all five on 11 Dec, D-07 filled all five within 16 minutes on the evening of 12 Dec, and D-08 filled days 3–5 on the evening of 12 Dec.
 
 ## Task of the day: done, and how easy (SEQ, 1 very hard – 7 very easy)
 | Day | D-01 | D-02 | D-03 | D-04 | D-05 | D-06 | D-07 | D-08 |
 |---|---|---|---|---|---|---|---|---|
 | 1 (Mon) | 7 | 7 | 5 | 4 ᵈ | 6 | 5 ᵈ | 4 ᵈ | 6 ᵈ |
-| 2 (Tue) | 7 | 7 | 5 | – | 7 | 3 ᵈ | 2 | 4 ✗ |
+| 2 (Tue) | 7 | 7 | 5 | ○ | 7 | 3 ᵈ | 2 | 4 ✗ |
 | 3 (Wed) | 7 | 7 | 6 | 7 | 7 | 5 | 1 | 7 |
 | 4 (Thu) | 7 | 7 | 7 | 7 | 7 | 5 | 2 | 7 |
 | 5 (Fri) | 7 | 7 | 7 | 7 | 7 | 4 ᵈ | 2 | 7 |
 
-No mark = "yes, easily"; ᵈ = "yes, with some difficulty"; ✗ = "tried but could not"; – = no form.
+No mark = "yes, easily"; ᵈ = "yes, with some difficulty"; ✗ = "tried but could not"; ○ = did not try, no rating (entered by the researcher).
 
-- Of 39 daily tasks, 32 were done easily, 6 with some difficulty, 1 was not managed (D-08, day 2).
+- Of 40 daily tasks, 32 were done easily, 6 with some difficulty, 1 was not managed (D-08, day 2) and 1 was not tried (D-04, day 2).
 - Average SEQ: day 1: 5.5, day 2: 5.0, day 3: 5.9, day 4: 6.1, day 5: 6.0; all days: 5.7 (39 ratings).
 - D-07 answered "yes, easily" on days 2–5 and rated them 1 or 2. The two answers do not agree; the participant was not asked, and the ratings are recorded and counted as given (decision: Antonina, 2026-12-12). Without D-07 the average over all days would be 6.2 (34 ratings).
 
