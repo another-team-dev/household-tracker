@@ -442,7 +442,7 @@ with sync_playwright() as p:
     go(pg, '#/items/all', '.chips'); ok('Pantry' not in pg.inner_text('#results a.row:has-text("Milk 3")'), 'assistant: Undo moves the item back')
     go(pg, '#/assistant', '#chat-in')
     pg.fill('#chat-in', 'please fail'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=could not answer')
-    ok('DeploymentNotFound' in pg.inner_text('#app') and pg.locator('.bub.bot:has-text("could not answer") .bub-acts').count() == 0, 'an AI error is shown in the chat, with nothing to undo')
+    ok('DeploymentNotFound' in pg.inner_text('#app') and pg.locator('.bub.bot:has-text("could not answer") [data-act=chatUndo]').count() == 0 and pg.locator('.bub.bot:has-text("could not answer") [data-act=chatRetry]').count() == 1, 'an AI error is shown in the chat, with "Send again" and nothing to undo')
     pg.unroute(AI_URL); pg.route(AI_URL, lambda route: route.fulfill(status=502, content_type='application/json', headers=CORS, body='{"error":"AI service answered 429: Credit rate limit exceeded"}'))
     pg.fill('#chat-in', 'hello'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=reached its usage limit'); ok(True, 'AI service usage limit: the chat says so in plain words')
     pg.unroute(AI_URL); pg.route(AI_URL, lambda route: route.abort())
@@ -538,6 +538,20 @@ with sync_playwright() as p:
     go(hp, '#/items/all', '.chips'); n_before = hp.locator('#results a.row').count()
     hp.click('a.row:has-text("Face tonic")'); hp.click('text=Used up'); hp.get_by_role('button', name='Undo: put it back').click(); hp.wait_for_selector('text=Undone')
     go(hp, '#/items/all', '.chips'); ok(hp.locator('#results a.row').count() == n_before and hp.locator('a.row:has-text("Face tonic")').count() == 1, 'used up: the "buy again?" question has "Undo: put it back", and the item returns')
+    # the connection drops: one repeat by itself, then "Send again" on the error message
+    tries = []
+    def dropped(route):
+        if route.request.method != 'POST': return route.fulfill(status=204, headers=CORS)
+        tries.append(1); route.abort()
+    hp.unroute(re.compile(r'^http://localhost:8787')); hp.route(re.compile(r'^http://localhost:8787'), dropped)
+    go(hp, '#/assistant', '#chat-in'); hp.fill('#chat-in', 'add rice please'); hp.press('#chat-in', 'Enter'); hp.wait_for_selector('button[data-act=chatRetry]')
+    ok(len(tries) == 2, 'assistant: a request that did not get through is repeated once by itself')
+    ok(hp.locator('.bub.me:has-text("add rice please")').count() == 1 and hp.locator('button[data-act=chatRetry]').inner_text() == 'Send again', 'assistant: the error message has "Send again"')
+    rice = {'reply': 'Added rice.', 'question': None, 'add': [{'name': 'Rice', 'quantity': 1, 'unit': '', 'category': None, 'date_type': 'none', 'confidence': 'high'}], 'update': []}
+    hp.unroute(re.compile(r'^http://localhost:8787')); hp.route(re.compile(r'^http://localhost:8787'), lambda route: route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps(rice)) if route.request.method == 'POST' else route.fulfill(status=204, headers=CORS))
+    hp.click('button[data-act=chatRetry]'); hp.wait_for_selector('text=Added rice.')
+    ok(hp.locator('.bub.me:has-text("add rice please")').count() == 1 and hp.locator('button[data-act=chatRetry]').count() == 0, 'assistant: "Send again" sends the same message once more and the error leaves the chat')
+    go(hp, '#/items/all', '.chips'); ok(hp.locator('a.row:has-text("Rice")').count() == 1, 'assistant: the item from the repeated message is saved once')
     go(hp, '#/more', '.settings-group'); heads = hp.locator('.settings-group h2').all_inner_texts()
     ok(heads == ['Reminders', 'Home and family', 'Lists', 'App preferences', 'Help with problems'] and hp.locator('.settings-group').nth(4).locator('[data-act=pushTest], [data-act=pushLog], [data-act=toggleStats]').count() == 3, 'Settings: everyday settings first, tools for finding faults in their own last group')
     hp.close()

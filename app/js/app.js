@@ -759,6 +759,9 @@ function vAlerts() {
 // ---------- assistant: scripted demo ----------
 // Camera and microphone play scripted examples. Saving them changes real inventory only after confirmation.
 const chatOps = {};
+// Requests the assistant did not answer, by the id of the error message: "Send again" repeats them as they were (text, photos, voice).
+// Kept in memory only, so the button is gone after the page is reloaded.
+const chatRetries = {};
 let chatSeq = 0;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 function say(role, text, extra = {}) { const m = { id: ++chatSeq, role, text, ...extra }; S.chat.push(m); saveChat(); drawChat(); return m; }
@@ -984,15 +987,21 @@ async function askAI(payload, shown) {
   try {
     res = await api.askAssistant({ ...payload, householdId: home, today: today(), lang: getLang(), categories: S.cats.map((c) => c.name), items: aiItems(), shopping: S.shop.filter((x) => !x.checked).map((x) => ({ id: x.id, name: x.name, quantity: num(x.quantity) })), reminders: aiReminders(), now: localTime(new Date()), history });
   } catch (e) {
-    console.error(e);
+    // A dropped connection is not a fault of the app: it is noted, not reported as an error.
+    if (e?.code === 'ai_unreachable') console.warn(e); else console.error(e);
     const m = String(e?.message || '');
-    track('assistant', { input, outcome: e.assistantLimit ? 'daily_limit' : e.code || (/provider_limit|answered 429/.test(m) ? 'service_busy' : /provider_timeout|timed out/.test(m) ? 'service_slow' : 'failed'), seconds: Math.round((Date.now() - asked) / 1000), ...(e.assistantLimit || e.code ? {} : { message: tidy(e) }) });
-    if (sameSession()) { S.typing = false; say('bot', aiError(e), { error: true }); }
+    track('assistant', { input, outcome: e.assistantLimit ? 'daily_limit' : e.code || (/provider_limit|answered 429/.test(m) ? 'service_busy' : /provider_timeout|timed out/.test(m) ? 'service_slow' : 'failed'), seconds: Math.round((Date.now() - asked) / 1000), ...(e.retried ? { retried: true } : {}), ...(e.assistantLimit || (e.code && e.code !== 'ai_unreachable') ? {} : { message: tidy(e) }) });
+    if (sameSession()) {
+      S.typing = false;
+      const failed = say('bot', aiError(e), { error: true });
+      // Everything but the daily limit and a missing assistant may work on a second try.
+      if (!e.assistantLimit && e.code !== 'ai_missing') { chatRetries[failed.id] = { payload, shown, mine: mine.id }; drawChat(); }
+    }
     return;
   }
   if (!sameSession()) return;
   const n = (list) => (Array.isArray(list) ? list.length : 0);
-  track('assistant', { input, outcome: n(res.add) + n(res.update) + n(res.archive) + n(res.shop) + n(res.remind) + n(res.bought) + n(res.crossed) ? 'changed' : res.question ? 'asked_back' : 'answered', added: n(res.add), updated: n(res.update), archived: n(res.archive), asked_back: Boolean(res.question), corrected: Boolean(res.corrected_text), photos: n(payload.images), seconds: Math.round((Date.now() - asked) / 1000) });
+  track('assistant', { input, outcome: n(res.add) + n(res.update) + n(res.archive) + n(res.shop) + n(res.remind) + n(res.bought) + n(res.crossed) ? 'changed' : res.question ? 'asked_back' : 'answered', added: n(res.add), updated: n(res.update), archived: n(res.archive), asked_back: Boolean(res.question), corrected: Boolean(res.corrected_text), photos: n(payload.images), seconds: Math.round((Date.now() - asked) / 1000), ...(res.retried ? { retried: true } : {}) });
   if (emptyHome && n(res.add)) firstItem('assistant_' + input);
   // Spoken words the assistant corrected by context: show the corrected sentence, keep what was heard underneath.
   if (res.corrected_text && res.corrected_text.trim() !== mine.text.trim()) { mine.heard = mine.text; mine.text = res.corrected_text.trim(); }
@@ -1160,6 +1169,7 @@ function vAssistant() {
       + (m.shop ? `<a class="link" href="#/shopping">${esc(t('shoppingList'))}</a>` : '')
       + (m.alerts ? `<a class="link" href="#/alerts">${esc(t('reminders'))}</a>` : '')
       + (m.archived ? `<a class="link" href="#/archive">${esc(t('archive'))}</a>` : '')
+      + (chatRetries[m.id] ? `<button class="link" data-act="chatRetry" data-id="${m.id}" ${S.typing ? 'disabled' : ''}>${t('sendAgain')}</button>` : '')
       + (op && !m.undone ? `<button class="link" data-act="chatUndo" data-id="${m.id}" ${S.typing ? 'disabled' : ''}>${t('undo')}</button>` : '')
       + (m.redoOf && !m.redone ? `<button class="link" data-act="chatRedo" data-id="${m.id}" ${S.typing ? 'disabled' : ''}>${t('addBack')}</button>` : '');
     const voiceReview = m.voiceDay && !m.answered ? `<div class="row-btns">
@@ -1254,6 +1264,7 @@ async function sendPushLog() {
 function countPress(act, d) {
   if (act === 'undo') track('undo', { after: S.undoAct || '?' });
   else if (act === 'chatUndo') track('undo', { after: 'assistant' });
+  else if (act === 'chatRetry') track('assistant_send_again', {});
   else if (act === 'chatRedo') track('redo', { after: 'assistant' });
   else if (act === 'onboardingStep') track('tour', { step: Number(d.step) + 1, of: ONBOARDING.length });
   else if (act === 'endOnboarding') track('tour', { step: Number(S.onboardingStep) + 1, of: ONBOARDING.length, ended: Number(S.onboardingStep) + 1 >= ONBOARDING.length ? 'finished' : 'skipped' });
@@ -1649,6 +1660,15 @@ const A = {
   },
   aiVoice: () => { if (!S.typing) toggleVoice(); },
   dropPhoto: (d) => { S.pendingPhotos.splice(Number(d.n) || 0, 1); render(); chatBox()?.focus({ preventScroll: true }); },
+  // The failed question and the error leave the chat, and the same request goes out again as a new message.
+  chatRetry: (d) => run(async () => {
+    const again = chatRetries[Number(d.id)];
+    if (S.typing || !again) return;
+    delete chatRetries[Number(d.id)];
+    S.chat = S.chat.filter((m) => m.id !== Number(d.id) && m.id !== again.mine);
+    saveChat();
+    await askAI(again.payload, again.shown);
+  }),
   chatUndo: (d) => run(async () => {
     const m = S.chat.find((x) => x.id === Number(d.id));
     const op = chatOps[m?.id];

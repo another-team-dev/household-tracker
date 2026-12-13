@@ -1,7 +1,23 @@
 {
-  "version": "1.1.4",
+  "version": "1.1.5",
   "date": "2026-12-13",
   "log": [
+    {
+      "version": "1.1.5",
+      "date": "2026-12-13",
+      "en": [
+        "If the assistant does not answer, its message now has \"Send again\": the same text, photos or voice go out again.",
+        "A request that the connection dropped is repeated once by itself."
+      ],
+      "ko": [
+        "도우미가 답하지 못하면 메시지에 \"다시 보내기\"가 생깁니다. 같은 글, 사진, 음성을 그대로 다시 보냅니다.",
+        "연결이 끊겨 전달되지 않은 요청은 앱이 한 번 자동으로 다시 보냅니다."
+      ],
+      "ru": [
+        "Если помощник не ответил, в его сообщении теперь есть «Отправить снова»: тот же текст, фото или голос уходят ещё раз.",
+        "Запрос, который не дошёл из-за обрыва связи, приложение один раз повторяет само."
+      ]
+    },
     {
       "version": "1.1.4",
       "date": "2026-12-13",
