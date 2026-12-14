@@ -1,7 +1,23 @@
 {
-  "version": "1.1.5",
-  "date": "2026-12-13",
+  "version": "1.2.0",
+  "date": "2026-12-14",
   "log": [
+    {
+      "version": "1.2.0",
+      "date": "2026-12-14",
+      "en": [
+        "Continue with Google: your home stays with your Google account and opens on any device.",
+        "Already using the app as a guest? Settings → Account keeps this home with Google; nothing is lost."
+      ],
+      "ko": [
+        "Google로 계속하기: 집이 Google 계정에 보관되어 어느 기기에서나 열려요.",
+        "게스트로 쓰고 있었다면 설정 → 계정에서 지금 집을 Google 계정에 보관할 수 있어요. 물품은 그대로예요."
+      ],
+      "ru": [
+        "Вход через Google: дом хранится в вашем аккаунте Google и открывается на любом устройстве.",
+        "Уже пользуетесь как гость? Настройки → Аккаунт: дом сохранится в Google, ничего не пропадёт."
+      ]
+    },
     {
       "version": "1.1.5",
       "date": "2026-12-13",

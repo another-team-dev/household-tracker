@@ -24,6 +24,7 @@ related: [docs/bugs/2026-12-07_api-ai_shopping-list-and-lost-chat.md]
 | `ht-lang` | 화면 언어 | `i18n.js`의 `setLang` |
 | `ht-date` | 날짜 형식 | `i18n.js`의 `setDateFormat` |
 | `ht-version` | 이 기기에서 마지막으로 본 앱 버전 (2026-12-12 추가) | `app.js`의 `checkVersion` |
+| `ht-google` (sessionStorage) | Google로 떠나기 전에 적는 요청 종류 `signin` 또는 `link`, 돌아오면 바로 지움 (2026-12-14 추가) | `app.js`의 `googlePending` |
 | `ht-update` (sessionStorage) | 이번에 이미 물어본 새 버전 (2026-12-12 추가) | `app.js`의 `checkVersion` |
 
 언어와 날짜 형식은 로그인 전 첫 화면에서도 필요해서 DB(`user_settings`)와 별도로 브라우저에도 기억합니다.

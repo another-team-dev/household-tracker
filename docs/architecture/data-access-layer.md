@@ -21,6 +21,8 @@ related: [docs/architecture/run-modes.md, docs/data-model/integrity-triggers.md]
 | `user()` | 지금 로그인한 사용자 | `auth.getSession()` |
 | `signInGuest()` | 게스트로 시작 | `auth.signInAnonymously()` |
 | `signOut()` | 로그아웃 | `auth.signOut()` |
+| `signInWithGoogle()` | Google로 로그인 (2026-12-14 추가). 실제 구현은 페이지를 떠나 `false`, mock은 바로 끝나 `true` | `auth.signInWithOAuth({ provider: 'google' })` |
+| `linkGoogle()` | 게스트에 Google identity 연결, user id 유지 (2026-12-14 추가) | `auth.linkIdentity({ provider: 'google' })` |
 | `households()` | 내가 속한 집들 (역할 포함, 최근 참여 순) | `household_members` + `households` |
 | `rpc(name, args)` | DB 함수 호출 | `create_household`, `join_household` |
 | `select(table, householdId)` | 한 집의 모든 행 | `eq('household_id', …)` |
