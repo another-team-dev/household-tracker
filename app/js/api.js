@@ -48,12 +48,18 @@ function sampleAnswer({ type, text = '', items = [], reminders = [], today }) {
 
 async function supabaseApi() {
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-  const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+  // PKCE: Google sends the visitor back with ?code=… in the query, so the app's #/routes stay untouched.
+  const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: true } });
+  const returnTo = () => location.origin + location.pathname;
   const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
   return {
     async user() { return ok(await sb.auth.getSession()).session?.user ?? null; },
     async signInGuest() { return ok(await sb.auth.signInAnonymously()).user; },
     async signOut() { ok(await sb.auth.signOut()); },
+    // Both leave the page for Google and come back to the same address; they answer false ("not finished here").
+    async signInWithGoogle() { ok(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: returnTo() } })); return false; },
+    // Keeps the same user id, so the guest's home, settings and items stay; needs "manual linking" enabled in Supabase Auth.
+    async linkGoogle() { ok(await sb.auth.linkIdentity({ provider: 'google', options: { redirectTo: returnTo() } })); return false; },
     async households() {
       return ok(await sb.from('household_members').select('role, joined_at, households(*)').eq('user_id', (await this.user())?.id).order('joined_at', { ascending: false }))
         .filter((m) => m.households).map((m) => ({ ...m.households, role: m.role }));
@@ -115,6 +121,9 @@ function mockApi() {
     async user() { return user; },
     async signInGuest() { user = { id: uid(), is_anonymous: true }; return user; },
     async signOut() { user = null; },
+    // No redirect in the mock: the sign-in finishes at once and answers true.
+    async signInWithGoogle() { user = { id: uid(), is_anonymous: false, email: 'google-user@example.test' }; return true; },
+    async linkGoogle() { user = { ...user, is_anonymous: false, email: 'google-user@example.test' }; return true; },
     async households() { return household && user && household.members.includes(user.id) ? [{ ...household, role: household.owner === user.id ? 'owner' : 'member' }] : []; },
     async rpc(name, args) {
       if (name === 'create_household') {

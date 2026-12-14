@@ -113,6 +113,7 @@ function friendly(e) {
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return t('errOffline');
   if (/No household has this code/i.test(m)) return t('errCode');
   if (/Anonymous sign-ins are disabled/i.test(m)) return t('errGuestOff');
+  if (/provider is not enabled|Unsupported provider|Manual linking is disabled/i.test(m)) return t('errGoogleOff');
   if (/categories_name_idx|duplicate key/i.test(m)) return t('errDuplicateCategory');
   return t('errGeneric') + ' (' + m.slice(0, 120) + ')';
 }
@@ -280,6 +281,28 @@ function resumeOnboarding() {
     S.onboardingStep = ONBOARDING[step] ? step : null;
   } catch { /* storage unavailable */ }
 }
+// Google sign-in leaves the page and comes back, so what was asked for is remembered in this tab only.
+const GOOGLE_PENDING = 'ht-google';
+const googlePending = (value) => { try { if (value === undefined) return sessionStorage.getItem(GOOGLE_PENDING); if (value) sessionStorage.setItem(GOOGLE_PENDING, value); else sessionStorage.removeItem(GOOGLE_PENDING); } catch { /* storage unavailable */ } return null; };
+// Reads what Google or Supabase said in the address after the return, then cleans the address so a reload does not repeat it.
+function takeGoogleReturn() {
+  const query = new URLSearchParams(location.search);
+  const hash = location.hash.startsWith('#error') ? new URLSearchParams(location.hash.slice(1)) : new URLSearchParams();
+  const error = query.get('error_code') || query.get('error') || hash.get('error_code') || hash.get('error');
+  const came = query.has('code') || Boolean(error);
+  if (came) {
+    for (const key of ['code', 'error', 'error_code', 'error_description']) query.delete(key);
+    const rest = query.toString();
+    history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + (hash.size ? '#/home' : location.hash));
+  }
+  const asked = googlePending(); googlePending('');
+  return { came, error, asked };
+}
+function googleProblem(error, asked) {
+  if (/access_denied/.test(error)) return null; // the person closed Google's page: nothing to explain
+  if (/identity_already_exists/.test(error)) return { title: t('googleTaken'), body: t('googleTakenBody') };
+  return { title: t(asked === 'link' ? 'googleLinkFailed' : 'googleFailed'), body: t('googleFailedBody') };
+}
 async function signInNewGuest() {
   S.user = await api.signInGuest();
   setOnboardingStep(0);
@@ -384,8 +407,8 @@ function vWelcome() {
         <p id="guest-note" class="small muted">${t(MOCK_MODE ? 'guestMockNote' : 'guestNote')}</p>
       </div>
       <div class="welcome-option">
-        <button type="button" class="btn big google-signin" aria-describedby="google-status" disabled><img src="./icons/google-g.png" width="20" height="20" alt="">${t('withGoogle')}</button>
-        <p id="google-status" class="small muted">${t('googleSoon')}</p>
+        <button type="button" class="btn big google-signin" data-act="google" aria-describedby="google-status"><img src="./icons/google-g.png" width="20" height="20" alt="">${t('withGoogle')}</button>
+        <p id="google-status" class="small muted">${t('googleNote')}</p>
       </div>
     </div>
     <section class="join" aria-labelledby="join-title">
@@ -1321,6 +1344,10 @@ function vMore() {
       setRow({ href: '#/reminders/default', title: t('defaultReminders'), sub: t('defaultRemindersSub') }),
       setRow({ act: 'scopeSetting', title: t('scopeSetting'), sub: t('scope_' + (S.scope || 'ask')) }),
     ])}
+    ${group(t('secAccount'), [S.user?.is_anonymous
+      ? setRow({ act: 'linkGoogle', title: t('googleKeep'), sub: t('googleKeepSub'), className: 'account-row' })
+      : setRow({ title: t('googleAccount'), sub: S.user?.email || t('signedIn'), className: 'account-row' }),
+    ])}
     ${group(t('secHome'), [
       setRow({ act: canRename ? 'rename' : '', title: t('homeName'), sub: canRename ? S.hh.name : t('ownerOnlyRename') }),
       setRow({ title: t('familyCode'), code: S.hh.join_code, sub: t('familyCodeSub'), className: 'home-id-row',
@@ -1494,6 +1521,18 @@ const A = {
   closeToast,
   setLang: (d) => run(async () => { if (d.v === getLang()) return; setLang(d.v); render(); if (S.user) await api.saveSettings(S.user.id, { language: getLang() }).catch(() => {}); }),
   guest: () => run(async () => { await signInNewGuest(); await start(); }),
+  google: () => run(async () => {
+    googlePending('signin');
+    if (!(await api.signInWithGoogle())) return; // the browser is on its way to Google
+    googlePending(''); S.user = await api.user(); setOnboardingStep(0); await start();
+  }),
+  linkGoogle: () => run(async () => {
+    if (!S.user?.is_anonymous) return;
+    if (!(await ask({ title: t('googleLinkQ'), body: t('googleLinkBody'), ok: t('withGoogle') }))) return;
+    googlePending('link');
+    if (!(await api.linkGoogle())) return;
+    googlePending(''); S.user = await api.user(); render(); toast(t('googleLinked'));
+  }),
   signOut: () => run(async () => {
     const guest = S.user?.is_anonymous;
     if (guest) {
@@ -2006,9 +2045,15 @@ async function start() {
   $('#offline').hidden = navigator.onLine;
   try {
     api = await createApi();
-    S.user = await api.user();
-    const knownUser = Boolean(S.user);
+    S.user = await api.user(); // also finishes a return from Google (the ?code=… in the address)
+    const back = takeGoogleReturn();
+    const knownUser = Boolean(S.user) && !back.came;
+    // A first sign-in with Google has no home yet: show the short tour once, as for a new guest.
+    if (S.user && back.came && !back.error && back.asked === 'signin' && !(await api.households()).length) setOnboardingStep(0);
     if (S.user) await start(); else render();
+    if (back.came && !back.error && back.asked === 'link' && S.user && !S.user.is_anonymous) toast(t('googleLinked'));
+    const problem = back.error ? googleProblem(back.error, back.asked) : null;
+    if (problem) await ask({ title: problem.title, body: problem.body, ok: t('ok') });
     checkVersion(knownUser);
   } catch (e) { console.error(e); $('#app').innerHTML = `<main class="page"><p class="empty">${esc(friendly(e))}</p><button class="btn pri" onclick="location.reload()">${t('retry')}</button></main>`; }
   if ('serviceWorker' in navigator && !MOCK_MODE) navigator.serviceWorker.register('./sw.js').catch(() => {});

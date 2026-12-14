@@ -86,3 +86,6 @@ DB가 "누가 로그인했는지"만 보므로, **스키마 변경 없이** 로�
 - `signInWithOAuth`, `linkIdentity`의 정확한 사용법과 수동 연결 설정 위치: 구현 전에 Supabase 공식 문서로 확인
 - Supabase 대시보드에서 Auth 설정을 바꿀 수 있는 역할을 Namheon이 갖고 있는지
 - Google 동의 화면이 "테스트" 상태일 때 수업의 다른 학생 계정으로 로그인이 되는지 (테스트 사용자 목록 제한)
+
+## 2026-12-14 추가: 구현됨
+이 계획은 `feat/google-sign-in` 브랜치에서 구현됐다. PKCE와 identity linking을 고른 이유는 `docs/decisions/2026-12-14_platform_google-sign-in-pkce-and-linking.md`, 바뀐 코드는 `docs/implementation/2026-12-14_platform_google-sign-in.md`에 있다. dashboard 설정과 실제 기기 확인은 아직 남아 있다.
