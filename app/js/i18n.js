@@ -18,13 +18,13 @@ const TEXT = {
   addWithAssistant: ['Add with Assistant', '도우미로 추가'], editWithAssistant: ['Edit with Assistant', '도우미로 수정'],
   addWithAssistantSub: ['Take a photo of the package or a receipt, or just say it. The assistant fills in the details for you.', '포장이나 영수증을 찍거나 말로 알려 주세요. 도우미가 내용을 대신 채워요.'],
   handoffAdd: ['Add an item to my inventory.', '재고에 물품을 추가해 주세요.'], handoffAddNamed: ['Add “{name}” to my inventory.', '재고에 “{name}”을(를) 추가해 주세요.'],
-  handoffEdit: ['Update the existing item “{name}”.', '기존 물품 “{name}”을(를) 수정해 주세요.'],
+  handoffEdit: ['Update the existing item “{name}”', '기존 물품 “{name}”을(를) 수정해 주세요'], handoffNow: ['now: {v}', '현재: {v}'],
   handoffQuantity: ['Quantity', '수량'], handoffYes: ['yes', '예'], handoffNo: ['no', '아니요'],
   handoffUpdated: ['I updated this item.', '이 물품을 수정했어요.'],
   handoffUseForm: ['I couldn’t apply that change to this item. You can go back to the form to edit it.', '이 물품에 변경을 적용하지 못했어요. 물품 편집 화면에서 직접 수정할 수 있어요.'],
   aiTestMode: ['The assistant is in test mode and may make mistakes. Check what it saves.', '도우미는 시험 중이라 실수할 수 있어요. 저장된 내용을 확인해 주세요.'],
   aiNote: ['Tell the assistant by photo, voice or text. What it finds is saved at once; tap Undo if something is wrong.', '사진·음성·글로 알려 주면 도우미가 바로 기록해요. 잘못됐으면 되돌리기를 누르세요.'], aiIntro: ['Add things by photo or by voice, or type below:', '사진이나 음성으로 추가하거나, 아래에 바로 입력하세요:'],
-  addByPhoto: ['Add by photo', '사진으로 추가'], addByVoice: ['Add by voice', '음성으로 추가'], chatPlaceholder: ['e.g. Bought milk, use by Friday', '예: 우유 샀어, 금요일까지'], listening: ['Listening… speak now', '듣고 있어요… 말씀하세요'],
+  addByPhoto: ['Add by photo', '사진으로 추가'], addByVoice: ['Add by voice', '음성으로 추가'], tourInput: ['Bought milk', '우유 샀어'], chatPlaceholder: ['e.g. Bought milk, use by Friday', '예: 우유 샀어, 금요일까지'], listening: ['Listening… speak now', '듣고 있어요… 말씀하세요'],
   takePhoto: ['Take a photo', '사진 찍기'], fromGallery: ['Choose from gallery', '갤러리에서 선택'],
   photoAttached: ['Photo attached', '사진 첨부됨'], removePhoto: ['Remove photo', '사진 빼기'], photoPlaceholder: ['Add a note, or just send', '설명을 적거나 바로 보내세요'],
   photosAttached: ['{n} photos attached', '사진 {n}장 첨부됨'], photoN: ['Photo {n}', '사진 {n}'], removePhotoN: ['Remove photo {n}', '사진 {n} 빼기'], photoLimit: ['Up to {n} photos in one message. The rest were not attached.', '한 번에 사진 {n}장까지 보낼 수 있어요. 나머지는 첨부하지 않았어요.'], photosUser: ['Please record what is in these photos.', '이 사진들 속 물품을 기록해 줘.'],
@@ -69,10 +69,10 @@ const TEXT = {
   myHome: ['My home', '우리 집'], totalItems: ['{n} item{s} in total', '전체 물품 {n}개'],
   assistCard: ['Add things with a photo, your voice or a short text', '사진, 음성, 짧은 글로 물품을 추가해요'], assistExample: ['“Bought milk and 4 yogurts”', '“우유랑 요거트 4개 샀어”'],
   assistantSub: ['Add, update or ask in your own words', '편하게 말하면 추가·수정·검색해 드려요'], assistantSoon: ['The assistant is being moved to the new app and arrives in the next version. Until then, add items by hand.', '도우미는 새 앱으로 옮기는 중이며 다음 버전에 들어옵니다. 그때까지는 직접 추가해 주세요.'],
-  needsAttention: ['Needs attention', '확인이 필요해요'], seeAll: ['See all {n}', '{n}개 모두 보기'], nothingDue: ['Nothing is due in the next 7 days.', '7일 안에 기한이 끝나는 물품이 없어요.'],
+  needsAttention: ['Needs attention', '확인이 필요해요'], seeAll: ['View all {n}', '{n}개 모두 보기'], nothingDue: ['Nothing is due in the next 7 days.', '7일 안에 기한이 끝나는 물품이 없어요.'],
   categories: ['Categories', '카테고리'], allItems: ['All items', '전체 물품'], uncategorized: ['No category', '카테고리 없음'], newCategory: ['+ New category', '+ 새 카테고리'], newCategoryTitle: ['Name of the new category', '새 카테고리 이름'], renameCategory: ['Rename category', '카테고리 이름 변경'],
   categoriesSub: ['A category can be a place (Fridge) or a type (Medicine).', '카테고리는 장소(냉장고)나 종류(의약품) 어느 쪽이든 괜찮아요.'], noCategories: ['No categories yet.', '아직 카테고리가 없어요.'],
-  nItems: ['{n} item{s}', '{n}개'], nDue: ['{n} due soon', '임박 {n}개'],
+  nItems: ['{n} item{s}', '{n}개'], nDue: ['{n} due soon', '임박 {n}개'], nOverdue: ['{n} overdue', '기한 지남 {n}개'],
   recentlyAdded: ['Recently added', '최근 추가'], addManually: ['Add manually', '직접 추가'], noItemsYet: ['No items yet. Add your first one.', '아직 물품이 없어요. 첫 물품을 추가해 보세요.'],
   shoppingList: ['Shopping list', '장보기 목록'], nothingToBuy: ['Nothing to buy right now.', '지금 살 것이 없어요.'], runningLow: ['Running low', '부족'], nothingLow: ['Nothing is running low.', '부족한 물품이 없어요.'],
   customizeHome: ['Customize this screen', '홈 화면 편집'], customizeTitle: ['Customize Home', '홈 화면 편집'], customizeSub: ['Choose what Home shows and in what order.', '홈에 보일 항목과 순서를 고르세요.'], shown: ['Shown', '표시 중'], hidden: ['Hidden', '숨김'], alwaysShown: ['Always shown', '항상 표시'], resetDefault: ['Reset to default', '기본값으로 되돌리기'], moveUp: ['Move up', '위로'], moveDown: ['Move down', '아래로'],
@@ -83,7 +83,7 @@ const TEXT = {
   noMatch: ['Nothing matches “{q}”.', '“{q}”에 해당하는 물품이 없어요.'], noneInFilter: ['No items match this filter. Tap “All” to see everything.', '이 필터에 해당하는 물품이 없어요. “전체”를 누르면 모두 보여요.'], noItemsHere: ['No items here yet.', '아직 물품이 없어요.'],
   addItem: ['Add item', '물품 추가'], addTo: ['Add to {c}', '{c}에 추가'], usedOne: ['Used one', '1개 사용'], usedUp: ['Used up', '다 씀'], threwAway: ['Threw away', '버림'],
   usedOneDone: ['Used one {name}.', '{name} 1개를 사용했어요.'], usedUpDone: ['{name} is used up and moved to the archive.', '{name}을(를) 다 써서 보관함으로 옮겼어요.'], threwDone: ['{name} was thrown away and moved to the archive.', '{name}을(를) 버려서 보관함으로 옮겼어요.'],
-  itemGone: ['This item no longer exists.', '이 물품은 더 이상 없어요.'], notSet: ['not set', '미입력'], estimated: ['estimated', '추정'], date: ['Date', '날짜'],
+  itemGone: ['This item is no longer in your home: it was used up, thrown away or deleted. Used and thrown away items are in the archive.', '이 물품은 이제 집에 없어요. 다 썼거나 버렸거나 삭제했어요. 다 쓰거나 버린 물품은 보관함에 있어요.'], notSet: ['not set', '미입력'], estimated: ['estimated', '추정'], date: ['Date', '날짜'],
   dt_expiration: ['Use by', '소비기한'], dt_bestBefore: ['Best before', '품질유지기한'], dt_sellBy: ['Sell by', '유통기한'], dt_replaceBy: ['Replace by', '교체 예정일'], dt_none: ['No date', '날짜 없음'],
   afterOpening: ['After opening', '개봉 후'], withinDays: ['use within {n} day{s}', '{n}일 이내 사용'], opened: ['Opened', '개봉일'], notYet: ['not yet', '미개봉'], haveYouOpened: ['Have you opened it?', '개봉하셨나요?'], openedToday: ['Opened today', '오늘 개봉'], anotherDate: ['Another date…', '다른 날짜…'], whenOpened: ['When did you open it?', '언제 개봉했나요?'],
   ifOpenedToday: ['Opened today means use it by {d}.', '오늘 개봉하면 {d}까지 사용하세요.'], useBy: ['Use it by {d}.', '{d}까지 사용하세요.'], openedDone: ['Marked as opened. Use it by {d}.', '개봉으로 표시했어요. {d}까지 사용하세요.'], markedUnopened: ['Marked as not opened.', '미개봉으로 표시했어요.'], addAfterOpening: ['Add “use within … days after opening”', '“개봉 후 사용 기간” 추가'],
@@ -94,9 +94,9 @@ const TEXT = {
   remindersN: ['Reminders · {n}', '알림 · {n}개'], usingDefaults: ['Using the home defaults', '기본 알림 사용 중'], addToShopping: ['Add to shopping list', '장보기 목록에 추가'], addedToShopping: ['{name} is on the shopping list.', '{name}을(를) 장보기 목록에 넣었어요.'], alreadyOnList: ['It is already on the shopping list.', '이미 장보기 목록에 있어요.'], deletedDone: ['“{name}” was deleted.', '“{name}”을(를) 삭제했어요.'], addedDone: ['“{name}” was added.', '“{name}”을(를) 추가했어요.'],
   newItem: ['New item', '새 물품'], editItem: ['Edit item', '물품 수정'], name: ['Name', '이름'], category: ['Category', '카테고리'], howMany: ['How many?', '수량'], fewer: ['One fewer', '하나 줄이기'], moreQty: ['One more', '하나 늘리기'], unit: ['Unit', '단위'], unitPlaceholder: ['pcs, cartons…', '개, 팩…'],
   dateOnPackage: ['Date on the package', '포장에 적힌 날짜'], afterOpeningUse: ['After opening, use within', '개봉 후 사용 기간'], days: ['days', '일'], afterOpeningHint: ['Copy it from the package now. The countdown starts later, when you mark the item as opened.', '지금은 포장에 적힌 대로만 입력하세요. 나중에 개봉했다고 표시하면 그때부터 계산해요.'],
-  moreDetails: ['More details', '자세히'], dateType: ['What the date means', '날짜 종류'], dateEstimated: ['This date is my estimate', '추정한 날짜예요'], openedOn: ['Opened on', '개봉일'], madeOn: ['Made on', '제조일'], replaceEvery: ['Replace every … days', '교체 주기 (일)'], location: ['Exact spot (optional)', '정확한 위치 (선택)'], markLow: ['Running low', '부족해요'], notes: ['Notes', '메모'],
+  moreDetails: ['More details', '자세히'], dateType: ['What the date means', '날짜 종류'], dateEstimated: ['This date is my estimate', '추정한 날짜예요'], openedOn: ['Opened on', '개봉일'], madeOn: ['Made on', '제조일'], replaceEvery: ['Replace every', '교체 주기'], location: ['Exact spot (optional)', '정확한 위치 (선택)'], markLow: ['Running low', '부족해요'], notes: ['Notes', '메모'],
   remindersDefaultNote: ['Reminders: the home defaults apply. After saving, open the item and tap “Change reminders”.', '알림: 기본 알림이 적용돼요. 저장한 뒤 물품을 열고 “알림 변경”을 누르세요.'],
-  errName: ['Enter a name.', '이름을 입력해 주세요.'], errQuantity: ['Enter a number greater than 0, digits only.', '0보다 큰 숫자만 입력해 주세요.'], errDays: ['Days must be a whole number from 1 to 3650.', '일수는 1~3650 사이의 정수로 입력해 주세요.'], errFutureOpen: ['The opening date cannot be in the future.', '개봉일은 미래일 수 없어요.'], errDateOrder: ['The date on the package is earlier than the made-on date.', '포장 날짜가 제조일보다 빨라요.'],
+  errName: ['Enter a name.', '이름을 입력해 주세요.'], errQuantity: ['Enter a number greater than 0, digits only.', '0보다 큰 숫자만 입력해 주세요.'], monthOnlyNote: ['Month and year only: saved as {d}, the last day of that month.', '월과 연도만: 그 달의 마지막 날인 {d}(으)로 저장돼요.'], spanRounded: ['Saved as {n} day{s}.', '{n}일로 저장했어요.'], errSpan: ['Enter a whole number from 1 to {max}.', '1~{max} 사이의 정수를 입력해 주세요.'], errDays: ['Days must be a whole number from 1 to 3650.', '일수는 1~3650 사이의 정수로 입력해 주세요.'], errFutureOpen: ['The opening date cannot be in the future.', '개봉일은 미래일 수 없어요.'], errDateOrder: ['The date on the package is earlier than the made-on date.', '포장 날짜가 제조일보다 빨라요.'],
   errOffline: ['No connection. Nothing was changed; try again.', '연결되지 않았어요. 변경된 것은 없으니 다시 시도해 주세요.'], errCode: ['No home has this ID. Check it and try again.', '이 ID에 해당하는 집이 없어요. 확인하고 다시 시도해 주세요.'], errGuestOff: ['Guest sign-in is not switched on yet.', '게스트 로그인이 아직 켜져 있지 않아요.'], errDuplicateCategory: ['A category with this name already exists.', '같은 이름의 카테고리가 있어요.'], errGeneric: ['That did not work. Nothing was changed.', '처리하지 못했어요. 변경된 것은 없어요.'],
   errAmount: ['Enter a number from 0 to 10000.', '0~10000 사이의 숫자를 입력해 주세요.'], errRepeat: ['Repeat needs a number of at least 1 (at least 5 for minutes).', '반복 간격은 1 이상(분은 5 이상)이어야 해요.'], errCount: ['Number of repeats must be from 1 to 100.', '반복 횟수는 1~100 사이여야 해요.'],
   duplicateTitle: ['“{name}” is already in your inventory', '“{name}”이(가) 이미 있어요'],
@@ -107,9 +107,9 @@ const TEXT = {
   usingDefaultsLong: ['These are the home default reminders. Change, add or delete here and it applies to this item only.', '집 기본 알림이에요. 여기서 바꾸거나 추가·삭제하면 이 물품에만 적용돼요.'], backToDefaults: ['Use the home defaults again', '기본 알림으로 되돌리기'], noReminders: ['No reminders.', '알림이 없어요.'], addReminder: ['+ Add a reminder', '+ 알림 추가'], reminderDeleted: ['Reminder deleted.', '알림을 삭제했어요.'],
   reminderN: ['Reminder {n}', '알림 {n}'], deleteReminder: ['Delete this reminder', '이 알림 삭제'], closeReminder: ['Close this reminder', '이 알림 접기'], when: ['When', '언제'], amount: ['Number', '숫자'], relativeTo: ['Relative to', '기준'], atTime: ['At what time', '시간'], exactMoment: ['Date and time', '날짜와 시간'], repeat: ['Repeat', '반복'], every: ['every', '간격'], times: ['Number of repeats', '반복 횟수'], stopAfter: ['stop after', ''], moreTimes: ['more times', '번 더 알리고 멈춤'], keepUntilDone: ['keep reminding until I mark it done', '처리할 때까지 계속 알림'],
   a_due: ['before it is due', '기한 전'], a_opened: ['after opening', '개봉 후'], a_fixed: ['exact date', '날짜 지정'],
-  u_minutes: ['minute{s}', '분'], u_hours: ['hour{s}', '시간'], u_days: ['day{s}', '일'], u_weeks: ['week{s}', '주'],
+  u_minutes: ['minute{s}', '분'], u_hours: ['hour{s}', '시간'], u_days: ['day{s}', '일'], u_weeks: ['week{s}', '주'], u_months: ['month{s}', '개월'],
   onTheDay: ['On the day', '당일'], onOpeningDay: ['On the day it is opened', '개봉 당일'], nBefore: ['{n} {u} before', '{n}{u} 전'], nAfterOpening: ['{n} {u} after opening', '개봉 {n}{u} 뒤'], everyN: ['every {n} {u}', '{n}{u}마다'], untilDone: ['until done', '처리할 때까지'],
-  firesAt: ['First reminder: {d}', '첫 알림: {d}'], thenEvery: ['then every {n} {u}', '이후 {n}{u}마다'], nMoreTimes: ['{n} more time{s}', '{n}번 더'], firesAfterOpen: ['Starts counting when the item is marked as opened.', '개봉으로 표시하면 그때부터 계산해요.'], firesNeedsDate: ['This item has no date yet, so this reminder waits.', '날짜가 없어서 이 알림은 대기 중이에요.'], firesPerItem: ['Calculated from each item’s own date.', '물품마다 날짜에 맞춰 계산해요.'],
+  firesAt: ['First reminder: {d}', '첫 알림: {d}'], firesNext: ['Next reminder: {d}', '다음 알림: {d}'], firePassed: ['This reminder was due on {d}; it will not come again.', '이 알림은 {d}에 보낼 예정이었어요. 다시 오지 않아요.'], fireSkipped: ['The time of this reminder ({d}) was before the item was added, so it will not come.', '이 알림 시간({d})이 물품을 추가하기 전이라 알림이 오지 않아요.'], thenEvery: ['then every {n} {u}', '이후 {n}{u}마다'], nMoreTimes: ['{n} more time{s}', '{n}번 더'], firesAfterOpen: ['Starts counting when the item is marked as opened.', '개봉으로 표시하면 그때부터 계산해요.'], firesNeedsDate: ['This item has no date yet, so this reminder waits.', '날짜가 없어서 이 알림은 대기 중이에요.'], firesPerItem: ['Calculated from each item’s own date.', '물품마다 날짜에 맞춰 계산해요.'],
   toDealWith: ['{n} to deal with', '처리할 알림 {n}개'], allClear: ['All clear', '모두 처리했어요'],
   ownerOnlyRename: ['Only the home owner can change its name.', '집을 만든 사람만 이름을 바꿀 수 있어요.'],
   guestMode: ['guest mode', '게스트 모드'], signedIn: ['signed in', '로그인됨'], nToBuy: ['{n} to buy', '살 것 {n}개'], homeScreen: ['Home screen', '홈 화면'], homeName: ['Name of your home', '집 이름'], familyCode: ['Home ID', '집 ID'], familyCodeSub: ['Use this ID to reopen the same home. Share it only with people you live with.', '이 ID로 같은 집을 다시 열 수 있어요. 함께 사는 사람에게만 공유해 주세요.'], codeCopied: ['Home ID copied.', '집 ID를 복사했어요.'], language: ['Language', '언어'],
@@ -122,14 +122,14 @@ const TEXT = {
   remindLater: ['Remind me later', '나중에 다시 알림'], remindLaterQ: ['Remind me about “{name}”…', '“{name}” 다시 알림…'], snoozeNote: ['It leaves this list and comes back at that time.', '목록에서 잠시 사라졌다가 그 시간에 다시 나타나요.'], in1h: ['In 1 hour', '1시간 뒤'], tonight: ['Tonight at 21:00', '오늘 밤 9시'], tomorrowMorning: ['Tomorrow at 09:00', '내일 오전 9시'], in3days: ['In 3 days', '3일 뒤'], snoozeDone: ['I will remind you again {d}.', '{d}에 다시 알려 드릴게요.'], snoozedSection: ['Coming back later', '나중에 다시 알릴 물품'], snoozedUntil: ['comes back: {d}', '{d}에 다시 표시'], remindNow: ['Show it now', '지금 표시'],
   tip_code: ['A home ID lets you reopen the same inventory on another phone or after signing out. Find it under {settings} → Home ID, or ask someone who already uses the home to share it.', '집 ID를 입력하면 다른 휴대폰이나 로그아웃한 뒤에도 같은 집의 물품 목록을 열 수 있어요. {settings} → 집 ID에서 복사하거나, 이미 그 집을 쓰는 사람에게 받아 주세요.'],
   tip_category: ['A group for your items: a place (Fridge) or a kind (Medicine). Optional.', '물품을 묶는 그룹이에요. 장소(냉장고)나 종류(의약품) 모두 괜찮아요. 선택 사항.'], tip_qty: ['How many you have. “Used one” lowers it; at zero the item moves to the archive.', '가지고 있는 개수예요. “1개 사용”을 누르면 줄고, 0이 되면 보관함으로 옮겨져요.'], tip_unit: ['What you count in: pcs, cartons, bottles. Optional.', '세는 단위예요: 개, 팩, 병. 선택 사항.'],
-  tip_date: ['The date printed on the package. Leave empty if there is none.', '포장에 인쇄된 날짜예요. 없으면 비워 두세요.'], tip_pao: ['Some products say “use within N days after opening”. Copy that number here. The countdown starts when you mark the item as opened.', '“개봉 후 N일 이내 사용”이라고 적힌 제품이 있어요. 그 숫자를 적어 두면, 개봉했다고 표시할 때부터 계산해요.'], tip_openedOn: ['Only if it is already open. Otherwise leave empty and tap “Opened today” later.', '이미 개봉했을 때만 입력하세요. 아니면 비워 두고 나중에 “오늘 개봉”을 누르세요.'],
+  tip_date: ['The date printed on the package. Leave empty if there is none. If it shows only month and year, type just those: the last day of that month is used.', '포장에 인쇄된 날짜예요. 없으면 비워 두세요. 월과 연도만 있으면 그것만 입력하세요. 그 달의 마지막 날로 저장돼요.'], tip_pao: ['Some products say “use within N days after opening”. Copy that number here. The countdown starts when you mark the item as opened.', '“개봉 후 N일 이내 사용”이라고 적힌 제품이 있어요. 그 숫자를 적어 두면, 개봉했다고 표시할 때부터 계산해요.'], tip_openedOn: ['Only if it is already open. Otherwise leave empty and tap “Opened today” later.', '이미 개봉했을 때만 입력하세요. 아니면 비워 두고 나중에 “오늘 개봉”을 누르세요.'],
   tip_dateType: ['What the printed date means. “Use by”: do not use after it. “Best before”: quality drops after it. “Sell by”: the last day a shop may sell it. “Replace by”: for filters, batteries.', '인쇄된 날짜의 의미예요. 소비기한: 지나면 쓰지 않기. 품질유지기한: 지나면 품질 저하. 유통기한: 가게에서 팔 수 있는 마지막 날. 교체 예정일: 필터, 건전지 등.'], tip_estimated: ['Tick it when you are guessing the date, for example for home-made food.', '직접 만든 음식처럼 날짜를 어림잡았을 때 체크하세요.'], tip_madeOn: ['Production date, when the package shows it instead of an expiry date.', '기한 대신 제조일만 적혀 있을 때 입력하세요.'],
   tip_replace: ['For things you swap regularly (filters, toothbrush heads). “Replaced today” then sets the next date for you.', '정기적으로 바꾸는 물건(필터, 칫솔모)에 써요. “오늘 교체함”을 누르면 다음 날짜가 자동으로 정해져요.'], tip_location: ['A note on where it is inside the category, so others at home can find it. Optional.', '카테고리 안에서 어디에 있는지 적어 두면 가족이 찾기 쉬워요. 선택 사항.'], tip_low: ['Marks the item as nearly finished, so it shows under “Running low”.', '거의 다 써 간다고 표시해요. “부족” 목록에 나타나요.'],
   makeDefault: ['Use this reminder for all items by default', '이 알림을 모든 물품의 기본으로 사용'], madeDefault: ['Added to the home defaults. It applies to new items and to items without their own reminders.', '기본 알림에 추가했어요. 새 물품과 전용 알림이 없는 물품에 적용돼요.'], alreadyDefault: ['The same reminder is already a default.', '같은 알림이 이미 기본에 있어요.'],
   archive: ['Archive', '보관함'], archiveSub: ['Used up, thrown away and removed items', '다 쓰거나 버리거나 뺀 물품'], archiveEmpty: ['The archive is empty.', '보관함이 비어 있어요.'], moveToArchive: ['Move to archive', '보관함으로 옮기기'], archivedDone: ['“{name}” moved to the archive.', '“{name}”을(를) 보관함으로 옮겼어요.'], restore: ['Put back', '되돌려 놓기'], restoredDone: ['“{name}” is back in your list.', '“{name}”을(를) 목록에 되돌려 놓았어요.'],
   deleteForever: ['Delete forever', '완전히 삭제'], deleteForeverQ: ['Delete “{name}” forever?', '“{name}”을(를) 완전히 삭제할까요?'], deleteForeverBody: ['This cannot be undone.', '되돌릴 수 없어요.'], emptyArchive: ['Empty the archive', '보관함 비우기'], emptyArchiveQ: ['Delete everything in the archive forever? Items: {n}.', '보관된 물품 {n}개를 모두 완전히 삭제할까요?'], archiveEmptied: ['The archive is empty now.', '보관함을 비웠어요.'],
   arch_used: ['used up', '다 씀'], arch_wasted: ['thrown away', '버림'], arch_removed: ['removed', '목록에서 뺌'],
-  scopeQ: ['Use this reminder as a default for…', '이 알림을 기본으로 사용할 대상…'], scopeBody: ['Choose which items get it.', '어떤 물품에 적용할지 고르세요.'], scopeRemember: ['Remember my choice and do not ask again', '이 선택을 기억하고 다시 묻지 않기'], scopeSetting: ['When a reminder is made a default', '알림을 기본으로 만들 때'],
+  scopeQ: ['Use this reminder as a default for…', '이 알림을 기본으로 사용할 대상…'], scopeBody: ['Choose which items get it.', '어떤 물품에 적용할지 고르세요.'], scopeRemember: ['Remember my choice and do not ask again', '이 선택을 기억하고 다시 묻지 않기'], scopeSetting: ['When you make one item’s reminder a default', '한 물품의 알림을 기본으로 만들 때'],
   scope_ask: ['Ask me every time', '매번 물어보기'], scope_new_and_empty: ['New items and items without reminders', '새 물품과 알림이 없는 물품'], scope_all: ['All items (added to their reminders)', '모든 물품 (기존 알림에 추가)'], scope_new: ['Only items added from now on', '지금부터 추가하는 물품만'],
   madeDefault_new_and_empty: ['Now a default for new items and items without their own reminders.', '새 물품과 전용 알림이 없는 물품의 기본 알림이 됐어요.'], madeDefault_all: ['Now a default, and added to {n} item{s} with their own reminders.', '기본 알림이 됐고, 전용 알림이 있는 물품 {n}개에도 추가했어요.'], madeDefault_new: ['Now a default for items added from now on.', '지금부터 추가하는 물품의 기본 알림이 됐어요.'],
   onlyNewSince: ['Only for items added since {d}', '{d} 이후 추가한 물품에만 적용'], isLinked: ['This reminder is a home default. If you change it here, you will be asked whether the default should change too.', '이 알림은 기본 알림이에요. 여기서 바꾸면 기본 알림도 바꿀지 물어봐요.'],
@@ -151,17 +151,17 @@ const TEXT = {
   demoVoiceUser: ['Hello, please add milk that expires on {e} and that I opened today. Also, I opened the eye drops yesterday, please note that.', '안녕하세요. 소비기한이 {e}이고 오늘 개봉한 우유를 추가해 주세요. 그리고 안약은 어제 개봉했으니 개봉일을 수정해 주세요.'], demoVoiceDoneUpdated: ['I added the milk to Food: expires on {e}, opened on {t}. I set the opening date of your eye drops to {y}.', '우유를 식품에 추가했어요. 소비기한은 {e}, 개봉일은 {t}이에요. 기존 안약의 개봉일은 {y}로 수정했어요.'], demoVoiceDoneAdded: ['I added the milk to Food: expires on {e}, opened on {t}. You had no eye drops in the list, so I added them to First aid with {y} as the opening date. Tell me their expiry date and I will add it.', '우유를 식품에 추가했어요. 소비기한은 {e}, 개봉일은 {t}이에요. 목록에 안약이 없어서 구급약에 새로 추가하고 개봉일을 {y}로 기록했어요. 안약의 사용기한을 알려 주시면 함께 기록할게요.'],
   demoUndone: ['Undone. What I added is removed again, and what I changed is back as it was.', '되돌렸어요. 추가한 것은 다시 빼고, 바꾼 것은 원래대로 돌려놨어요.'], demoRedone: ['Done again.', '다시 처리했어요.'],
   demoFood: ['Food', '식품'], demoFirstAid: ['First aid', '구급약'], demoSeoulMilk: ['Seoul Milk', '서울우유'], demoMilk: ['Milk', '우유'], demoEyeDrops: ['Eye drops', '안약'], demoCarton: ['carton', '팩'], demoBottle: ['bottle', '개'],
-  close: ['Close', '닫기'], hide: ['Hide', '숨기기'], seeAllPlain: ['See all', '모두 보기'], autoSaved: ['Changes are saved automatically.', '변경 사항은 자동으로 저장돼요.'], reminderSettings: ['Reminder settings', '알림 설정'],
+  close: ['Close', '닫기'], hide: ['Hide', '숨기기'], seeAllPlain: ['View all', '모두 보기'], autoSaved: ['Changes are saved automatically.', '변경 사항은 자동으로 저장돼요.'], reminderSettings: ['Reminder settings', '알림 설정'],
   secLists: ['Lists', '목록'], secReminders: ['Reminders', '알림'], secHome: ['Home and family', '집과 가족'], secApp: ['App preferences', '앱 설정'],
   discardQ: ['Discard your changes?', '변경 사항을 버릴까요?'], discardBody: ['What you typed in this form will be lost.', '이 양식에 입력한 내용이 사라져요.'], discard: ['Discard', '버리기'], keepEditing: ['Keep editing', '계속 편집'],
   inNmin: ['In {n} minutes', '{n}분 뒤'], otherTime: ['Other time…', '직접 정하기…'], comesBackAt: ['Comes back: {d}.', '{d}에 다시 나타나요.'], errLater: ['Enter a whole number from 1 to {max} ({u}).', '1~{max} 사이의 정수를 입력해 주세요 ({u}).'],
   renamedDone: ['Renamed to “{name}”.', '“{name}”(으)로 이름을 바꿨어요.'], deletedCatKept: ['“{name}” was deleted. Items in it stay, without a category: {n}.', '“{name}”을(를) 삭제했어요. 안에 있던 물품 {n}개는 카테고리 없이 남아요.'], chatCleared: ['Chat cleared.', '대화를 지웠어요.'], backToDefaultsDone: ['This item uses the home defaults again.', '이 물품은 다시 기본 알림을 사용해요.'], layoutReset: ['Home is back to the default layout.', '홈 화면을 기본 배치로 되돌렸어요.'],
-  pushTitle: ['Phone notifications', '기기 푸시 알림'],
+  pushTitle: ['Notifications on this device', '기기 푸시 알림'],
   push_available: ['Receive reminders even when the app is closed.', '앱을 닫아도 이 기기에서 알림을 받을 수 있어요.'],
-  push_unconfigured: ['Phone notifications are not configured yet. Check the Reminders tab for now.', '기기 푸시 알림을 준비 중이에요. 지금은 알림 탭에서 확인할 수 있어요.'],
+  push_unconfigured: ['Notifications on devices are not configured yet. Check the Reminders tab for now.', '기기 푸시 알림을 준비 중이에요. 지금은 알림 탭에서 확인할 수 있어요.'],
   push_unsupported: ['This browser cannot receive phone notifications. On iPhone or iPad, add the app to your Home Screen and open it from there.', '이 브라우저에서는 기기 푸시 알림을 받을 수 없어요. iPhone·iPad에서는 홈 화면에 앱을 추가해 열어 주세요.'],
   push_blocked: ['Notifications are blocked. To receive them, allow this site in your browser settings.', '알림이 차단됐어요. 받으려면 브라우저 설정에서 이 사이트의 알림을 허용해 주세요.'],
-  push_mock: ['Phone notifications are off in the local preview.', '로컬 미리보기에서는 기기 푸시 알림을 보내지 않아요.'],
+  push_mock: ['Notifications on this device are off in the local preview.', '로컬 미리보기에서는 기기 푸시 알림을 보내지 않아요.'],
   statsTitle: ['Usage statistics', '사용 통계'], statsSub: ['Counts of what works and what fails, to improve the app. Never item names, your words or photos.', '앱을 개선하기 위해 잘 된 일과 실패한 일의 횟수만 보냅니다. 물건 이름, 입력한 내용, 사진은 보내지 않습니다.'],
   aiDatesSaved: ["Saved with dates: {names}.", "날짜와 함께 저장했어요: {names}."],
   pushTest: ["Test notification", "알림 테스트"],
@@ -179,7 +179,7 @@ const TEXT = {
   undoPutBack: ['Undo: put it back', '되돌리기: 다시 꺼내 놓기'],
   secHelp: ['Help with problems', '문제 해결'],
   pushLog: ['Notification log', '알림 기록'], pushLogSub: ['What happened to the last reminders on this device.', '이 기기에서 최근 알림이 어떻게 됐는지 보여 줘요.'],
-  pushLogDevice: ['{b} · {a} · permission: {p} · {on} · version {v}', '{b} · {a} · 권한: {p} · {on} · 버전 {v}'],
+  pushLogDevice: ['{b} · {a} · permission: {p} · {on} · version {v}', '{b} · {a} · 권한: {p} · {on} · 버전 {v}'], perm_granted: ['allowed', '허용'], perm_denied: ['blocked', '차단'], perm_default: ['not asked yet', '아직 묻지 않음'], perm_prompt: ['not asked yet', '아직 묻지 않음'], perm_unsupported: ['not supported', '지원 안 됨'],
   pushLogApp: ['installed app', '설치한 앱'], pushLogTab: ['browser tab', '브라우저 탭'], pushLogSubOn: ['notifications on', '알림 켜짐'], pushLogSubOff: ['notifications off', '알림 꺼짐'],
   pushLogEmpty: ['No reminder has reached this device since the last update.', '마지막 업데이트 뒤로 이 기기에 도착한 알림이 없어요.'],
   pushLogListed: ['(on screen: {n})', '(화면에 표시: {n}개)'], pushLogCopied: ['Log copied.', '기록을 복사했어요.'], pushLogNoCopy: ['Could not copy the log.', '기록을 복사하지 못했어요.'],
@@ -188,8 +188,8 @@ const TEXT = {
   pushError: ['Could not change your notification settings. Try again.', '기기 푸시 알림 설정을 바꾸지 못했어요. 다시 시도해 주세요.'],
   pushNoAnswer: ['The permission request got no answer. Allow notifications for this app in your phone settings, or turn them on in the browser instead.', '권한 요청에 응답이 없어요. 휴대폰 설정에서 이 앱의 알림을 허용하거나, 브라우저에서 켜 주세요.'],
   itemNotHere: ['This item is not in the home that is open here. A notification can be for another home, or for another browser where you use the app.', '여기서 열린 집에는 이 물품이 없어요. 알림이 다른 집이나, 이 앱을 쓰는 다른 브라우저의 것일 수 있어요.'],
-  pushIsOff: ['Phone notifications are off on this device, so reminders show only inside the app.', '이 기기의 푸시 알림이 꺼져 있어서 알림이 앱 안에서만 보여요.'], pushTurnOn: ['Turn on', '켜기'], pushIsOn: ['Phone notifications are on for this device.', '이 기기에서 푸시 알림을 받고 있어요.'],
-  inAppNotice: ['Check expiry and shopping reminders here. Phone notifications are managed in Settings.', '기한과 구매 알림을 여기서 확인해요. 기기 알림은 설정에서 관리할 수 있어요.'],
+  pushIsOff: ['Notifications are off on this device, so reminders show only inside the app.', '이 기기의 푸시 알림이 꺼져 있어서 알림이 앱 안에서만 보여요.'], pushTurnOn: ['Turn on', '켜기'], pushIsOn: ['Notifications are on for this device.', '이 기기에서 푸시 알림을 받고 있어요.'],
+  inAppNotice: ['Check expiry and shopping reminders here. Notifications on this device are managed in Settings.', '기한과 구매 알림을 여기서 확인해요. 기기 알림은 설정에서 관리할 수 있어요.'],
   purchaseReminders: ['Shopping reminders', '구매 알림'],
   plannedPurchases: ['Upcoming shopping reminders', '예정된 구매 알림'],
   purchaseReminderAt: ['Reminder to buy: {d}', '{d}에 구매 알림'],
@@ -221,7 +221,22 @@ export function t(key, vars = {}, forLang = lang) {
   const pair = TEXT[key];
   if (!pair) return key;
   const value = forLang === 'ru' ? RUSSIAN[key] ?? pair[0] : pair[forLang === 'ko' ? 1 : 0];
-  return value.replace(/\{(\w+)\}/g, (_, k) => (k === 's' ? (Number(vars.n) === 1 ? '' : 's') : vars[k] ?? ''));
+  const text = value.replace(/\{(\w+)\}/g, (_, k) => (k === 's' ? (Number(vars.n) === 1 ? '' : 's') : vars[k] ?? ''));
+  return forLang === 'ko' ? josa(text) : text;
+}
+// Korean particles depend on the last sound of the word before them: 우유를, 물을. Texts write both ("을(를)"), and here
+// the right one is kept when that word ends in Hangul or a digit; after Latin letters both stay, as the sound is unknown.
+const JOSA = { '을(를)': ['을', '를'], '이(가)': ['이', '가'], '은(는)': ['은', '는'], '과(와)': ['과', '와'], '(으)로': ['으로', '로'] };
+const DIGIT_FINAL = { 0: 21, 1: 8, 2: 0, 3: 16, 4: 0, 5: 0, 6: 1, 7: 8, 8: 8, 9: 0 }; // 영 일 이 삼 사 오 육 칠 팔 구: final consonant
+export function josa(text) {
+  return text.replace(/([^\s“”"'’‘「」『』()\]\[])([”"'’」』)\]]*)(을\(를\)|이\(가\)|은\(는\)|과\(와\)|\(으\)로)/g, (all, ch, close, mark) => {
+    const code = ch.charCodeAt(0);
+    const final = code >= 0xac00 && code <= 0xd7a3 ? (code - 0xac00) % 28 : /\d/.test(ch) ? DIGIT_FINAL[ch] : null;
+    if (final === null) return all;
+    const [withFinal, without] = JOSA[mark];
+    const pick = mark === '(으)로' ? (final === 0 || final === 8 ? without : withFinal) : final ? withFinal : without;
+    return ch + close + pick;
+  });
 }
 // Date formats people can choose in Settings. order = which part comes first, sep = the separator.
 export const DATE_FORMATS = { 'ymd.': ['ymd', '.'], 'ymd-': ['ymd', '-'], 'dmy.': ['dmy', '.'], 'dmy/': ['dmy', '/'], 'mdy/': ['mdy', '/'] };
@@ -233,8 +248,20 @@ const LEN = { y: 4, m: 2, d: 2 };
 export function fmtDate(isoDate, f = dateFormat) { const [y, m, d] = isoDate.split('-'); const [order, sep] = DATE_FORMATS[f]; return [...order].map((k) => ({ y, m, d }[k])).join(sep); }
 export function datePlaceholder(f = dateFormat) { const [order, sep] = DATE_FORMATS[f]; return [...order].map((k) => ({ y: 'YYYY', m: 'MM', d: 'DD' }[k])).join(sep); }
 // Puts the separators in while digits are typed: 13122026 -> 13.12.2026
+// Month and year only ("03/2027", "2027.03"): six digits that cannot be the start of a real date in this format
+// are read as month and year, and the date is the last day of that month.
+function monthYear(digits) {
+  const [order, sep] = DATE_FORMATS[dateFormat];
+  if (digits.length !== 6) return null;
+  const yearFirst = order[0] === 'y', y = yearFirst ? digits.slice(0, 4) : digits.slice(2), m = yearFirst ? digits.slice(4) : digits.slice(0, 2);
+  if (+m < 1 || +m > 12 || +y < 1990 || +y > 2099) return null;
+  return { state: 'ok', monthOnly: true, iso: `${y}-${m}-${String(new Date(+y, +m, 0).getDate()).padStart(2, '0')}`, text: yearFirst ? `${y}${sep}${m}` : `${m}${sep}${y}` };
+}
 export function maskDate(raw) {
   const [order, sep] = DATE_FORMATS[dateFormat];
+  const six = raw.replace(/\D/g, ''), my = monthYear(six);
+  // Day first: "05.2026" would be shown as "05.20.26", which is no date at all; show it as month and year.
+  if (my && order[0] === 'd' && +six.slice(2, 4) > 12) return my.text;
   let digits = raw.replace(/\D/g, '').slice(0, 8), out = '';
   for (const k of order) { if (!digits) break; const part = digits.slice(0, LEN[k]); digits = digits.slice(LEN[k]); out += part + (part.length === LEN[k] && k !== order[2] ? sep : ''); }
   return raw.length < out.length && out.endsWith(sep) ? out.slice(0, -1) : out; // lets Backspace remove a separator
@@ -244,6 +271,8 @@ export function dateState(text) {
   const [order] = DATE_FORMATS[dateFormat];
   let digits = text.replace(/\D/g, '');
   if (/[^\d./\- ]/.test(text) || digits.length > 8) return { state: 'bad' };
+  const my = monthYear(digits);
+  if (my) return my;
   const p = {};
   for (const k of order) { p[k] = digits.slice(0, LEN[k]); digits = digits.slice(LEN[k]); }
   const full = (k) => p[k].length === LEN[k];

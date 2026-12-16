@@ -78,7 +78,7 @@ with sync_playwright() as p:
     ok('3 days before' in txt and '2 hours before' in txt and 'every 30 minutes ×5' in txt and pg.locator('form.rule').count() == 0, 'item gets its own reminders: edited default + new one, boxes collapse')
     go(pg, '#/reminders/default', 'button[data-act=openRule]'); ok('7 days before' in pg.inner_text('#app'), 'home defaults are untouched by the item change')
     note = pg.locator('.notice.push-note')
-    ok(note.count() == 1 and 'Phone notifications are off in the local preview' in note.inner_text() and note.locator('a[href="#/more"]').count() == 1, 'reminder settings say whether this device gets phone notifications and link to where they are managed')
+    ok(note.count() == 1 and 'Notifications on this device are off in the local preview' in note.inner_text() and note.locator('a[href="#/more"]').count() == 1, 'reminder settings say whether this device gets phone notifications and link to where they are managed')
     go(pg, '#/alerts', '.notice.push-note'); ok(pg.locator('.notice.push-note a[href="#/more"]').count() == 1, 'the Reminders tab shows the same phone notification state')
     # one reminder becomes a default: the app asks who gets it
     add(pg, 'Rice')
@@ -93,7 +93,7 @@ with sync_playwright() as p:
     pg.click('button[data-act=openRule]:has-text("2 hours before")'); pg.wait_for_selector('form.rule'); pg.fill('form.rule [name=offset_amount]', '4'); pg.locator('form.rule [name=offset_amount]').blur(); pg.wait_for_timeout(300)
     pg.click('form.rule [aria-label="Close this reminder"]'); pg.wait_for_selector('text=Change the default too?'); pg.click('#ask-form button[type=submit]'); pg.wait_for_selector('text=The default was changed too')
     go(pg, '#/reminders/default', 'button[data-act=openRule]'); ok('4 hours before' in pg.inner_text('#app'), 'after "Change the default too" the default follows the edit')
-    go(pg, '#/more', 'text=When a reminder is made a default'); pg.click('button:has-text("When a reminder is made a default")'); pg.click('.sheet button:has-text("All items")'); pg.wait_for_timeout(200); ok('All items' in pg.inner_text('button:has-text("When a reminder is made a default")'), 'the scope choice can be changed in settings')
+    go(pg, '#/more', 'text=When you make one item’s reminder a default'); pg.click('button:has-text("When you make one item’s reminder a default")'); pg.click('.sheet button:has-text("All items")'); pg.wait_for_timeout(200); ok('All items' in pg.inner_text('button:has-text("When you make one item’s reminder a default")'), 'the scope choice can be changed in settings')
     # attention, snooze
     add(pg, 'Milk', d(1)); go(pg, '#/home', '.assist-card'); ok('1 day left' in pg.inner_text('#app'), 'item due tomorrow appears under Needs attention')
     pg.click('a.row:has-text("Milk")'); pg.wait_for_selector('text=Change reminders'); ok('Reminders · 3' in pg.inner_text('#app'), 'a new item gets the new default')
@@ -328,11 +328,17 @@ with sync_playwright() as p:
     ok(d(4) not in pg.inner_text('main') and d(-1) not in pg.inner_text('main'), 'Undo puts a changed item back as it was')
     milk_id = pg.url.rsplit('/', 1)[-1]
     pg.click(f'a[href="#/edit/{milk_id}"]')
+    orig_qty = pg.input_value('#f-quantity')
     pg.fill('#f-quantity', '3')
     before_edit_request = len(calls)
     pg.get_by_role('button', name='Edit with Assistant').click()
     pg.wait_for_selector('#chat-in')
-    ok(pg.input_value('#chat-in') == 'Update the existing item “Seoul Milk”. · Quantity 3' and len(calls) == before_edit_request, 'editing hands off just the changed fields and waits for Send')
+    handed = pg.input_value('#chat-in')
+    ok(handed.startswith('Update the existing item “Seoul Milk” (now: ') and handed.endswith('). · Quantity 3') and len(calls) == before_edit_request, 'editing hands off the item with what it has now, plus the changed fields, and waits for Send')
+    pg.go_back(); pg.wait_for_selector('#f-quantity'); pg.fill('#f-quantity', orig_qty)
+    pg.get_by_role('button', name='Edit with Assistant').click(); pg.wait_for_selector('#chat-in')
+    ok(pg.input_value('#chat-in').startswith('Update the existing item “Seoul Milk” (now: ') and pg.input_value('#chat-in').endswith('). '), 'with nothing changed, the hand-off still names the item, ready to type what to change')
+    pg.go_back(); pg.wait_for_selector('#f-quantity'); pg.fill('#f-quantity', '3'); pg.get_by_role('button', name='Edit with Assistant').click(); pg.wait_for_selector('#chat-in')
     pg.press('#chat-in', 'Enter')
     pg.wait_for_selector('text=I updated this item.')
     ok(any(milk_id in h['text'] for h in calls[-1]['body']['history']), 'assistant edit request identifies the selected item')
@@ -534,6 +540,35 @@ with sync_playwright() as p:
     ok('Saved with dates: Face tonic, Azelaic serum.' in said and 'before saving dates for Pure Cleansing Oil.' in said, 'assistant: says which items were saved with dates and which one waits for the answer')
     go(hp, '#/items/all', '.chips'); rows = hp.locator('#results a.row').all_inner_texts()
     ok(any('Face tonic' in r and 'days left' in r for r in rows) and any('Azelaic serum' in r and 'days left' in r for r in rows) and any('Pure Cleansing Oil' in r and 'No date' in r for r in rows), 'assistant: items the question is not about keep their dates; the one it is about is saved without')
+    # the held date is not lost: it goes with the next message, and the answer can save it
+    oil_id = hp.get_attribute('#results a.row:has-text("Pure Cleansing Oil")', 'href').split('/')[-1]
+    sent = []
+    def answer_oil(route):
+        if route.request.method != 'POST': return route.fulfill(status=204, headers=CORS)
+        sent.append(json.loads(route.request.post_data or '{}'))
+        body = {'reply': 'Saved the date.', 'question': None, 'add': [], 'update': [{'id': oil_id, 'set': {'printed_date': '2031-01-01', 'date_type': 'expiration'}}]}
+        route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps(body))
+    hp.unroute(re.compile(r'^http://localhost:8787')); hp.route(re.compile(r'^http://localhost:8787'), answer_oil)
+    go(hp, '#/assistant', '#chat-in'); hp.fill('#chat-in', 'it is the cleansing oil'); hp.press('#chat-in', 'Enter'); hp.wait_for_selector('text=Saved the date.')
+    ok(any('printed_date=2031-01-01' in h['text'] and oil_id in h['text'] for h in sent[-1].get('history', [])), 'assistant: dates held back during a question go with the next message')
+    go(hp, '#/items/all', '.chips')
+    ok('days left' in hp.inner_text('#results a.row:has-text("Pure Cleansing Oil")'), 'assistant: after the answer the held date is saved')
+    # a date with month and year only, and "after opening" in months
+    go(hp, '#/edit/new', '#item-form'); hp.fill('[name=name]', 'Hand warmer'); hp.fill('[name=printed_date]', '012031'); hp.click('[name=name]')
+    ok(hp.input_value('[name=printed_date]') == '01/2031' and 'last day of that month' in hp.inner_text('#item-form'), 'a date with month and year only is accepted and shown as such')
+    hp.click('[data-act=toggleMore]'); hp.fill('[name=after_opening_days]', '2'); hp.select_option('[name=after_opening_days_unit]', 'months')
+    ok('Saved as 61 days' in hp.inner_text('#item-form'), 'after opening can be typed in months and says how many days are saved')
+    hp.click('button[type=submit]'); hp.wait_for_selector('.toast:has-text("Hand warmer")'); hp.wait_for_selector('#item-form', state='detached')
+    go(hp, '#/items/all', '.chips'); hp.click('a.row:has-text("Hand warmer")'); hp.wait_for_selector('[data-act=openToday], [data-act=setPao]')
+    ok('01/31/2031' in hp.inner_text('main') and '61' in hp.inner_text('main'), 'month and year are saved as the last day of the month; months become days')
+    # overdue is counted apart from due soon, and a reminder whose time has passed says so
+    add(hp, 'Old drops', d(-3, '%m/%d/%Y'))
+    go(hp, '#/home', '.tile'); tile = hp.inner_text('.tile:has-text("All items")')
+    ok('1 overdue' in tile, 'category tiles count overdue items apart from due soon')
+    go(hp, '#/items/all', '.chips'); hp.click('a.row:has-text("Old drops")'); hp.wait_for_selector('a[href^="#/reminders/"]')
+    hp.click('a[href^="#/reminders/"]'); hp.wait_for_selector('.hint')
+    page = hp.inner_text('main')
+    ok('before the item was added' in page and 'Next reminder:' in page and 'First reminder' not in page, 'reminder settings show the next real reminder, and why a past one will not come')
     # used up → the "buy again?" question offers the way back itself
     go(hp, '#/items/all', '.chips'); n_before = hp.locator('#results a.row').count()
     hp.click('a.row:has-text("Face tonic")'); hp.click('text=Used up'); hp.get_by_role('button', name='Undo: put it back').click(); hp.wait_for_selector('text=Undone')

@@ -20,7 +20,7 @@ const DEFAULT_LAYOUT = { order: SECTIONS, hidden: ['low'] };
 const UNITS = ['minutes', 'hours', 'days', 'weeks'];
 const SCOPES = ['new_and_empty', 'all', 'new'];
 
-const S = { user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false, assistantDraft: '', pendingPhotos: [], itemHandoff: null, onboardingStep: null };
+const S = { user: null, hh: null, items: [], cats: [], rules: [], shop: [], layout: DEFAULT_LAYOUT, q: '', filter: 'all', openRule: null, draft: null, more: false, archive: [], scope: null, pendingTpl: null, chat: [], typing: false, ready: false, assistantDraft: '', pendingPhotos: [], itemHandoff: null, onboardingStep: null, heldDates: [] };
 let api;
 
 // ---------- helpers ----------
@@ -218,6 +218,10 @@ function check(el, final = false) {
   } else if (kind === 'days') {
     if (/\D/.test(val) || Number(val) > 3650) m = t('errDays');
     else if (final && val !== '' && Number(val) < 1) m = t('errDays');
+  } else if (kind === 'span') {
+    const unit = el.closest('.inline')?.querySelector('select')?.value || 'days', max = SPAN_MAX[unit];
+    if (/\D/.test(val) || Number(val) > max) m = t('errSpan', { max });
+    else if (final && val !== '' && Number(val) < 1) m = t('errSpan', { max });
   } else if (kind === 'later') {
     const unit = $('#later-u')?.value, max = { minutes: 9999, hours: 999, days: 365 }[unit] || 9999;
     if (/\D/.test(val) || Number(val) > max) m = t('errLater', { max, u: t('u_' + unit, { n: 2 }) });
@@ -230,21 +234,27 @@ function check(el, final = false) {
     if (st.state === 'bad') m = t('errDateLive', { f: datePlaceholder() });
     else if (st.state === 'partial') { if (final) m = t('errDateIncomplete', { f: datePlaceholder() }); }
     else if (el.dataset.max === 'today' && st.iso > today()) m = t('errFutureOpen');
+    if (final && !m && st.monthOnly) el.value = st.text;
   }
   mark(el, m);
+  if (kind === 'span' && !m && val) {
+    const unit = el.closest('.inline')?.querySelector('select')?.value || 'days', note = el.closest('.field')?.querySelector('.msg');
+    if (note && unit !== 'days') { note.textContent = t('spanRounded', { n: spanDays(val, unit) }); note.classList.add('info'); }
+  }
   // A package date that has already passed can be right (an old medicine found in a drawer), but more often it is a typo,
   // so it is pointed out without blocking Save. Not shown for the date an existing item already has.
   if (kind === 'date' && el.name === 'printed_date') {
     const st = val ? dateState(val) : null, note = el.closest('.field, .fl-wrap')?.querySelector('.msg');
     const past = !m && st?.state === 'ok' && st.iso < today() && st.iso !== item(route().id)?.printed_date;
     if (note) { note.classList.toggle('warn', past); if (past) note.textContent = t('warnPastDate', { n: diff(today(), st.iso) }); }
+    if (note && !m && !past && st?.monthOnly) { note.textContent = t('monthOnlyNote', { d: fmtDate(st.iso) }); note.classList.add('info'); }
   }
   return m;
 }
 function mark(el, m) {
   el.setAttribute('aria-invalid', m ? 'true' : 'false');
   const p = el.closest('.field, .fl-wrap')?.querySelector('.msg');
-  if (p) p.textContent = m;
+  if (p) { p.textContent = m; p.classList.remove('info'); }
 }
 const toIso = (text) => { const st = dateState(String(text || '').trim()); return st.state === 'ok' ? st.iso : null; };
 
@@ -449,7 +459,7 @@ function onboardingPreview(step) {
           <p class="tour-chat-user">${t('tourAddExample')}</p>
           <p class="tour-chat-reply">${icon('check')}<span>${t('tourAddReply')}</span></p>
         </div>
-        <div class="tour-composer"><span class="tour-round">${icon('camera')}</span><span class="tour-round">${icon('mic')}</span><span class="tour-input">${t('chatPlaceholder')}</span><span class="tour-round send">${icon('send')}</span></div>${bar('assistant')}`;
+        <div class="tour-composer"><span class="tour-round">${icon('camera')}</span><span class="tour-round">${icon('mic')}</span><span class="tour-input">${t('tourInput')}</span><span class="tour-round send">${icon('send')}</span></div>${bar('assistant')}`;
     case 2:
       return `<div class="tour-shop-form"><span class="tour-input">${t('addToBuy')}</span><span class="tour-btn">${t('add')}</span></div>
         <div class="tour-row"><span class="tour-check">${icon('check')}</span><span class="grow">${milk}</span><small>×2</small></div>
@@ -494,8 +504,9 @@ const SECTION_VIEW = {
   },
   categories() {
     const tile = (href, name, list, dark = '') => {
-      const due = list.filter(needsAttention).length;
-      return `<a class="tile ${dark}" href="${href}"><span class="tile-icon">${icon(dark ? 'boxes' : 'box')}</span><span class="tile-n">${esc(name)}</span><span class="tile-m">${t('nItems', { n: list.length })}${due ? `<br><b class="warn">${t('nDue', { n: due })}</b>` : ''}</span></a>`;
+      // Already expired and only due soon are counted apart: "due soon" on an expired item hides that it is too late.
+      const attention = list.filter(needsAttention), over = attention.filter((i) => info(i).status === 'expired').length, soon = attention.length - over;
+      return `<a class="tile ${dark}" href="${href}"><span class="tile-icon">${icon(dark ? 'boxes' : 'box')}</span><span class="tile-n">${esc(name)}</span><span class="tile-m">${t('nItems', { n: list.length })}${over ? `<br><b class="over">${t('nOverdue', { n: over })}</b>` : ''}${soon ? `<br><b class="warn">${t('nDue', { n: soon })}</b>` : ''}</span></a>`;
     };
     const uncategorized = S.items.filter((i) => !i.category_id);
     return `<section><div class="h2"><h2>${t('categories')}</h2><a class="link" href="#/categories">${t('edit')}</a></div><div class="tiles">${tile('#/items/all', t('allItems'), S.items, 'all')}${S.cats.map((c) => tile(`#/items/${c.id}`, c.name, S.items.filter((i) => i.category_id === c.id))).join('')}${uncategorized.length ? tile('#/items/none', t('uncategorized'), uncategorized) : ''}<button class="tile add" data-act="newCat"><span class="tile-n">${t('newCategory')}</span></button></div></section>`;
@@ -598,7 +609,7 @@ function vItems(r) {
   const id = r.id || 'all';
   const { base } = listFor(id);
   const count = (key, fn) => base.filter(fn).length;
-  const chips = [['all', t('fAll'), base.length], ['soon', t('fSoon'), count('soon', needsAttention)], ['opened', t('fOpened'), count('o', (i) => !!i.opened_on)], ['low', t('fLow'), count('l', (i) => i.running_out)], ['nodate', t('fNoDate'), count('n', (i) => !i.due_date)]];
+  const chips = [['all', t('fAll'), base.length], ['soon', t('needsAttention'), count('soon', needsAttention)], ['opened', t('fOpened'), count('o', (i) => !!i.opened_on)], ['low', t('fLow'), count('l', (i) => i.running_out)], ['nodate', t('fNoDate'), count('n', (i) => !i.due_date)]];
   const title = S.q ? t('searchResults') : id === 'all' ? t('allItems') : id === 'none' ? t('uncategorized') : catName(id);
   return `<main class="page with-nav with-fab">${top(t('home'), `<a class="link" href="#/shopping">${icon('basket')}${t('shoppingList')}</a>`)}${h1(title, S.q ? t('searchingAll') : t('sortedByDue', { n: base.length }))}
     <label class="search">${icon('search')}<input id="search" type="search" value="${esc(S.q)}" placeholder="${t('searchPlaceholder')}" aria-label="${t('search')}"></label>
@@ -610,7 +621,7 @@ function vItems(r) {
 function vItem(r) {
   const i = item(r.id);
   // Opened straight at an item that is not in this home: that is a notification for another home or another browser's sign-in.
-  if (!i) return `<main class="page">${top(t('back'))}${empty(t(S.arrivedAt === r.id ? 'itemNotHere' : 'itemGone'))}</main>`;
+  if (!i) return `<main class="page">${top(t('back'))}${empty(t(S.arrivedAt === r.id ? 'itemNotHere' : 'itemGone'))}${S.arrivedAt === r.id ? '' : `<a class="btn line" href="#/archive">${t('archive')}</a>`}</main>`;
   const kv = (k, v) => `<div class="kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
   const openBlock = i.after_opening_days
     ? (i.opened_on
@@ -640,6 +651,11 @@ const DATE_FIELDS = ['printed_date', 'opened_on', 'manufactured_on', 'planned_in
 function field(name, label, control, { tipKey = '', req = false } = {}) {
   return `<div class="field"><div class="lab-row"><label for="f-${name}">${label}${req ? ` <span class="req" title="${t('required')}">*</span>` : ''}</label>${tipKey ? infoBtn() : ''}</div>${tipKey ? `<p class="tip" hidden>${t(tipKey)}</p>` : ''}${control}<p class="msg" role="alert"></p></div>`;
 }
+// "Use within N … after opening" and "Replace every N …": typed in hours, days, weeks or months, saved in whole days.
+const SPAN_UNITS = { after_opening_days: ['hours', 'days', 'weeks', 'months'], interval_days: ['days', 'weeks', 'months'] };
+const SPAN_MAX = { hours: 999, days: 3650, weeks: 520, months: 119 };
+const spanDays = (n, unit) => { const v = Number(n); if (!v) return null; return Math.max(1, unit === 'hours' ? Math.ceil(v / 24) : unit === 'weeks' ? v * 7 : unit === 'months' ? Math.round(v * 30.44) : v); };
+const spanCtl = (name, d) => `<div class="inline">${textCtl(name, d[name], 'data-v="span" inputmode="numeric" class="tiny"')}<select name="${name}_unit" aria-label="${t('unit')}">${SPAN_UNITS[name].map((u) => `<option value="${u}" ${(d[name + '_unit'] || 'days') === u ? 'selected' : ''}>${t('u_' + u, { n: 2 })}</option>`).join('')}</select></div>`;
 const textCtl = (name, value, attrs = '') => `<input id="f-${name}" name="${name}" value="${esc(value ?? '')}" autocomplete="off" ${attrs}>`;
 // Dates are typed in the format chosen under Settings → Date format; the calendar button opens the phone's own picker.
 const dateCtl = (name, value, max = '') => `<div class="datebox"><input id="f-${name}" name="${name}" value="${esc(value ?? '')}" data-v="date" ${max ? `data-max="${max}"` : ''} inputmode="numeric" autocomplete="off" placeholder="${datePlaceholder()}" maxlength="10"><button type="button" class="round flat" data-act="pick" data-for="${name}" aria-label="${t('calendar')}">${icon('cal')}</button><input type="date" class="native-date" tabindex="-1" aria-hidden="true" data-native="${name}" min="1990-01-01" max="${max === 'today' ? today() : '2099-12-31'}"></div>`;
@@ -665,12 +681,12 @@ function vEdit(r) {
     ${field('unit', t('unit'), textCtl('unit', d.unit, `maxlength="20" placeholder="${t('unitPlaceholder')}"`), { tipKey: 'tip_unit' })}</div>
     ${field('printed_date', t('dateOnPackage'), dateCtl('printed_date', d.printed_date), { tipKey: 'tip_date' })}
     <button type="button" class="row cardlike" data-act="toggleMore" aria-expanded="${S.more}"><span class="grow"><span class="row-t">${t('moreDetails')}</span><span class="row-m">${t('moreDetailsSub')}</span></span>${icon(S.more ? 'up' : 'down')}</button>
-    ${S.more ? `${field('after_opening_days', t('afterOpeningUse'), `<div class="inline">${textCtl('after_opening_days', d.after_opening_days, 'data-v="days" inputmode="numeric" class="tiny"')}<span>${t('days')}</span></div>`, { tipKey: 'tip_pao' })}
+    ${S.more ? `${field('after_opening_days', t('afterOpeningUse'), spanCtl('after_opening_days', d), { tipKey: 'tip_pao' })}
       ${field('opened_on', t('openedOn'), dateCtl('opened_on', d.opened_on, 'today'), { tipKey: 'tip_openedOn' })}
       ${field('date_type', t('dateType'), `<select id="f-date_type" name="date_type">${['expiration', 'bestBefore', 'sellBy', 'replaceBy', 'none'].map((k) => `<option value="${k}" ${d.date_type === k ? 'selected' : ''}>${t('dt_' + k)}</option>`).join('')}</select>`, { tipKey: 'tip_dateType' })}
       <div class="field"><div class="lab-row"><label class="check"><input type="checkbox" name="estimated" ${d.estimated ? 'checked' : ''}>${t('dateEstimated')}</label>${infoBtn()}</div><p class="tip" hidden>${t('tip_estimated')}</p></div>
       ${field('manufactured_on', t('madeOn'), dateCtl('manufactured_on', d.manufactured_on, 'today'), { tipKey: 'tip_madeOn' })}
-      ${field('interval_days', t('replaceEvery'), `<div class="inline">${textCtl('interval_days', d.interval_days, 'data-v="days" inputmode="numeric" class="tiny"')}<span>${t('days')}</span></div>`, { tipKey: 'tip_replace' })}
+      ${field('interval_days', t('replaceEvery'), spanCtl('interval_days', d), { tipKey: 'tip_replace' })}
       ${field('planned_install_on', t('plannedInstall'), dateCtl('planned_install_on', d.planned_install_on), { tipKey: 'tipInstall' })}
       ${field('location', t('location'), textCtl('location', d.location, `maxlength="80" placeholder="${t('locationPlaceholder')}"`), { tipKey: 'tip_location' })}
       <div class="field"><div class="lab-row"><label class="check"><input type="checkbox" name="running_out" ${d.running_out ? 'checked' : ''}>${t('markLow')}</label>${infoBtn()}</div><p class="tip" hidden>${t('tip_low')}</p></div>
@@ -689,6 +705,13 @@ function readForm() {
   }
 }
 
+// What tells an item apart from another one with the same name: category, how many, date.
+function itemNow(i) {
+  const parts = [i.category_id ? cat(i.category_id)?.name : '', `${String(i.quantity ?? '').trim() || 1}${i.unit ? ' ' + i.unit : ''}`,
+    i.printed_date && i.date_type !== 'none' ? `${t('dt_' + i.date_type)} ${toIso(i.printed_date) || i.printed_date}` : '',
+    i.opened_on ? `${t('openedOn')} ${toIso(i.opened_on) || i.opened_on}` : ''];
+  return parts.filter(Boolean).join(', ');
+}
 function itemAssistantDraft(draft, original) {
   const editing = Boolean(draft.id);
   const fields = [
@@ -700,7 +723,7 @@ function itemAssistantDraft(draft, original) {
   ];
   const details = [];
   for (const [key, label] of fields) {
-    const value = draft[key];
+    const value = key in SPAN_UNITS ? (spanDays(draft[key], draft[key + '_unit']) ?? '') : draft[key];
     if (editing && String(value ?? '').trim() === String(original[key] ?? '').trim()) continue;
     if (!editing && (value === false || !String(value ?? '').trim() || (key === 'quantity' && value === '1') ||
         key === 'name' || (key === 'date_type' && !draft.printed_date && value === 'expiration'))) continue;
@@ -711,9 +734,13 @@ function itemAssistantDraft(draft, original) {
     details.push(`${t(label)} ${labelValue.replace(/\s+/g, ' ') || t('notSet')}`);
   }
   const name = draft.name.trim();
-  if (editing && !details.length) return '';
   if (!editing && !name && !details.length) return '';
-  const request = editing ? t('handoffEdit', { name: original.name }) : name ? t('handoffAddNamed', { name }) : t('handoffAdd');
+  // An edit always names the item with what it has now: two items can share a name, and with nothing changed yet
+  // the person only has to say what to change. The text ends with a space, ready to go on typing.
+  const now = editing ? itemNow(original) : '';
+  const request = editing ? t('handoffEdit', { name: original.name }) + (now ? ` (${t('handoffNow', { v: now })})` : '') + '.'
+    : name ? t('handoffAddNamed', { name }) : t('handoffAdd');
+  if (editing && !details.length) return `${request} `;
   return [request, ...details].join(' · ').slice(0, 2000);
 }
 
@@ -759,9 +786,23 @@ function vReminders(r) {
     <p class="small muted">${t('autoSaved')}</p>${pushNotice()}${body}</main>`;
 }
 const localInput = (isoStr) => { const d = new Date(isoStr); return `${iso(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+// A reminder time already past is not shown as the next one: the next repeat is, or it says why nothing will come.
+// Reminders whose time was before the item was added are not sent later (the server does not backfill).
+const UNIT_MS = { minutes: 6e4, hours: 36e5, days: 864e5, weeks: 6048e5 };
+function nextFire(x, f) {
+  if (f.getTime() >= Date.now()) return f;
+  if (!x.repeat_every_amount) return null;
+  const step = UNIT_MS[x.repeat_every_unit] * x.repeat_every_amount;
+  const k = Math.ceil((Date.now() - f.getTime()) / step);
+  if (!step || (x.repeat_count && k > x.repeat_count)) return null;
+  return new Date(f.getTime() + k * step);
+}
 function fireText(x, i) {
   const f = firstFire(x, i);
   if (!f) return x.anchor === 'opened' ? t('firesAfterOpen') : i ? t('firesNeedsDate') : t('firesPerItem');
+  const next = nextFire(x, f);
+  if (!next) return t(i?.created_at && f < new Date(i.created_at) ? 'fireSkipped' : 'firePassed', { d: fmtDateTime(f) });
+  if (next !== f) return t('firesNext', { d: fmtDateTime(next) });
   return t('firesAt', { d: fmtDateTime(f) }) + (x.repeat_every_amount ? ', ' + t('thenEvery', { n: x.repeat_every_amount, u: t('u_' + x.repeat_every_unit, { n: x.repeat_every_amount }) }) + (x.repeat_count ? ', ' + t('nMoreTimes', { n: x.repeat_count }) : ', ' + t('untilDone')) : '') + '.';
 }
 
@@ -771,7 +812,8 @@ function purchaseRow(x) {
 
 function vAlerts() {
   const purchases = duePurchases(), upcoming = purchaseReminders().filter((x) => +new Date(x.purchase_remind_at) > Date.now());
-  const list = S.items.filter(needsAttention).sort(urgency), later = S.items.filter((i) => dueSoon(i) && snoozed(i)).sort(urgency);
+  // Put off: the one that comes back first is on top.
+  const list = S.items.filter(needsAttention).sort(urgency), later = S.items.filter((i) => dueSoon(i) && snoozed(i)).sort((a, b) => String(a.snoozed_until).localeCompare(String(b.snoozed_until)) || urgency(a, b));
   return `<main class="page with-nav">${h1(t('reminders'), list.length + purchases.length ? t('toDealWith', { n: list.length + purchases.length }) : t('allClear'))}${pushNotice()}
     ${list.map((i) => `<div class="card pad"><a class="row bare" href="#/item/${i.id}"><span class="grow"><span class="row-t">${esc(i.name)}</span><span class="row-m">${meta(i)}</span></span>${pill(i)}</a>${quickBtns(i)}<button class="btn line" data-act="snooze" data-id="${i.id}">${t('remindLater')}</button></div>`).join('') || (!purchases.length ? empty(t('nothingDue'), 'check') : '')}
     ${purchases.length ? `<section><div class="h2"><h2>${t('purchaseReminders')}</h2></div>${card(purchases.map(purchaseRow).join(''))}</section>` : ''}
@@ -842,6 +884,26 @@ const aiHistory = () => S.chat.filter((m) => m.live && m.text && !m.error).slice
 const AI_DATE_FIELDS = ['printed_date', 'manufactured_on', 'opened_on', 'after_opening_days', 'interval_days', 'date_type'];
 const ITEM_FIELDS = [...AI_DATE_FIELDS, 'location', 'notes'];
 
+const dateFields = (fields) => Object.fromEntries(AI_DATE_FIELDS.filter((key) => fields[key] !== null && fields[key] !== undefined && fields[key] !== '').map((key) => [key, fields[key]]));
+// Dates read from a photo but held back while the assistant asks something. They go with the next messages (at most
+// HELD_TURNS of them) as a note, so once the question is answered the assistant can save them without asking again.
+const HELD_TURNS = 3;
+function heldNote() {
+  const held = S.heldDates.filter((h) => h.id && h.left > 0);
+  if (!held.length) return null;
+  const list = held.map((h) => `${h.name} (id ${h.id}): ${Object.entries(h.fields).map(([k, v]) => `${k}=${v}`).join(', ')}`).join('; ');
+  return `App note, not typed by the user: these dates were read from the earlier photos but not saved yet, because a question was open. If the user's answer settles that question, save them now with "update" for the given id: ${list}.`;
+}
+function keepHeldDates(res) {
+  // Dates now saved for an item, or a held item asked about too many times: it leaves the list.
+  const dated = new Set((res.update || []).filter(({ set }) => AI_DATE_FIELDS.some((key) => key in (set || {}))).map(({ id }) => id));
+  S.heldDates = S.heldDates.filter((h) => !dated.has(h.id)).map((h) => ({ ...h, left: h.left - 1 })).filter((h) => h.left > 0);
+  for (const h of res.held || []) {
+    const id = h.id || S.items.filter((i) => i.name === h.name).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0]?.id;
+    if (!id || !Object.keys(h.fields).length) continue;
+    S.heldDates = [...S.heldDates.filter((x) => x.id !== id), { id, name: item(id)?.name || h.name, fields: h.fields, left: HELD_TURNS }];
+  }
+}
 function holdAssistantDates(result) {
   const add = result.add || [], update = result.update || [];
   const hasDate = (fields) => AI_DATE_FIELDS.some((key) => fields[key] && fields[key] !== 'none');
@@ -864,7 +926,10 @@ function holdAssistantDates(result) {
   const safeUpdate = update.map(({ id, set }) => (inDoubt(item(id)?.name) ? { id, set: withoutDates(set, item(id)?.name) } : { id, set }))
     .filter(({ set }) => Object.keys(set).length);
   const saved = names.filter((name) => !held.has(name));
-  return { ...result, question: asked || t('aiAskDate', { name: uncertain.name }), add: safeAdd, update: safeUpdate,
+  // What was held back is kept (see keepHeldDates): the next message goes without the photos, so the assistant could not read it again.
+  const heldRows = [...add.filter((row) => held.has(row.name)).map((row) => ({ name: row.name, fields: dateFields(row) })),
+    ...update.filter(({ id }) => held.has(item(id)?.name)).map(({ id, set }) => ({ id, name: item(id)?.name, fields: dateFields(set) }))];
+  return { ...result, held: heldRows, question: asked || t('aiAskDate', { name: uncertain.name }), add: safeAdd, update: safeUpdate,
     reply: held.size ? [saved.length ? t('aiDatesSaved', { names: saved.join(', ') }) : '', t('aiDatesHeld', { names: [...held].join(', ') })].filter(Boolean).join(' ') : result.reply };
 }
 
@@ -1003,6 +1068,8 @@ async function askAI(payload, shown) {
   const history = aiHistory();
   const editId = S.itemHandoff?.draft.id;
   if (editId) history.push({ role: 'user', text: `This item form is for editing the existing inventory item with id ${editId}. Only update that item for this request.` });
+  const note = heldNote();
+  if (note) history.push({ role: 'user', text: note });
   const mine = say('user', shown.text, { live: true, ...(shown.extra || {}) });
   S.typing = true; drawChat();
   const input = payload.type === 'image' ? (payload.text ? 'photo_and_text' : 'photo') : payload.source === 'voice' ? 'voice' : 'text', asked = Date.now(), emptyHome = !S.items.length;
@@ -1036,6 +1103,7 @@ async function askAI(payload, shown) {
   }
   res = holdAssistantDates(res);
   await applyAssistantChanges(aiOp(res, home, sameSession), [res.reply, res.question].filter(Boolean).join(' ') || t('aiNothing'));
+  if (sameSession()) keepHeldDates(res);
 }
 // Photos are made smaller in the browser first: the date stays readable and the upload is small.
 function shrinkImage(file, max = 1600) {
@@ -1053,6 +1121,13 @@ function shrinkImage(file, max = 1600) {
 }
 const chatBox = () => $('#assistant-form [name=message]');
 const touchScreen = () => window.matchMedia?.('(pointer: coarse)').matches;
+// The cursor goes after what is already typed, not before it.
+function focusEnd(box) {
+  if (!box) return;
+  box.focus({ preventScroll: true });
+  const n = box.value.length;
+  try { box.setSelectionRange(n, n); } catch { /* not a text box */ }
+}
 // The text box starts one line high and grows with the text, up to about five lines; the messages above keep clear of it.
 function fitComposer() {
   const box = chatBox(), form = $('#assistant-form'), page = document.querySelector('main.chat');
@@ -1069,7 +1144,8 @@ async function attachPhoto(...files) {
     const [image, thumb] = await Promise.all([shrinkImage(file), shrinkImage(file, 480)]);
     S.pendingPhotos.push({ image, thumb });
   }
-  render(); chatBox()?.focus({ preventScroll: true });
+  // On a phone the keyboard would cover the photos just attached, so the text box waits for a tap.
+  render(); if (!touchScreen()) focusEnd(chatBox());
   if (files.length > room) toast(t('photoLimit', { n: MAX_PHOTOS }));
 }
 async function sendChat(text, voice = {}) {
@@ -1082,7 +1158,7 @@ async function sendChat(text, voice = {}) {
   else await askAI({ type: 'text', text, ...voice }, { text, extra: { voice: !!voice.source } });
   // With a keyboard and mouse the cursor goes back to the text box. On a phone that would open the on-screen keyboard
   // right over the answer, so there the box is left alone until the user taps it.
-  if (route().name === 'assistant' && !touchScreen()) chatBox()?.focus({ preventScroll: true });
+  if (route().name === 'assistant' && !touchScreen()) focusEnd(chatBox());
 }
 // Voice: the browser turns speech into text (Web Speech API); that text goes the same way as typed text.
 const chatHint = () => t(recognizer ? 'listening' : S.pendingPhotos.length ? 'photoPlaceholder' : 'chatPlaceholder');
@@ -1123,6 +1199,9 @@ function toggleVoice() {
   const finish = () => { if (finishing) return; finishing = true; clearTimeout(quiet); try { rec.stop(); } catch { rec.onend(); } };
   // Changed your mind: nothing is sent, and what was typed before the recording comes back.
   const cancel = () => { cancelled = true; finish(); };
+  // A photo is being attached: listening stops, the words stay in the text box and go together with the photo.
+  let holding = false;
+  const hold = () => { holding = true; finish(); };
   const tick = setInterval(() => {
     const clock = document.querySelector('.composer .rec-time');
     if (clock) clock.textContent = recClock();
@@ -1163,12 +1242,17 @@ function toggleVoice() {
     const text = said();
     console.info('[voice] heard:', JSON.stringify(text));
     track('voice', { step: text ? 'heard' : 'nothing', seconds: Math.round((Date.now() - started) / 1000) });
+    if (holding) {
+      S.assistantDraft = [draftBefore, text].filter(Boolean).join(' ');
+      const box = chatBox(); if (box) { box.value = S.assistantDraft; fitComposer(); }
+      closeToast(); return;
+    }
     if (!text) { if (!complained) complain('voiceNothing'); return; }
     closeToast();
     const box = chatBox(); if (box) { box.value = ''; fitComposer(); }
     run(() => sendChat(text, { source: 'voice', alternatives: alts }));
   };
-  recognizer = { finish, cancel };
+  recognizer = { finish, cancel, hold };
   try { rec.start(); track('voice', { step: 'started' }); } catch (err) { recognizer = null; clearInterval(tick); console.info('[voice] start failed:', err); track('voice', { step: 'start_failed' }); toast(t('voiceFailed')); }
   showListening();
 }
@@ -1320,7 +1404,7 @@ async function pushLogText() {
   } catch { rows = []; }
   const { browser, installed } = deviceInfo();
   const permission = 'Notification' in window ? Notification.permission : 'unsupported';
-  const head = t('pushLogDevice', { b: browser, a: t(installed ? 'pushLogApp' : 'pushLogTab'), p: permission, on: t(S.pushOn ? 'pushLogSubOn' : 'pushLogSubOff'), v: APP_VERSION });
+  const head = t('pushLogDevice', { b: browser, a: t(installed ? 'pushLogApp' : 'pushLogTab'), p: `${t('perm_' + permission)} (${permission})`, on: t(S.pushOn ? 'pushLogSubOn' : 'pushLogSubOff'), v: APP_VERSION });
   const line = (r) => `${fmtDateTime(r.at)}  ${t('pushStep_' + r.step)}${r.error ? ' ' + r.error : ''}${r.permission ? ` [${r.permission}${r.state ? ' / ' + r.state : ''}]` : ''}${Number.isInteger(r.listed) ? ' ' + t('pushLogListed', { n: r.listed }) : ''}`;
   const known = (Array.isArray(rows) ? rows : []).filter((r) => r && ['received', 'shown', 'shown_plain', 'failed', 'opened', 'unreadable', 'switch_on', 'switch_refused', 'switch_failed', 'switch_not_kept', 'test_shown', 'test_failed'].includes(r.step));
   return `${head}\n\n${known.length ? known.map(line).join('\n') : t('pushLogEmpty')}`;
@@ -1546,7 +1630,7 @@ const A = {
     }
     await api.signOut();
     forgetChats(); // a shared phone should not show the last person's chat
-    Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], chat: [], typing: false, assistantDraft: '', pendingPhotos: [], itemHandoff: null, onboardingStep: null, layout: DEFAULT_LAYOUT, scope: null });
+    Object.assign(S, { user: null, hh: null, ready: false, items: [], archive: [], cats: [], rules: [], shop: [], chat: [], typing: false, assistantDraft: '', pendingPhotos: [], itemHandoff: null, onboardingStep: null, layout: DEFAULT_LAYOUT, scope: null, heldDates: [] });
     if (location.hash === '#/home') render();
     else go('#/home'); // hashchange renders once, so a freshly typed home ID is not cleared.
   }),
@@ -1693,6 +1777,7 @@ const A = {
   // Both inputs are clicked right after the tap on a choice, which browsers still count as the user's own action.
   aiPhoto: async () => {
     if (S.typing) return;
+    recognizer?.hold();
     const from = await choose({ title: t('addByPhoto'), options: [{ value: 'camera-in', label: t('takePhoto'), on: true }, { value: 'photo-in', label: t('fromGallery') }] });
     if (from === 'photo-in') $('#photo-in')?.click();
     if (from === 'camera-in') cameraInput().click();
@@ -1864,8 +1949,8 @@ async function saveItem() {
   const name = String(d.name).trim(), n = Number(String(d.quantity).replace(',', '.'));
   const int = (x) => (x === '' || x === null || x === undefined ? null : Number(x));
   const dates = Object.fromEntries(DATE_FIELDS.map((k) => [k, toIso(d[k])]));
-  const interval = int(d.interval_days);
-  const row = { name, category_id: d.category_id || null, quantity: n, unit: String(d.unit || '').trim(), ...dates, after_opening_days: int(d.after_opening_days), date_type: d.date_type || 'expiration', estimated: !!d.estimated, location: String(d.location || '').trim(), notes: String(d.notes || '').trim(), interval_days: interval, running_out: !!d.running_out };
+  const interval = spanDays(d.interval_days, d.interval_days_unit);
+  const row = { name, category_id: d.category_id || null, quantity: n, unit: String(d.unit || '').trim(), ...dates, after_opening_days: spanDays(d.after_opening_days, d.after_opening_days_unit), date_type: d.date_type || 'expiration', estimated: !!d.estimated, location: String(d.location || '').trim(), notes: String(d.notes || '').trim(), interval_days: interval, running_out: !!d.running_out };
   if (row.planned_install_on) {
     if (!interval) {
       const el = f.elements.interval_days;
@@ -1953,6 +2038,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target;
+  if (/_days_unit$/.test(el.name || '')) { const box = el.closest('.inline')?.querySelector('input'); if (box) check(box, false); }
   if (el.id === 'photo-in' && el.files?.[0]) { const files = [...el.files]; el.value = ''; lastAct = 'attachPhoto'; track('photo', { step: 'picked', count: files.length }); run(() => attachPhoto(...files)); }
   if (el.dataset.shop) run(async () => {
     const id = el.dataset.shop;

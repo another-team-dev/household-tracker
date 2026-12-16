@@ -10,7 +10,7 @@ export const APP_LABELS = {
   assistant: ["Assistant", "도우미", "Помощник"],
   reminders: ["Reminders", "알림", "Напоминания"],
   settings: ["Settings", "설정", "Настройки"],
-  pushTitle: ["Phone notifications", "기기 푸시 알림", "Уведомления на устройстве"],
+  pushTitle: ["Notifications on this device", "기기 푸시 알림", "Уведомления на устройстве"],
   secHome: ["Home and family", "집과 가족", "Дом и семья"],
   secApp: ["App preferences", "앱 설정", "Настройки приложения"],
   familyCode: ["Home ID", "집 ID", "Код дома"],
@@ -23,7 +23,7 @@ export const APP_LABELS = {
   afterOpeningUse: ["After opening, use within", "개봉 후 사용 기간", "Срок после вскрытия"],
   openedOn: ["Opened on", "개봉일", "Дата вскрытия"],
   openedToday: ["Opened today", "오늘 개봉", "Вскрыли сегодня"],
-  replaceEvery: ["Replace every … days", "교체 주기 (일)", "Интервал замены (дни)"],
+  replaceEvery: ["Replace every", "교체 주기", "Интервал замены"],
   dateType: ["What the date means", "날짜 종류", "Тип даты"],
   dt_expiration: ["Use by", "소비기한", "Годен до"],
   dt_bestBefore: ["Best before", "품질유지기한", "Лучше употребить до"],
@@ -61,7 +61,7 @@ export function appGuide(lang) {
 - Answer in "reply" in a few short steps and leave "add", "update", "shop" and "remind" empty. If the answer is not below, say that you are not sure; never invent a screen, a button or a setting.
 - You cannot change settings, turn notifications on, see the home ID, change when an item's reminders fire, or delete anything for good (items go to the archive; shopping entries are ticked off, not deleted). Say where the user can do it.
 - Bottom tabs: ${l.home}, ${l.assistant} (this chat), ${l.reminders}. ${l.settings} is the gear button at the top right of ${l.home}.
-- Phone notifications (push): ${l.settings} → ${l.pushTitle} switch, then allow notifications when the browser asks. On iPhone or iPad the app must first be added to the Home Screen (Share → Add to Home Screen) and opened from there. If the browser blocked notifications, they have to be allowed for this site in the browser's own settings. Without phone notifications, reminders still show on the ${l.reminders} tab.
+- Notifications on this device (push): ${l.settings} → ${l.pushTitle} switch, then allow notifications when the browser asks. On iPhone or iPad the app must first be added to the Home Screen (Share → Add to Home Screen) and opened from there. If the browser blocked notifications, they have to be allowed for this site in the browser's own settings. Without phone notifications, reminders still show on the ${l.reminders} tab.
 - Using the same home on another phone, tablet or computer, or sharing it with someone at home: ${l.settings} → ${l.secHome} → ${l.familyCode} → ${l.copy}. On the other device, on the first screen of the app, use ${l.haveCode} and enter that ID. Everyone with the ID sees and changes the same items, so it is only for people who live together. In guest mode the ID is also the only way back in after signing out. Never guess or make up an ID.
 - Adding an item: here in the chat (camera button for a photo of the package or a receipt, microphone button for voice, or a typed message), or ${l.home} → ${l.addManuallyBtn}.
 - Fixing an item (wrong date, name, quantity): open the item → ${l.edit}. You can also change it when the user tells you what is wrong.
