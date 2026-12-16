@@ -142,6 +142,7 @@ h2 { font-size: 19px; line-height: 1.35; font-weight: 700; letter-spacing: -.025
 .pill.expired { color: var(--red); background: var(--red-soft); }
 .pill.soon { color: var(--amber); background: var(--amber-soft); }
 .warn { color: var(--amber); }
+.over { color: var(--red); }
 .notice.test-mode { display: flex; gap: 8px; align-items: flex-start; color: var(--amber); background: var(--amber-soft); font-weight: 600; }
 .notice.test-mode .ic { width: 18px; height: 18px; flex: none; margin-top: 1px; }
 /* reminder screens: the state of phone notifications, with the action next to it */
@@ -390,6 +391,7 @@ html[lang="ko"] .join-copy { word-break: keep-all; overflow-wrap: anywhere; }
 [aria-invalid=true], .stepper:has([aria-invalid=true]) { border-color: var(--red); background: var(--red-soft); }
 /* a note under a field that is not an error: the value is allowed but looks unusual */
 .msg.warn { color: var(--amber); }
+.msg.info { color: var(--grey); font-weight: 500; }
 .stepper input[aria-invalid=true] { border: 0; background: transparent; }
 .datebox { display: flex; align-items: center; gap: 4px; position: relative; }
 .native-date { position: absolute; right: 0; bottom: 0; width: 44px; height: 1px; min-height: 0; opacity: 0; pointer-events: none; padding: 0; border: 0; }
@@ -497,3 +499,10 @@ html[lang="ko"] .join-copy { word-break: keep-all; overflow-wrap: anywhere; }
 
 .bub-proposal ul { margin: 6px 0 9px; padding-inline-start: 20px; }
 .bub-proposal .btn { max-width: 100%; }
+
+/* Typing in the assistant on a phone: the page shrinks above the keyboard (interactive-widget=resizes-content in
+   index.html), the bottom bar steps aside, and the whole text box with its send button stays in view. */
+@media (pointer: coarse) {
+  body:has(.composer textarea:focus) .nav { display: none; }
+  body:has(.composer textarea:focus) .composer { bottom: 0; }
+}
