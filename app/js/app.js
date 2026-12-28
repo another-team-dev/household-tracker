@@ -5,6 +5,8 @@ import { APP_VERSION } from './version.js';
 import { existingSubscription, pushState, subscribeToPush, unsubscribeFromPush } from './push.js';
 import { joinHeard, mentioned } from './textlogic.js';
 import { track, flush, startLog, statsOn, setStats, tidy } from './log.js';
+import { errorText, assistantErrorText } from './errors.js';
+import { keepUnsent, dropUnsent, dropAllUnsent, readUnsent } from './unsent.js';
 const PARAMS = new URLSearchParams(location.search);
 // The name of the installed app follows the phone's language: 집기록 on a Korean system, My home on every other.
 if ((navigator.language || '').toLowerCase().startsWith('ko')) document.querySelector('link[rel=manifest]')?.setAttribute('href', './manifest.ko.webmanifest');
@@ -110,12 +112,7 @@ const fail = (m) => { throw Object.assign(new Error(m), { user: true }); };
 function friendly(e) {
   const m = String(e?.message || e);
   if (e?.user) return m;
-  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return t('errOffline');
-  if (/No household has this code/i.test(m)) return t('errCode');
-  if (/Anonymous sign-ins are disabled/i.test(m)) return t('errGuestOff');
-  if (/provider is not enabled|Unsupported provider|Manual linking is disabled/i.test(m)) return t('errGoogleOff');
-  if (/categories_name_idx|duplicate key/i.test(m)) return t('errDuplicateCategory');
-  return t('errGeneric') + ' (' + m.slice(0, 120) + ')';
+  return t(errorText(m) || 'errGeneric');
 }
 // Small in-page dialog: resolves to true / the typed text, or null when cancelled.
 function ask({ title, body = '', input = null, ok = t('ok'), cancel = t('cancel'), danger = false, v = '', max = '', placeholder = '' }) {
@@ -825,7 +822,7 @@ function vAlerts() {
 // Camera and microphone play scripted examples. Saving them changes real inventory only after confirmation.
 const chatOps = {};
 // Requests the assistant did not answer, by the id of the error message: "Send again" repeats them as they were (text, photos, voice).
-// Kept in memory only, so the button is gone after the page is reloaded.
+// A copy with the photos stays on this device for a week (js/unsent.js), so the button is still there after the app is reopened.
 const chatRetries = {};
 let chatSeq = 0;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -836,15 +833,28 @@ const chatKey = () => S.user && S.hh ? `ht-chat:${S.user.id}:${S.hh.id}` : null;
 function saveChat() {
   const key = chatKey();
   if (!key) return;
-  const keep = S.chat.filter((m) => m.live).slice(-40).map(({ role, text, heard, voice, items, shop, alerts, archived, error, photo, photoGone }) => ({ role, text, heard, voice, items, shop, alerts, archived, error, photoGone: photoGone || !!photo, live: true }));
+  const keep = S.chat.filter((m) => m.live).slice(-40).map(({ role, text, heard, voice, items, shop, alerts, archived, error, retry, photo, photoGone }) => ({ role, text, heard, voice, items, shop, alerts, archived, error, retry, photoGone: photoGone || !!photo, live: true }));
   try { if (keep.length) localStorage.setItem(key, JSON.stringify(keep)); else localStorage.removeItem(key); } catch { /* storage full or private mode */ }
 }
 function restoreChat() {
   const key = chatKey();
   if (!key || S.chat.length) return;
   try { S.chat = (JSON.parse(localStorage.getItem(key) || '[]') || []).filter((m) => m && typeof m.text === 'string').map((m) => ({ ...m, id: ++chatSeq })); } catch { S.chat = []; }
+  if (S.chat.some((m) => m.retry)) restoreUnsent(S.chat);
 }
-const forgetChats = () => { try { Object.keys(localStorage).filter((k) => k.startsWith('ht-chat:')).forEach((k) => localStorage.removeItem(k)); } catch { /* nothing stored */ } };
+// Gives "Send again" and the photos back to the messages that were not answered before the app was closed.
+async function restoreUnsent(chat) {
+  const kept = await readUnsent();
+  if (S.chat !== chat) return;
+  for (const failed of chat.filter((m) => m.role === 'bot' && kept[m.retry])) {
+    const mine = chat.find((m) => m.role === 'user' && m.retry === failed.retry), { payload, shown } = kept[failed.retry];
+    if (!mine) continue;
+    if (shown.extra?.photo) Object.assign(mine, { photo: shown.extra.photo, photos: shown.extra.photos, photoGone: false });
+    chatRetries[failed.id] = { payload, shown, mine: mine.id, key: failed.retry };
+  }
+  drawChat();
+}
+const forgetChats = () => { dropAllUnsent(); try { Object.keys(localStorage).filter((k) => k.startsWith('ht-chat:')).forEach((k) => localStorage.removeItem(k)); } catch { /* nothing stored */ } };
 async function botSay(text, extra) { S.typing = true; drawChat(); await pause(700); S.typing = false; return say('bot', text, extra); }
 function drawChat() { if (route().name !== 'assistant') return; render(); $('#chat-end')?.scrollIntoView({ block: 'end' }); }
 async function ensureCat(key) {
@@ -1057,9 +1067,10 @@ function aiError(e) {
   if (e.code === 'ai_unreachable') return ASSISTANT_TARGET === 'local' ? t('aiLocalDown') : t('errOffline');
   if (e.code === 'ai_missing') return t('aiNotDeployed');
   const m = String(e.message);
-  if (/provider_limit|answered 429/.test(m)) return t('aiBusy');
-  if (/provider_timeout|timed out/.test(m)) return t('aiSlow');
-  return `${t('aiFailed')} (${m.slice(0, 160)})`;
+  const known = assistantErrorText(m);
+  if (known) return t(known);
+  // Only a developer's own server explains itself; everyone else gets a sentence without the code.
+  return ASSISTANT_TARGET === 'local' ? `${t('aiFailed')} (${m.slice(0, 160)})` : t('assistantUnavailable');
 }
 async function askAI(payload, shown) {
   if (S.typing) return;
@@ -1080,12 +1091,14 @@ async function askAI(payload, shown) {
     // A dropped connection is not a fault of the app: it is noted, not reported as an error.
     if (e?.code === 'ai_unreachable') console.warn(e); else console.error(e);
     const m = String(e?.message || '');
-    track('assistant', { input, outcome: e.assistantLimit ? 'daily_limit' : e.code || (/provider_limit|answered 429/.test(m) ? 'service_busy' : /provider_timeout|timed out/.test(m) ? 'service_slow' : 'failed'), seconds: Math.round((Date.now() - asked) / 1000), ...(e.retried ? { retried: true } : {}), ...(e.assistantLimit || (e.code && e.code !== 'ai_unreachable') ? {} : { message: tidy(e) }) });
+    track('assistant', { input, outcome: e.assistantLimit ? 'daily_limit' : e.code && e.code !== 'ai_error' ? e.code : ({ aiBusy: 'service_busy', aiSlow: 'service_slow', aiDown: 'service_down' }[assistantErrorText(m)] || 'failed'), seconds: Math.round((Date.now() - asked) / 1000), ...(e.retried ? { retried: true } : {}), ...(e.assistantLimit || e.code === 'ai_missing' ? {} : { message: tidy(e) }) });
     if (sameSession()) {
       S.typing = false;
-      const failed = say('bot', aiError(e), { error: true });
       // Everything but the daily limit and a missing assistant may work on a second try.
-      if (!e.assistantLimit && e.code !== 'ai_missing') { chatRetries[failed.id] = { payload, shown, mine: mine.id }; drawChat(); }
+      const key = !e.assistantLimit && e.code !== 'ai_missing' ? `${Date.now()}-${Math.random().toString(36).slice(2, 10)}` : undefined;
+      if (key) mine.retry = key;
+      const failed = say('bot', aiError(e), { live: true, error: true, retry: key });
+      if (key) { chatRetries[failed.id] = { payload, shown, mine: mine.id, key }; keepUnsent(key, { payload, shown }); drawChat(); }
     }
     return;
   }
@@ -1789,6 +1802,7 @@ const A = {
     const again = chatRetries[Number(d.id)];
     if (S.typing || !again) return;
     delete chatRetries[Number(d.id)];
+    dropUnsent(again.key);
     S.chat = S.chat.filter((m) => m.id !== Number(d.id) && m.id !== again.mine);
     saveChat();
     await askAI(again.payload, again.shown);
@@ -1820,7 +1834,11 @@ const A = {
     } catch (e) { m.redone = false; throw e; }
     finally { S.typing = false; drawChat(); }
   }),
-  clearChat: () => { const before = S.chat; S.chat = []; saveChat(); render(); toast(t('chatCleared'), async () => { S.chat = before; saveChat(); render(); toast(t('undone')); }); },
+  clearChat: () => {
+    const before = S.chat, unsent = before.map((m) => chatRetries[m.id]).filter(Boolean);
+    S.chat = []; saveChat(); dropUnsent(...unsent.map((u) => u.key)); render();
+    toast(t('chatCleared'), async () => { S.chat = before; saveChat(); unsent.forEach(({ key, payload, shown }) => keepUnsent(key, { payload, shown })); render(); toast(t('undone')); });
+  },
   copyCode: () => run(async () => { try { await navigator.clipboard.writeText(S.hh.join_code); toast(t('codeCopied')); } catch { await ask({ title: t('familyCode'), body: S.hh.join_code, ok: t('ok') }); } }),
   openRule: (d) => run(async () => { await saveOpenRule(); await settleTemplate(); S.openRule = d.id ? await ownRule(d.id) : null; render(); }),
   addRule: (d) => run(async () => { await saveOpenRule(); await settleTemplate(); await ownRule(null); const row = await api.insert('reminder_rules', { household_id: S.hh.id, item_id: d.id === 'default' ? null : d.id, anchor: 'due', offset_amount: 1, offset_unit: 'days', at_time: '09:00' }); await load('rules'); S.openRule = row.id; render(); }),
@@ -2047,7 +2065,7 @@ document.addEventListener('change', (e) => {
     try { await toggleShop(id, el.checked); }
     finally { pendingShopChanges.delete(id); render(); }
   });
-  if (el.closest('form.rule')) run(async () => { try { await saveOpenRule(); render(); } catch (err) { el.closest('form.rule').querySelector('.error').textContent = err.message; } });
+  if (el.closest('form.rule')) run(async () => { try { await saveOpenRule(); render(); } catch (err) { el.closest('form.rule').querySelector('.error').textContent = friendly(err); } });
 });
 // Ticking adds exactly the bought quantity to stock; un-ticking takes exactly that back and never leaves an empty item behind.
 async function toggleShop(id, checked) {
