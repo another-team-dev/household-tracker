@@ -5,6 +5,7 @@ import { APP_VERSION } from './version.js';
 import { existingSubscription, pushState, subscribeToPush, unsubscribeFromPush } from './push.js';
 import { joinHeard, mentioned } from './textlogic.js';
 import { track, flush, startLog, statsOn, setStats, tidy } from './log.js';
+import { errorText, assistantErrorText } from './errors.js';
 const PARAMS = new URLSearchParams(location.search);
 // The name of the installed app follows the phone's language: 집기록 on a Korean system, My home on every other.
 if ((navigator.language || '').toLowerCase().startsWith('ko')) document.querySelector('link[rel=manifest]')?.setAttribute('href', './manifest.ko.webmanifest');
@@ -110,12 +111,7 @@ const fail = (m) => { throw Object.assign(new Error(m), { user: true }); };
 function friendly(e) {
   const m = String(e?.message || e);
   if (e?.user) return m;
-  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return t('errOffline');
-  if (/No household has this code/i.test(m)) return t('errCode');
-  if (/Anonymous sign-ins are disabled/i.test(m)) return t('errGuestOff');
-  if (/provider is not enabled|Unsupported provider|Manual linking is disabled/i.test(m)) return t('errGoogleOff');
-  if (/categories_name_idx|duplicate key/i.test(m)) return t('errDuplicateCategory');
-  return t('errGeneric') + ' (' + m.slice(0, 120) + ')';
+  return t(errorText(m) || 'errGeneric');
 }
 // Small in-page dialog: resolves to true / the typed text, or null when cancelled.
 function ask({ title, body = '', input = null, ok = t('ok'), cancel = t('cancel'), danger = false, v = '', max = '', placeholder = '' }) {
@@ -1057,9 +1053,10 @@ function aiError(e) {
   if (e.code === 'ai_unreachable') return ASSISTANT_TARGET === 'local' ? t('aiLocalDown') : t('errOffline');
   if (e.code === 'ai_missing') return t('aiNotDeployed');
   const m = String(e.message);
-  if (/provider_limit|answered 429/.test(m)) return t('aiBusy');
-  if (/provider_timeout|timed out/.test(m)) return t('aiSlow');
-  return `${t('aiFailed')} (${m.slice(0, 160)})`;
+  const known = assistantErrorText(m);
+  if (known) return t(known);
+  // Only a developer's own server explains itself; everyone else gets a sentence without the code.
+  return ASSISTANT_TARGET === 'local' ? `${t('aiFailed')} (${m.slice(0, 160)})` : t('assistantUnavailable');
 }
 async function askAI(payload, shown) {
   if (S.typing) return;
@@ -1080,7 +1077,7 @@ async function askAI(payload, shown) {
     // A dropped connection is not a fault of the app: it is noted, not reported as an error.
     if (e?.code === 'ai_unreachable') console.warn(e); else console.error(e);
     const m = String(e?.message || '');
-    track('assistant', { input, outcome: e.assistantLimit ? 'daily_limit' : e.code || (/provider_limit|answered 429/.test(m) ? 'service_busy' : /provider_timeout|timed out/.test(m) ? 'service_slow' : 'failed'), seconds: Math.round((Date.now() - asked) / 1000), ...(e.retried ? { retried: true } : {}), ...(e.assistantLimit || (e.code && e.code !== 'ai_unreachable') ? {} : { message: tidy(e) }) });
+    track('assistant', { input, outcome: e.assistantLimit ? 'daily_limit' : e.code && e.code !== 'ai_error' ? e.code : ({ aiBusy: 'service_busy', aiSlow: 'service_slow', aiDown: 'service_down' }[assistantErrorText(m)] || 'failed'), seconds: Math.round((Date.now() - asked) / 1000), ...(e.retried ? { retried: true } : {}), ...(e.assistantLimit || e.code === 'ai_missing' ? {} : { message: tidy(e) }) });
     if (sameSession()) {
       S.typing = false;
       const failed = say('bot', aiError(e), { error: true });
@@ -2047,7 +2044,7 @@ document.addEventListener('change', (e) => {
     try { await toggleShop(id, el.checked); }
     finally { pendingShopChanges.delete(id); render(); }
   });
-  if (el.closest('form.rule')) run(async () => { try { await saveOpenRule(); render(); } catch (err) { el.closest('form.rule').querySelector('.error').textContent = err.message; } });
+  if (el.closest('form.rule')) run(async () => { try { await saveOpenRule(); render(); } catch (err) { el.closest('form.rule').querySelector('.error').textContent = friendly(err); } });
 });
 // Ticking adds exactly the bought quantity to stock; un-ticking takes exactly that back and never leaves an empty item behind.
 async function toggleShop(id, checked) {

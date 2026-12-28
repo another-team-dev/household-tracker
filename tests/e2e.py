@@ -451,10 +451,16 @@ with sync_playwright() as p:
     ok('DeploymentNotFound' in pg.inner_text('#app') and pg.locator('.bub.bot:has-text("could not answer") [data-act=chatUndo]').count() == 0 and pg.locator('.bub.bot:has-text("could not answer") [data-act=chatRetry]').count() == 1, 'an AI error is shown in the chat, with "Send again" and nothing to undo')
     pg.unroute(AI_URL); pg.route(AI_URL, lambda route: route.fulfill(status=502, content_type='application/json', headers=CORS, body='{"error":"AI service answered 429: Credit rate limit exceeded"}'))
     pg.fill('#chat-in', 'hello'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=reached its usage limit'); ok(True, 'AI service usage limit: the chat says so in plain words')
+    def refuse(reason): return lambda route: route.fulfill(status=502, content_type='application/json', headers=CORS, body=json.dumps({'error': reason}))
+    for reason in ('provider_key', 'provider', 'unavailable', 'AI service answered 403: RBAC: access denied'):
+        before = pg.locator('.bub.bot:has-text("not available right now")').count()
+        pg.unroute(AI_URL); pg.route(AI_URL, refuse(reason))
+        pg.fill('#chat-in', 'hello'); pg.press('#chat-in', 'Enter'); pg.wait_for_function("n => [...document.querySelectorAll('.bub.bot')].filter(b => b.textContent.includes('not available right now')).length > n", arg=before)
+    text = pg.inner_text('#app'); ok('provider' not in text and 'RBAC' not in text and pg.locator('.bub.bot:has-text("not available right now") [data-act=chatRetry]').count() >= 1, 'AI service closed or key refused: plain words, no error code, "Send again" stays')
     pg.unroute(AI_URL); pg.route(AI_URL, lambda route: route.abort())
     pg.fill('#chat-in', 'hello'); pg.press('#chat-in', 'Enter'); pg.wait_for_selector('text=is not running'); ok(True, 'local assistant server not started: the chat says how to fix it')
     pg.unroute(AI_URL)
-    errs[:] = [e for e in errs if not re.search(r'502 \(Bad Gateway\)|DeploymentNotFound|Credit rate limit|net::ERR_FAILED|assistant unreachable|simulated item save failure', e)]  # caused on purpose above
+    errs[:] = [e for e in errs if not re.search(r'502 \(Bad Gateway\)|DeploymentNotFound|Credit rate limit|Error: (provider_key|provider|unavailable)\n|RBAC: access denied|net::ERR_FAILED|assistant unreachable|simulated item save failure', e)]  # caused on purpose above
     go(pg, '#/items/all', '.chips'); ok(pg.locator('#results a.row:has-text("Eye drops")').count() == 3 and pg.locator('#results a.row:has-text("Seoul Milk")').count() == 1, 'items from the assistant are in the list')
     # small things found in the test on the live site (2026-12-11), on a fresh home so nothing else is due
     pg = b.new_page(viewport={'width': 390, 'height': 844}, locale='en-GB')

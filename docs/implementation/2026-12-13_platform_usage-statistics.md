@@ -24,7 +24,7 @@ These counts show how often something fails, on which browser and in which app v
 | # | Log | `kind` | Values in `detail` |
 |---|---|---|---|
 | 1 | App errors | `error`, `action_failed`, `action_refused` | `message` (quoted text cut out, 120 characters at most), `screen` or `act` (internal button name) |
-| 2 | Assistant outcomes | `assistant` | `input` (text, voice, photo, photo_and_text), `outcome` (changed, asked_back, answered, daily_limit, service_busy, service_slow, failed), numbers added / updated / archived, `corrected`, `seconds` |
+| 2 | Assistant outcomes | `assistant` | `input` (text, voice, photo, photo_and_text), `outcome` (changed, asked_back, answered, daily_limit, service_busy, service_slow, service_down, failed), numbers added / updated / archived, `corrected`, `seconds` |
 | 3 | Undo | `undo`, `redo` | `after` (the button whose result was undone, or `assistant`) |
 | 4 | Edits soon after adding | `early_edit` (within 15 minutes), `edit` | `fields` (names of the changed fields, never their values), `minutes` |
 | 5 | Voice and photo steps | `voice`, `photo` | `step` (started, heard, nothing, error, cancelled, unsupported; opened, picked, removed), `why`, `seconds`, `count` |
