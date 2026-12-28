@@ -596,6 +596,31 @@ with sync_playwright() as p:
     go(hp, '#/more', '.settings-group'); heads = hp.locator('.settings-group h2').all_inner_texts()
     ok(heads == ['Reminders', 'Account', 'Home and family', 'Lists', 'App preferences', 'Help with problems'] and hp.locator('.settings-group').nth(5).locator('[data-act=pushTest], [data-act=pushLog], [data-act=toggleStats]').count() == 3, 'Settings: everyday settings first, tools for finding faults in their own last group')
     hp.close()
+    # an unanswered message with a photo is still there, with "Send again", after the app is closed and opened again
+    up = b.new_page(viewport={'width': 390, 'height': 844}, locale='en-GB')
+    up.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
+    up.add_init_script("let n = 0; crypto.randomUUID = () => '00000000-0000-4000-8000-' + String(++n).padStart(12, '0');")  # the mock starts over on reload: the same ids make it the same home
+    AI = re.compile(r'^http://localhost:8787'); asked = []
+    up.route(AI, lambda route: route.fulfill(status=502, content_type='application/json', headers=CORS, body='{"error":"provider_key"}'))
+    def enter():
+        up.goto(URL + '&ai=local'); up.click('button[data-act=guest]'); up.wait_for_selector('.assist-card, .onboarding')
+        if up.locator('.tour-header button').count(): up.click('.tour-header button')
+        go(up, '#/assistant', '#chat-in')
+    enter(); up.set_input_files('#photo-in', files=photo); up.wait_for_selector('.composer .pending-photo img')
+    up.fill('#chat-in', 'add this pineapple', timeout=5000); up.press('#chat-in', 'Enter'); up.wait_for_selector('button[data-act=chatRetry]'); up.wait_for_timeout(300)
+    up.goto('about:blank'); enter(); up.wait_for_selector('button[data-act=chatRetry]')
+    ok(up.locator('.bub.me:has-text("add this pineapple") img.chat-photo').count() == 1 and up.locator('.bub.bot:has-text("not available right now")').count() == 1, 'assistant: after reopening, the unanswered message keeps its photo, the error and "Send again"')
+    pine = {'reply': 'Added pineapple.', 'question': None, 'add': [{'name': 'Pineapple', 'quantity': 1, 'unit': '', 'category': None, 'date_type': 'none', 'confidence': 'high'}], 'update': []}
+    def answer(route):
+        if route.request.method != 'POST': return route.fulfill(status=204, headers=CORS)
+        asked.append(route.request.post_data_json); route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps(pine))
+    up.unroute(AI); up.route(AI, answer); up.click('button[data-act=chatRetry]'); up.wait_for_selector('text=Added pineapple.')
+    LEFT = "() => new Promise((r) => { const q = indexedDB.open('ht-unsent', 1); q.onsuccess = () => { const c = q.result.transaction('messages').objectStore('messages').count(); c.onsuccess = () => { q.result.close(); r(c.result); }; }; })"
+    ok(len(asked) == 1 and len(asked[0]['images']) == 1 and up.evaluate(LEFT) == 0, 'assistant: "Send again" after reopening sends the photo once, and nothing is left stored')
+    up.unroute(AI); up.route(AI, lambda route: route.fulfill(status=502, content_type='application/json', headers=CORS, body='{"error":"provider_key"}'))
+    up.fill('#chat-in', 'one more'); up.press('#chat-in', 'Enter'); up.wait_for_selector('button[data-act=chatRetry]'); up.wait_for_timeout(300); kept_one = up.evaluate(LEFT)
+    up.click('[data-act=clearChat]'); up.wait_for_timeout(300); ok(kept_one == 1 and up.evaluate(LEFT) == 0, 'assistant: "Clear chat" removes the stored unanswered message')
+    up.close()
     # Google sign-in. The mock finishes at once; the real redirect to Google needs a human (see docs/tests).
     gp = b.new_page(viewport={'width': 390, 'height': 844}, locale='en-GB')
     gp.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)

@@ -14,6 +14,7 @@ related: [docs/bugs/2026-12-28_api-ai_postech-ai-maintenance.md]
 While POSTECH AI is closed:
 - [ ] Phone, published app: send a text to the assistant. The new message appears, without a code in brackets.
 - [ ] "Send again" is under the message and can be tapped.
+- [ ] Send a photo, close the app completely, open it again: the message, the photo, the error and "Send again" are still there.
 - [ ] Adding an item by hand works.
 - [ ] Korean: the new sentences in `app/js/i18n.js` (`aiDown`, `aiBadRequest`, `errSession` and the lines next to it) read naturally (written with Claude, not checked by a native speaker).
 

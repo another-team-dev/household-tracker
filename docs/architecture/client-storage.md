@@ -21,6 +21,7 @@ related: [docs/bugs/2026-12-07_api-ai_shopping-list-and-lost-chat.md]
 | (Supabase가 관리) | 로그인 세션 | `supabase-js` |
 | `ht-onboarding:<사용자>` | 온보딩 단계 번호 또는 `done` | `setOnboardingStep` |
 | `ht-chat:<사용자>:<집>` | 도우미 대화 기록 | `saveChat` |
+| IndexedDB `ht-unsent` | 도우미가 답하지 못한 메시지(글, 사진). 다시 보내기, 대화 지우기, 로그아웃 시 삭제, 최대 7일 | `js/unsent.js` |
 | `ht-lang` | 화면 언어 | `i18n.js`의 `setLang` |
 | `ht-date` | 날짜 형식 | `i18n.js`의 `setDateFormat` |
 | `ht-version` | 이 기기에서 마지막으로 본 앱 버전 (2026-12-12 추가) | `app.js`의 `checkVersion` |

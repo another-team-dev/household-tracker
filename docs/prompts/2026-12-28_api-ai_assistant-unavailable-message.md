@@ -15,6 +15,8 @@ Requests, quoted (Russian):
 - "посмотришь что не так?" (with two screenshots of the chat)
 - "да, обнови сообщение пожалуйста"
 - "и в целом может другие коды ошибки тоже показывают что-то непонятное, хотя на самом деле могло бы быть что-то понятное?"
+- "кстати а отправить снова пропадает через время? как у меня на скринах выше. пришлось заново отправлять"
+- "добавь туда и слей от моего имени пж"
 
 Goal: when the AI service is closed, broken, refuses the key or is not set up, the chat says so in plain words and points to adding by hand. No other error shows a code or an English database message either.
 

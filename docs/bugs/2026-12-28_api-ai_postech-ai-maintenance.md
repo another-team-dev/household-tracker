@@ -34,5 +34,10 @@ related: [app/js/app.js, docs/bugs/2026-12-06_api-ai_postech-credit-rate-limit.m
 
 This does not bring the assistant back. It returns when POSTECH AI opens, or when the function secrets point to another service.
 
+## "Send again" was lost when the app was reopened
+- Symptom: the next morning the unanswered message was in the chat without its photos, its error and its button, and had to be sent anew.
+- Cause (confirmed in the code): retries were kept in memory only, and the error message was not marked to be stored with the chat.
+- Fix: the error stays in the chat. The unanswered message with its photos is kept on the device in IndexedDB (`app/js/unsent.js`) and is removed on "Send again", "Clear chat", sign-out, or after 7 days (when the chat is next opened). It is sent only when the person taps the button.
+
 ## How verified
 `tests/errors.test.mjs` (new; also checks that every message raised in the core schema is explained and that every sentence exists in three languages) and a new check in `tests/e2e.py`. Both run with stand-in answers. Device checks: see the checklist.
